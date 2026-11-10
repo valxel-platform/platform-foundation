@@ -52,7 +52,13 @@ resource "aws_kms_key" "product" {
   description             = "vrixel ${var.env}: ${each.key}'s data"
   enable_key_rotation     = true
   deletion_window_in_days = 30
-  tags                    = merge(local.tags, { "vrixel:product" = each.key })
+  # The account's IAM decides who uses it (the catalog's component roles, Crossplane's providers),
+  # as with AWS's default key policy, stated here so it is reviewed rather than implied.
+  policy = jsonencode({ Version = "2012-10-17", Statement = [{
+    Sid       = "AccountIAM", Effect = "Allow", Action = "kms:*", Resource = "*",
+    Principal = { AWS = "arn:aws:iam::${local.account}:root" }
+  }] })
+  tags = merge(local.tags, { "vrixel:product" = each.key })
 }
 
 resource "aws_kms_alias" "product" {
@@ -289,7 +295,20 @@ resource "aws_s3_bucket_lifecycle_configuration" "trail" {
     expiration {
       days = var.trail_retention_days
     }
+    abort_incomplete_multipart_upload {
+      days_after_initiation = 7
+    }
   }
+}
+
+# The account blocks public access already; the bucket does too, in case that is ever relaxed.
+resource "aws_s3_bucket_public_access_block" "trail" {
+  count                   = length(aws_s3_bucket.trail)
+  bucket                  = aws_s3_bucket.trail[0].id
+  block_public_acls       = true
+  block_public_policy     = true
+  ignore_public_acls      = true
+  restrict_public_buckets = true
 }
 
 resource "aws_s3_bucket_policy" "trail" {

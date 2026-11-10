@@ -62,7 +62,8 @@ jobs:
   # A plan of every workload stack on the PR, with the read-only role. The apply happens on merge
   # (apply.yml), behind the stack's environment reviewer.
   plan:
-    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    # Skipped until the repository is set up for the accounts (docs/bootstrap.md, step 6).
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && vars.AWS_ACCOUNT_NONPROD != ''
     needs: [tofu]
     runs-on: ubuntu-latest
     permissions:

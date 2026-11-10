@@ -14,6 +14,7 @@ env:
 
 jobs:
   drift:
+    if: vars.AWS_ACCOUNT_NONPROD != ''   # until docs/bootstrap.md step 6
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
