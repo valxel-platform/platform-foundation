@@ -1,0 +1,62 @@
+# platform-foundation
+
+Everything the Vrixel products and the SDLC tool run on, as code: the AWS accounts, their
+networks and EKS clusters (OpenTofu), and what runs on the clusters (Flux, which OpenChoreo uses
+for GitOps). What each product needs for itself (queues, tables, buckets, databases, caches)
+is not here: the SDLC tool asks for it in the product's design, and OpenChoreo builds it from
+the catalog (`vrixel-tools/platform-resources` and OpenChoreo's `provisioner-crossplane`).
+
+| Layer | What | Where | Changed by |
+| --- | --- | --- | --- |
+| 0 Foundation | Organization, accounts, guardrails, networks, EKS, platform databases, KMS, DNS, budgets | `tofu/` | a PR here; CI plans, a reviewer approves the apply |
+| 1 Cluster platform | cert-manager, External Secrets, external-dns, Karpenter, Cilium, Istio ambient, kgateway, Crossplane, Strimzi, OpenChoreo's planes | `gitops/infrastructure`, `gitops/openchoreo` | a PR here; Flux applies on merge |
+| 2 Shared services | Keycloak (one per environment account), Kafka (Strimzi in non-production, MSK in production), the SDLC tool | `gitops/platform`, `gitops/apps` | a PR here; Flux applies on merge |
+| 3 Per-product resources | Each product's queues, tables, buckets, Postgres, Valkey | the catalog repos, through OpenChoreo | the SDLC tool, from the design |
+
+## Accounts and clusters
+
+```
+Organization (management account: billing, Organizations, SCPs; nothing runs here)
+├── security   org CloudTrail (object-locked), GuardDuty and Security Hub for every account
+├── tools      EKS vrixel-tools: OpenChoreo control plane + Thunder, the SDLC tool (2 replicas, RDS)
+├── nonprod    EKS vrixel-nonprod: data, workflow and observability planes; dev and staging;
+│              Keycloak (RDS), Kafka (Strimzi), catalog-provisioned resources
+└── prod       EKS vrixel-prod: data and observability planes; production; Keycloak (RDS, Multi-AZ)
+               (prod-phi and prod-payments join before EMR and APX go live)
+```
+
+The planes in nonprod and prod dial the control plane in tools (OpenChoreo's cluster gateway,
+mTLS); nothing reaches into a workload account from outside. The SDLC tool runs in its own
+account and cluster so that a broken product cluster never takes down the thing that repairs it.
+
+## Layout
+
+```
+tofu/modules/   org, account-baseline, network, cluster, database, environment
+tofu/live/      org, security, tools, nonprod, prod   (one state per stack)
+gitops/clusters/<cluster>/   what Flux applies there, in order (platform.yaml)
+gitops/infrastructure/       controllers and their configuration, shared by every cluster
+gitops/openchoreo/           the control plane, the planes, environments and the pipeline
+gitops/platform/             Keycloak, Kafka, storage, Crossplane's environment config
+gitops/apps/sdlc-tool/       the SDLC tool
+scripts/                     bootstrap-state, openchoreo-secrets, register-plane, validate-gitops
+docs/                        strategy, bootstrap, runbooks
+```
+
+Start with [docs/strategy.md](docs/strategy.md) for why it is built this way and
+[docs/bootstrap.md](docs/bootstrap.md) to stand it up. Runbooks:
+[upgrades](docs/runbooks/upgrades.md), [backups and restore](docs/runbooks/backups-and-restore.md),
+[disaster recovery](docs/runbooks/disaster-recovery.md).
+
+## Checks
+
+Every PR runs `tofu fmt`, `tofu validate` and `tflint` on every stack, Checkov on the modules,
+and `scripts/validate-gitops.sh` (kustomize build, Flux's substitutions with example values,
+kubeconform against Kubernetes' and the CRDs' schemas). Each workload stack gets a plan on the
+PR through GitHub's OIDC (read-only role); merging to main applies it through the
+`<stack>` environment's required reviewer. A nightly plan reports drift. Renovate proposes
+version bumps for modules, providers, charts and images.
+
+## License
+
+Apache 2.0.

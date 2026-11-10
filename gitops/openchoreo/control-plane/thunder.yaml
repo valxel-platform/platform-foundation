@@ -1,0 +1,58 @@
+# ThunderID: OpenChoreo's identity provider for the console, the API, the planes and the SDLC
+# tool's service client. Products sign their users in with Keycloak, not Thunder.
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: thunder
+  namespace: thunder
+spec:
+  interval: 1h
+  timeout: 15m
+  chart:
+    spec:
+      chart: thunderid
+      version: "1.0.1"
+      sourceRef:
+        kind: HelmRepository
+        name: thunder
+        namespace: flux-system
+  install:
+    remediation:
+      retries: 3
+  upgrade:
+    remediation:
+      retries: 3
+      remediateLastFailure: true
+  valuesFrom:
+    - kind: Secret
+      name: thunder-bootstrap
+      valuesKey: values.yaml
+  values:
+    fullnameOverride: thunder
+    httproute:
+      enabled: true
+      parentRefs:
+        - name: gateway-default
+          namespace: openchoreo-control-plane
+          sectionName: https
+      hostnames:
+        - thunder.${domain}
+    ingress:
+      enabled: false
+    deployment:
+      replicaCount: 1        # SQLite on its volume; move to Postgres before a second replica
+    hpa:
+      enabled: false
+    configuration:
+      server:
+        httpOnly: true       # TLS ends at the gateway; the mesh carries it the rest of the way
+        publicUrl: https://thunder.${domain}
+      gateClient:
+        hostname: thunder.${domain}
+        port: 443
+        scheme: https
+      passkey:
+        allowedOrigins:
+          - https://console.${domain}
+    setup:
+      enabled: true

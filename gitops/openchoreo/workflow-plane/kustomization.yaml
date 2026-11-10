@@ -1,0 +1,7 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: openchoreo-workflow-plane   # also places the shared cluster-gateway-ca ConfigMap
+resources:
+  - namespace.yaml
+  - release.yaml
+  - ../shared/cluster-gateway-ca

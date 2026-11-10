@@ -1,0 +1,29 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended", ":semanticCommitsDisabled", "helpers:pinGitHubActionDigests"],
+  "labels": ["dependencies"],
+  "flux": { "fileMatch": ["^gitops/.+\\.ya?ml$"] },
+  "terraform": { "fileMatch": ["^tofu/.+\\.tf$"] },
+  "packageRules": [
+    {
+      "description": "One PR a week for the controllers that are safe to batch",
+      "matchManagers": ["flux"],
+      "matchPackageNames": ["cert-manager", "external-secrets", "external-dns", "karpenter", "crossplane", "strimzi-kafka-operator"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "groupName": "cluster controllers",
+      "schedule": ["before 6am on monday"]
+    },
+    {
+      "description": "The network and OpenChoreo: always alone, read the notes, nonprod first (docs/runbooks/upgrades.md)",
+      "matchPackageNames": ["cilium", "base", "istiod", "cni", "ztunnel", "kgateway", "kgateway-crds", "/^openchoreo-/", "/^observability-/", "thunderid"],
+      "groupName": null,
+      "dependencyDashboardApproval": true
+    },
+    {
+      "description": "Kubernetes and the EKS module: a planned upgrade, not a dependency bump",
+      "matchPackageNames": ["terraform-aws-modules/eks/aws", "/terraform-aws-eks/"],
+      "matchUpdateTypes": ["major"],
+      "dependencyDashboardApproval": true
+    }
+  ]
+}

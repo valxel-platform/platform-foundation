@@ -1,0 +1,5 @@
+# Checks Checkov makes that this platform answers another way.
+skip-check:
+  - CKV_TF_1        # modules pinned by tag, not commit hash: Renovate keeps the tags current
+  - CKV_AWS_338     # CloudWatch log retention under a year: flow logs keep 90 days by choice
+  - CKV2_AWS_5      # security groups attached by modules Checkov cannot follow

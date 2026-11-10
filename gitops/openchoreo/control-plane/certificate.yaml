@@ -1,0 +1,14 @@
+# The control plane's public names: console, API, Thunder and the planes' gateway.
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: control-plane
+  namespace: openchoreo-control-plane
+spec:
+  secretName: control-plane-tls
+  dnsNames:
+    - "${domain}"
+    - "*.${domain}"
+  issuerRef:
+    kind: ClusterIssuer
+    name: letsencrypt

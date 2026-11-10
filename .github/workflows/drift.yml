@@ -1,0 +1,57 @@
+name: drift
+# Every night: a plan of each workload stack. Anything to change means someone changed AWS by
+# hand (or a provider changed behaviour); an issue says which stack and what.
+on:
+  schedule:
+    - cron: "17 6 * * *"
+  workflow_dispatch:
+permissions:
+  contents: read
+  id-token: write
+  issues: write
+env:
+  TOFU_VERSION: 1.13.9
+
+jobs:
+  drift:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        stack: [tools, nonprod, prod]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: opentofu/setup-opentofu@v1
+        with:
+          tofu_version: ${{ env.TOFU_VERSION }}
+      - uses: aws-actions/configure-aws-credentials@v5
+        with:
+          role-to-assume: arn:aws:iam::${{ vars[format('AWS_ACCOUNT_{0}', matrix.stack)] }}:role/vrixel-foundation-plan
+          aws-region: us-east-1
+      - name: Plan
+        id: plan
+        working-directory: tofu/live/${{ matrix.stack }}
+        env:
+          TFVARS: ${{ secrets[format('TFVARS_{0}', matrix.stack)] }}
+          BACKEND_HCL: ${{ secrets[format('BACKEND_HCL_{0}', matrix.stack)] }}
+        run: |
+          printf '%s\n' "$TFVARS" > terraform.tfvars
+          printf '%s\n' "$BACKEND_HCL" > backend.hcl
+          tofu init -input=false -backend-config=backend.hcl
+          set +e
+          tofu plan -input=false -lock=false -no-color -detailed-exitcode > plan.txt
+          code=$?
+          set -e
+          [ "$code" -eq 1 ] && { cat plan.txt; exit 1; }
+          echo "drift=$([ "$code" -eq 2 ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+      - name: Report
+        if: steps.plan.outputs.drift == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          title="Drift in ${{ matrix.stack }}"
+          body=$(printf 'The nightly plan of `tofu/live/%s` wants to change:\n\n```\n%s\n```\n\nRun: %s' \
+            "${{ matrix.stack }}" "$(grep -E '^  [#~+-]|^Plan:' tofu/live/${{ matrix.stack }}/plan.txt | head -200)" \
+            "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID")
+          existing=$(gh issue list --state open --search "\"$title\" in:title" --json number --jq '.[0].number')
+          if [ -n "$existing" ]; then gh issue comment "$existing" --body "$body"; else gh issue create --title "$title" --body "$body"; fi

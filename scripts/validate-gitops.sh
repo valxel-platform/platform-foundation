@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+# Builds every kustomization under gitops/, makes Flux's substitutions with example values
+# (sample-cluster-vars.env) and checks the result against Kubernetes' and the CRDs' schemas.
+# Needs kustomize, kubeconform and python3. Exits non-zero on any failure.
+set -euo pipefail
+here=$(cd "$(dirname "$0")" && pwd)
+root=$(dirname "$here")
+schemas='https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json'
+
+substitute() {
+  # shellcheck disable=SC2016  # the script is Python; $ is not for the shell
+  python3 -c '
+import re, sys
+vals = {}
+for line in open(sys.argv[1]):
+    line = line.strip()
+    if line and not line.startswith("#"):
+        k, v = line.split("=", 1)
+        vals[k] = v
+def sub(m):
+    name, default = m.group(1), m.group(3)
+    if name in vals:
+        return vals[name]
+    if default is not None:
+        return default
+    sys.exit("no value for ${%s}: add it to cluster-vars (tofu/modules) and sample-cluster-vars.env" % name)
+sys.stdout.write(re.sub(r"\$\{([a-z_][a-z0-9_]*)(:=([^}]*))?\}", sub, sys.stdin.read()))
+' "$here/sample-cluster-vars.env"
+}
+
+status=0
+while read -r dir; do
+  if ! rendered=$(kustomize build "$dir" | substitute); then
+    echo "FAIL build: $dir"; status=1; continue
+  fi
+  if ! printf '%s\n' "$rendered" | kubeconform -strict -summary -ignore-missing-schemas \
+      -schema-location default -schema-location "$schemas" - | sed "s|^|${dir#"$root"/}: |"; then
+    status=1
+  fi
+done < <(find "$root/gitops" -name kustomization.yaml -exec dirname {} \; | sort)
+exit $status

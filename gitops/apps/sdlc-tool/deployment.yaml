@@ -1,0 +1,141 @@
+# The SDLC tool: two replicas behind one Service. Runs and intake are coordinated through
+# Postgres (advisory locks and the event bus), so any replica can take any request.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: vrixel-sdlc          # Pod Identity: costs here, vrixel-sdlc-inventory in the workload accounts
+  namespace: vrixel-sdlc
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: vrixel-sdlc
+  namespace: vrixel-sdlc
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: vrixel-sdlc
+  strategy:
+    rollingUpdate:
+      maxUnavailable: 0
+  template:
+    metadata:
+      labels:
+        app: vrixel-sdlc
+    spec:
+      serviceAccountName: vrixel-sdlc
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: topology.kubernetes.io/zone
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app: vrixel-sdlc
+      containers:
+        - name: tool
+          image: ghcr.io/vrixel-tools/agentic-sdlc:${sdlc_tool_version:=main}
+          ports:
+            - name: http
+              containerPort: 8080
+          env:
+            - name: VRIXEL_MODE
+              value: live
+            - name: VRIXEL_GOVERNANCE_SOURCE
+              value: github
+            - name: VRIXEL_PUBLIC_URL
+              value: https://sdlc.${domain}
+            - name: VRIXEL_GITHUB_APP_PRIVATE_KEY_FILE
+              value: /var/run/github-app/private-key.pem
+            - name: VRIXEL_AWS_COST_EXPLORER
+              value: "true"
+            - name: VRIXEL_AWS_INVENTORY_ROLE
+              value: vrixel-sdlc-inventory
+            - name: VRIXEL_OPENCHOREO_TOKEN_URL
+              value: https://thunder.${domain}/oauth2/token
+            - name: AWS_REGION
+              value: ${region}
+          envFrom:
+            - secretRef:
+                name: sdlc-env
+            - secretRef:
+                name: sdlc-database
+          volumeMounts:
+            - name: github-app
+              mountPath: /var/run/github-app
+              readOnly: true
+            - name: artifacts
+              mountPath: /app/.artifacts
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 20
+            failureThreshold: 6
+          resources:
+            requests:
+              cpu: 500m
+              memory: 1Gi
+            limits:
+              memory: 2Gi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+      volumes:
+        - name: github-app
+          secret:
+            secretName: sdlc-github-app
+        - name: artifacts
+          emptyDir:
+            sizeLimit: 5Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: vrixel-sdlc
+  namespace: vrixel-sdlc
+spec:
+  selector:
+    app: vrixel-sdlc
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: vrixel-sdlc
+  namespace: vrixel-sdlc
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: vrixel-sdlc
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: vrixel-sdlc
+  namespace: vrixel-sdlc
+spec:
+  parentRefs:
+    - name: gateway-default
+      namespace: openchoreo-control-plane
+      sectionName: https
+  hostnames:
+    - sdlc.${domain}
+  rules:
+    - backendRefs:
+        - name: vrixel-sdlc
+          port: 8080

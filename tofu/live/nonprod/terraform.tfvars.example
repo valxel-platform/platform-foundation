@@ -1,0 +1,18 @@
+# Every product's dev and staging, in one account and one cluster (namespaces per cell, mesh
+# policies per product). Small sizes; Karpenter scales nodes down at night.
+domain   = "nonprod.vrixel.com"
+vpc_cidr = "10.20.0.0/16"
+products = ["emr", "agtech", "pos", "medspa", "apx", "shared"]
+admin_role_arns = {
+  admins = "arn:aws:iam::<nonprod account>:role/aws-reserved/sso.amazonaws.com/AWSReservedSSO_AdministratorAccess_<id>"
+}
+databases = {
+  keycloak = { database = "keycloak", instance_class = "db.t4g.micro" }
+}
+tool_role_arn      = "arn:aws:iam::<tools account>:role/vrixel-vrixel-tools-sdlc-tool"
+monthly_budget_usd = 800
+
+# Extra values the gitops/ manifests substitute. The planes here dial the control plane there.
+cluster_vars = {
+  control_plane_domain = "tools.vrixel.com"
+}
