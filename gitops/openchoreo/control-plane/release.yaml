@@ -1,0 +1,77 @@
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: openchoreo-control-plane
+  namespace: openchoreo-control-plane
+spec:
+  interval: 1h
+  timeout: 15m
+  chart:
+    spec:
+      chart: openchoreo-control-plane
+      version: "1.3.3"
+      sourceRef:
+        kind: HelmRepository
+        name: openchoreo
+        namespace: flux-system
+  install:
+    remediation:
+      retries: 3
+  upgrade:
+    remediation:
+      retries: 3
+      remediateLastFailure: true
+  dependsOn:
+    - name: thunder
+      namespace: thunder
+  values:
+    openchoreoApi:
+      http:
+        hostnames:
+          - api.${domain}
+      config:
+        server:
+          publicUrl: https://api.${domain}
+    backstage:
+      secretName: backstage-secrets
+      baseUrl: https://console.${domain}
+      http:
+        hostnames:
+          - console.${domain}
+    portalAssistant:
+      config:
+        observerApiUrl: https://observer.nonprod.vrixel.com
+    security:
+      oidc:
+        issuer: https://thunder.${domain}
+        jwksUrl: https://thunder.${domain}/oauth2/jwks
+        authorizationUrl: https://thunder.${domain}/oauth2/authorize
+        tokenUrl: https://thunder.${domain}/oauth2/token
+    # The data, workflow and observability planes in the other accounts dial in here (mTLS over
+    # TLS passthrough on the gateway); nothing in the control plane dials out to them.
+    clusterGateway:
+      replicas: 2
+      podDisruptionBudget:
+        enabled: true
+      tlsRoute:
+        enabled: true
+        hosts:
+          - host: cluster-gateway.${domain}
+            paths:
+              - path: /
+                pathType: Prefix
+      tls:
+        dnsNames:
+          - cluster-gateway.openchoreo-control-plane.svc
+          - cluster-gateway.openchoreo-control-plane.svc.cluster.local
+          - cluster-gateway.${domain}
+    gateway:
+      infrastructure:
+        annotations:
+          service.beta.kubernetes.io/aws-load-balancer-type: nlb
+          service.beta.kubernetes.io/aws-load-balancer-scheme: internet-facing
+      tls:
+        enabled: true
+        hostname: "*.${domain}"
+        certificateRefs:
+          - name: control-plane-tls

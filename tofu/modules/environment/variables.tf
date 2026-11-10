@@ -1,0 +1,112 @@
+variable "env" {
+  description = "tools, nonprod or prod: names the cluster (vrixel-<env>) and its gitops directory."
+  type        = string
+}
+
+variable "production" {
+  description = "Production sizing: a NAT gateway per zone, private endpoints, Multi-AZ databases, longer backups, deletion protection."
+  type        = bool
+  default     = false
+}
+
+variable "data_plane" {
+  description = "An OpenChoreo data plane (runs products; Crossplane builds their AWS resources)."
+  type        = bool
+  default     = true
+}
+
+variable "data_class" {
+  type    = string
+  default = "general"
+}
+
+variable "products" {
+  description = "Products that run here; each gets a KMS key."
+  type        = list(string)
+  default     = []
+}
+
+variable "domain" {
+  description = "The account's DNS subdomain, e.g. nonprod.vrixel.com."
+  type        = string
+}
+
+variable "vpc_cidr" {
+  type = string
+}
+
+variable "kubernetes_version" {
+  type    = string
+  default = "1.35"
+}
+
+variable "api_allowed_cidrs" {
+  type    = list(string)
+  default = []
+}
+
+variable "admin_role_arns" {
+  description = "Cluster admins (the IAM Identity Center administrator role in this account)."
+  type        = map(string)
+}
+
+variable "system_instance_types" {
+  type    = list(string)
+  default = ["t3.large"]
+}
+
+variable "system_nodes" {
+  type    = number
+  default = 2
+}
+
+variable "databases" {
+  description = "Platform databases: name -> database name and instance class."
+  type = map(object({
+    database       = string
+    instance_class = string
+  }))
+  default = {}
+}
+
+variable "dr_kms_key_arn" {
+  description = "A KMS key in the disaster-recovery region; set it to replicate database backups there."
+  type        = string
+  default     = ""
+}
+
+variable "monthly_budget_usd" {
+  type = number
+}
+
+variable "tool_signals_url" {
+  type      = string
+  default   = ""
+  sensitive = true
+}
+
+variable "tool_role_arn" {
+  type    = string
+  default = ""
+}
+
+variable "extra_pod_roles" {
+  type = map(object({
+    namespace       = string
+    service_account = string
+    managed         = list(string)
+    inline          = string
+  }))
+  default = {}
+}
+
+variable "cluster_vars" {
+  type    = map(string)
+  default = {}
+}
+
+variable "node_cpu_limit" {
+  description = "Most vCPUs Karpenter may run in this cluster (a cost ceiling)."
+  type        = number
+  default     = 64
+}

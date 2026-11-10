@@ -1,0 +1,20 @@
+# General production (AgTech, POS, shared services). EMR (PHI) and APX (payments) get their own
+# production accounts before they go live (docs/strategy.md).
+production = true
+domain     = "vrixel.com"
+vpc_cidr   = "10.30.0.0/16"
+products   = ["agtech", "pos", "medspa", "shared"]
+admin_role_arns = {
+  admins = "arn:aws:iam::<prod account>:role/aws-reserved/sso.amazonaws.com/AWSReservedSSO_AdministratorAccess_<id>"
+}
+databases = {
+  keycloak = { database = "keycloak", instance_class = "db.t4g.medium" }
+}
+dr_kms_key_arn     = "arn:aws:kms:us-west-2:<prod account>:key/<id>" # backups replicated to us-west-2
+tool_role_arn      = "arn:aws:iam::<tools account>:role/vrixel-vrixel-tools-sdlc-tool"
+monthly_budget_usd = 1500
+
+# Extra values the gitops/ manifests substitute. The planes here dial the control plane there.
+cluster_vars = {
+  control_plane_domain = "tools.vrixel.com"
+}

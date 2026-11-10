@@ -1,0 +1,205 @@
+# Ordered: sources, CRDs, controllers, their configuration, then what runs on them. Each
+# step waits for the one before to be healthy, so a fresh cluster converges without hand-holding.
+#
+# Where charts and other repositories come from.
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: sources
+  namespace: flux-system
+spec:
+  interval: 30m
+  retryInterval: 2m
+  timeout: 10m
+  prune: true
+  wait: false
+  sourceRef:
+    kind: GitRepository
+    name: platform
+  path: ./gitops/infrastructure/sources
+  postBuild:
+    substituteFrom:
+      - kind: ConfigMap
+        name: cluster-vars
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: gateway-api
+  namespace: flux-system
+spec:
+  interval: 30m
+  retryInterval: 2m
+  timeout: 10m
+  prune: true
+  wait: true
+  sourceRef:
+    kind: GitRepository
+    name: gateway-api
+  path: ./config/crd/experimental
+  dependsOn:
+    - name: sources
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: controllers
+  namespace: flux-system
+spec:
+  interval: 30m
+  retryInterval: 2m
+  timeout: 20m
+  prune: true
+  wait: true
+  sourceRef:
+    kind: GitRepository
+    name: platform
+  path: ./gitops/clusters/tools/controllers
+  dependsOn:
+    - name: sources
+    - name: gateway-api
+  postBuild:
+    substituteFrom:
+      - kind: ConfigMap
+        name: cluster-vars
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: configs
+  namespace: flux-system
+spec:
+  interval: 30m
+  retryInterval: 2m
+  timeout: 10m
+  prune: true
+  wait: true
+  sourceRef:
+    kind: GitRepository
+    name: platform
+  path: ./gitops/infrastructure/configs
+  dependsOn:
+    - name: controllers
+  postBuild:
+    substituteFrom:
+      - kind: ConfigMap
+        name: cluster-vars
+---
+# OpenChoreo's control plane and Thunder. The planes in the other accounts dial in.
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: openchoreo-control-plane
+  namespace: flux-system
+spec:
+  interval: 30m
+  retryInterval: 2m
+  timeout: 20m
+  prune: true
+  wait: true
+  sourceRef:
+    kind: GitRepository
+    name: platform
+  path: ./gitops/openchoreo/control-plane
+  dependsOn:
+    - name: configs
+  postBuild:
+    substituteFrom:
+      - kind: ConfigMap
+        name: cluster-vars
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: resource-types
+  namespace: flux-system
+spec:
+  interval: 30m
+  retryInterval: 2m
+  timeout: 10m
+  prune: true
+  wait: false
+  sourceRef:
+    kind: GitRepository
+    name: platform-resources-types
+  path: ./
+  dependsOn:
+    - name: openchoreo-control-plane
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: provisioner-types
+  namespace: flux-system
+spec:
+  interval: 30m
+  retryInterval: 2m
+  timeout: 10m
+  prune: true
+  wait: false
+  sourceRef:
+    kind: GitRepository
+    name: provisioner-types
+  path: ./provisioner-crossplane
+  dependsOn:
+    - name: openchoreo-control-plane
+---
+# The registered data, workflow and observability planes (scripts/register-plane.sh writes them).
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: planes
+  namespace: flux-system
+spec:
+  interval: 30m
+  retryInterval: 2m
+  timeout: 10m
+  prune: true
+  wait: false
+  sourceRef:
+    kind: GitRepository
+    name: platform
+  path: ./gitops/clusters/tools/planes
+  dependsOn:
+    - name: openchoreo-control-plane
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: environments
+  namespace: flux-system
+spec:
+  interval: 30m
+  retryInterval: 2m
+  timeout: 10m
+  prune: true
+  wait: false
+  sourceRef:
+    kind: GitRepository
+    name: platform
+  path: ./gitops/openchoreo/environments
+  dependsOn:
+    - name: planes
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: sdlc-tool
+  namespace: flux-system
+spec:
+  interval: 30m
+  retryInterval: 2m
+  timeout: 10m
+  prune: true
+  wait: false
+  sourceRef:
+    kind: GitRepository
+    name: platform
+  path: ./gitops/apps/sdlc-tool
+  dependsOn:
+    - name: configs
+    - name: openchoreo-control-plane
+  postBuild:
+    substituteFrom:
+      - kind: ConfigMap
+        name: cluster-vars

@@ -1,0 +1,13 @@
+# Copy to terraform.tfvars. Root emails are distribution lists you own (one per account).
+accounts = {
+  security = { name = "vrixel-security", email = "aws+security@vrixel.com", ou = "security" }
+  tools    = { name = "vrixel-tools", email = "aws+tools@vrixel.com", ou = "platform" }
+  nonprod  = { name = "vrixel-nonprod", email = "aws+nonprod@vrixel.com", ou = "nonprod" }
+  prod     = { name = "vrixel-prod", email = "aws+prod@vrixel.com", ou = "prod" }
+  # Later (docs/strategy.md, Build order):
+  # prod-phi      = { name = "vrixel-prod-phi", email = "aws+prod-phi@vrixel.com", ou = "prod" }
+  # prod-payments = { name = "vrixel-prod-payments", email = "aws+prod-payments@vrixel.com", ou = "prod" }
+}
+# Second apply, after live/security:
+# trail_bucket      = "vrixel-org-trail-<security account id>"
+# trail_kms_key_arn = "arn:aws:kms:us-east-1:<security account id>:key/..."

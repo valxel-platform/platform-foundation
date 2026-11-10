@@ -1,0 +1,141 @@
+# Repositories Flux reads besides this one. Some are read more than once, each copy narrowed
+# to the files one cluster role applies (`ignore` keeps only the listed paths), because the
+# control plane needs a module's ClusterResourceTypes and the data planes its Crossplane APIs.
+---
+# Gateway API CRDs (the experimental channel: the planes use TLSRoute)
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: GitRepository
+metadata:
+  name: gateway-api
+  namespace: flux-system
+spec:
+  interval: 30m
+  url: https://github.com/kubernetes-sigs/gateway-api
+  ref:
+    tag: v1.5.1
+---
+# The Keycloak operator's manifests
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: GitRepository
+metadata:
+  name: keycloak-operator
+  namespace: flux-system
+spec:
+  interval: 30m
+  url: https://github.com/keycloak/keycloak-k8s-resources
+  ref:
+    tag: 26.8.2
+---
+# Keycloak and the products' mesh policies
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: GitRepository
+metadata:
+  name: platform-security
+  namespace: flux-system
+spec:
+  interval: 30m
+  url: https://github.com/vrixel-tools/platform-security
+  ref:
+    branch: main
+---
+# The catalog: Crossplane providers and functions (data planes)
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: GitRepository
+metadata:
+  name: platform-resources-packages
+  namespace: flux-system
+spec:
+  interval: 30m
+  url: https://github.com/vrixel-tools/platform-resources
+  ref:
+    branch: main
+  ignore: |
+    /**
+    !/**/
+    !/functions.yaml
+    !/aws/provider.yaml
+---
+# The catalog: XRDs, Compositions and the agent's RBAC (data planes, after the packages)
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: GitRepository
+metadata:
+  name: platform-resources-apis
+  namespace: flux-system
+spec:
+  interval: 30m
+  url: https://github.com/vrixel-tools/platform-resources
+  ref:
+    branch: main
+  ignore: |
+    /**
+    !/**/
+    !/apis/*/definition.yaml
+    !/aws/*-composition.yaml
+    !/aws/provider-config.yaml
+    !/cluster-agent-rbac.yaml
+---
+# The catalog: ClusterResourceTypes (control plane)
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: GitRepository
+metadata:
+  name: platform-resources-types
+  namespace: flux-system
+spec:
+  interval: 30m
+  url: https://github.com/vrixel-tools/platform-resources
+  ref:
+    branch: main
+  ignore: |
+    /**
+    !/**/
+    !/apis/*/resource-type.yaml
+---
+# OpenChoreo's provisioner-crossplane (Postgres, Valkey): its AWS providers; the functions come from platform-resources
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: GitRepository
+metadata:
+  name: provisioner-packages
+  namespace: flux-system
+spec:
+  interval: 30m
+  url: https://github.com/openchoreo/community-modules
+  ref:
+    branch: main   # pin a commit before production (docs/runbooks/upgrades.md)
+  ignore: |
+    /**
+    !/**/
+    !/provisioner-crossplane/aws/provider.yaml
+---
+# provisioner-crossplane: XRDs, AWS Compositions and the agent's RBAC (data planes)
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: GitRepository
+metadata:
+  name: provisioner-apis
+  namespace: flux-system
+spec:
+  interval: 30m
+  url: https://github.com/openchoreo/community-modules
+  ref:
+    branch: main   # pin a commit before production (docs/runbooks/upgrades.md)
+  ignore: |
+    /**
+    !/**/
+    !/provisioner-crossplane/apis/*/definition.yaml
+    !/provisioner-crossplane/aws/*-composition.yaml
+    !/provisioner-crossplane/cluster-agent-crossplane-rbac.yaml
+---
+# provisioner-crossplane: ClusterResourceTypes (control plane)
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: GitRepository
+metadata:
+  name: provisioner-types
+  namespace: flux-system
+spec:
+  interval: 30m
+  url: https://github.com/openchoreo/community-modules
+  ref:
+    branch: main   # pin a commit before production (docs/runbooks/upgrades.md)
+  ignore: |
+    /**
+    !/**/
+    !/provisioner-crossplane/apis/*/resource-type.yaml

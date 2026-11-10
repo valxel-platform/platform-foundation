@@ -1,0 +1,40 @@
+# What the catalog's Compositions read about this account. platform-resources' and OpenChoreo's
+# provisioner-crossplane ship placeholder copies; these are the real ones, filled from cluster-vars.
+apiVersion: apiextensions.crossplane.io/v1beta1
+kind: EnvironmentConfig
+metadata:
+  name: vrixel-aws
+data:
+  accountId: "${account_id}"
+  region: ${region}
+  clusterName: ${cluster_name}
+  environment: ${env}
+  namePrefix: vx-
+  kmsKeyArn: ${kms_key_arn}
+  permissionsBoundaryArn: ${workload_boundary_arn}
+  alarmTopicArn: "${alarm_topic_arn:=}"
+  accessLogBucket: ""
+  tags:
+    vrixel:managed-by: crossplane
+    vrixel:env: ${env}
+---
+apiVersion: apiextensions.crossplane.io/v1beta1
+kind: EnvironmentConfig
+metadata:
+  name: aws
+  labels:
+    app.kubernetes.io/name: provisioner-crossplane
+    app.kubernetes.io/part-of: openchoreo
+data:
+  region: ${region}
+  namePrefix: vx-
+  securityGroupIds:
+    - ${data_security_group_id}
+  tags:
+    vrixel:managed-by: crossplane
+    vrixel:env: ${env}
+  postgres:
+    subnetGroupName: ${database_subnet_group}
+    username: pgadmin
+  redis:
+    subnetGroupName: ${cache_subnet_group}

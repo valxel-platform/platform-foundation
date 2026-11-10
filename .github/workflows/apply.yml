@@ -1,0 +1,48 @@
+name: apply
+# Applies the workload stacks after a merge to main, one at a time: nonprod first, then tools,
+# then prod. Each waits for its environment's required reviewer, who sees the plan in the log
+# before approving. org and security are applied by hand (docs/bootstrap.md).
+on:
+  push:
+    branches: [main]
+    paths: ["tofu/**"]
+  workflow_dispatch:
+concurrency:
+  group: apply
+  cancel-in-progress: false
+permissions:
+  contents: read
+  id-token: write
+env:
+  TOFU_VERSION: 1.13.9
+
+jobs:
+  apply:
+    if: vars.AWS_ACCOUNT_NONPROD != ''   # until docs/bootstrap.md step 6
+    runs-on: ubuntu-latest
+    strategy:
+      max-parallel: 1
+      fail-fast: true
+      matrix:
+        stack: [nonprod, tools, prod]
+    environment: ${{ matrix.stack }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: opentofu/setup-opentofu@v1
+        with:
+          tofu_version: ${{ env.TOFU_VERSION }}
+      - uses: aws-actions/configure-aws-credentials@v5
+        with:
+          role-to-assume: arn:aws:iam::${{ vars[format('AWS_ACCOUNT_{0}', matrix.stack)] }}:role/vrixel-foundation-apply
+          aws-region: us-east-1
+      - name: Apply
+        working-directory: tofu/live/${{ matrix.stack }}
+        env:
+          TFVARS: ${{ secrets[format('TFVARS_{0}', matrix.stack)] }}
+          BACKEND_HCL: ${{ secrets[format('BACKEND_HCL_{0}', matrix.stack)] }}
+        run: |
+          printf '%s\n' "$TFVARS" > terraform.tfvars
+          printf '%s\n' "$BACKEND_HCL" > backend.hcl
+          tofu init -input=false -backend-config=backend.hcl
+          tofu plan -input=false -no-color -out=plan.bin
+          tofu apply -input=false -no-color plan.bin

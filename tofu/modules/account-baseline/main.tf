@@ -1,0 +1,373 @@
+# What every account gets: encryption by default, no public storage, a key per product, a budget
+# that tells the SDLC tool, a DNS zone, an image cache, and the role CI uses to plan and apply.
+
+terraform {
+  required_version = ">= 1.10"
+  required_providers {
+    aws = { source = "hashicorp/aws", version = "~> 6.0" }
+  }
+}
+
+data "aws_caller_identity" "me" {}
+data "aws_region" "here" {}
+
+locals {
+  account = data.aws_caller_identity.me.account_id
+  tags    = { "vrixel:env" = var.env, "vrixel:data-class" = var.data_class, "vrixel:product" = "platform" }
+}
+
+resource "aws_ebs_encryption_by_default" "on" {
+  enabled = true
+}
+
+resource "aws_s3_account_public_access_block" "all" {
+  block_public_acls       = true
+  block_public_policy     = true
+  ignore_public_acls      = true
+  restrict_public_buckets = true
+}
+
+resource "aws_accessanalyzer_analyzer" "account" {
+  analyzer_name = "vrixel-${var.env}"
+  type          = "ACCOUNT"
+}
+
+# ---------------------------------------------------------------- keys: the platform's, and one per product
+
+resource "aws_kms_key" "platform" {
+  description             = "vrixel ${var.env}: the platform's own data (clusters, databases, logs)"
+  enable_key_rotation     = true
+  deletion_window_in_days = 30
+  tags                    = local.tags
+}
+
+resource "aws_kms_alias" "platform" {
+  name          = "alias/vrixel-${var.env}-platform"
+  target_key_id = aws_kms_key.platform.key_id
+}
+
+# platform-resources' Compositions encrypt each product's resources with `alias/vrixel-<product>`.
+resource "aws_kms_key" "product" {
+  for_each                = toset(var.products)
+  description             = "vrixel ${var.env}: ${each.key}'s data"
+  enable_key_rotation     = true
+  deletion_window_in_days = 30
+  # The account's IAM decides who uses it (the catalog's component roles, Crossplane's providers),
+  # as with AWS's default key policy, stated here so it is reviewed rather than implied.
+  policy = jsonencode({ Version = "2012-10-17", Statement = [{
+    Sid       = "AccountIAM", Effect = "Allow", Action = "kms:*", Resource = "*",
+    Principal = { AWS = "arn:aws:iam::${local.account}:root" }
+  }] })
+  tags = merge(local.tags, { "vrixel:product" = each.key })
+}
+
+resource "aws_kms_alias" "product" {
+  for_each      = aws_kms_key.product
+  name          = "alias/vrixel-${each.key}"
+  target_key_id = each.value.key_id
+}
+
+# ---------------------------------------------------------------- DNS
+
+# A delegated subdomain per account (e.g. nonprod.vrixel.com). The parent zone delegates to its
+# name servers (output `zone_name_servers`).
+resource "aws_route53_zone" "env" {
+  count = var.zone_name == "" ? 0 : 1
+  name  = var.zone_name
+  tags  = local.tags
+}
+
+# ---------------------------------------------------------------- image cache
+
+# Pulls of public images go through ECR, so clusters don't hit upstream rate limits and images
+# stay available when an upstream registry is down. Products' own images are built by
+# OpenChoreo's workflow plane into ECR repositories it creates.
+resource "aws_ecr_pull_through_cache_rule" "upstream" {
+  for_each              = var.pull_through_registries
+  ecr_repository_prefix = each.key
+  upstream_registry_url = each.value
+}
+
+resource "aws_ecr_registry_scanning_configuration" "scan" {
+  scan_type = "ENHANCED"
+  rule {
+    scan_frequency = "CONTINUOUS_SCAN"
+    repository_filter {
+      filter      = "*"
+      filter_type = "WILDCARD"
+    }
+  }
+}
+
+# ---------------------------------------------------------------- budget -> the SDLC tool
+
+resource "aws_sns_topic" "budget" {
+  name              = "vrixel-${var.env}-budget"
+  kms_master_key_id = aws_kms_key.platform.arn
+  tags              = local.tags
+}
+
+resource "aws_sns_topic_policy" "budget" {
+  arn = aws_sns_topic.budget.arn
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Sid       = "Budgets"
+      Effect    = "Allow"
+      Principal = { Service = "budgets.amazonaws.com" }
+      Action    = "SNS:Publish"
+      Resource  = aws_sns_topic.budget.arn
+      Condition = { StringEquals = { "aws:SourceAccount" = local.account } }
+    }]
+  })
+}
+
+# Budgets' SNS needs the key policy to let the service use the platform key.
+resource "aws_kms_key_policy" "platform" {
+  key_id = aws_kms_key.platform.id
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = concat([
+      {
+        Sid       = "Account"
+        Effect    = "Allow"
+        Principal = { AWS = "arn:aws:iam::${local.account}:root" }
+        Action    = "kms:*"
+        Resource  = "*"
+      },
+      {
+        Sid       = "BudgetsToSns"
+        Effect    = "Allow"
+        Principal = { Service = "budgets.amazonaws.com" }
+        Action    = ["kms:GenerateDataKey*", "kms:Decrypt"]
+        Resource  = "*"
+      },
+      {
+        Sid       = "CloudWatchLogs"
+        Effect    = "Allow"
+        Principal = { Service = "logs.${data.aws_region.here.region}.amazonaws.com" }
+        Action    = ["kms:Encrypt*", "kms:Decrypt*", "kms:ReEncrypt*", "kms:GenerateDataKey*", "kms:Describe*"]
+        Resource  = "*"
+      },
+      ], var.trail_for_organization == "" ? [] : [{
+        # The organization trail encrypts with this key (security account only).
+        Sid       = "OrganizationTrail"
+        Effect    = "Allow"
+        Principal = { Service = "cloudtrail.amazonaws.com" }
+        Action    = ["kms:GenerateDataKey*", "kms:DescribeKey"]
+        Resource  = "*"
+        Condition = { StringEquals = { "aws:SourceOrgID" = var.trail_for_organization } }
+    }])
+  })
+}
+
+resource "aws_budgets_budget" "monthly" {
+  name         = "vrixel-${var.env}-monthly"
+  budget_type  = "COST"
+  limit_amount = tostring(var.monthly_budget_usd)
+  limit_unit   = "USD"
+  time_unit    = "MONTHLY"
+
+  dynamic "notification" {
+    for_each = [80, 100]
+    content {
+      comparison_operator       = "GREATER_THAN"
+      threshold                 = notification.value
+      threshold_type            = "PERCENTAGE"
+      notification_type         = notification.value == 100 ? "FORECASTED" : "ACTUAL"
+      subscriber_sns_topic_arns = [aws_sns_topic.budget.arn]
+    }
+  }
+}
+
+# The SDLC tool hears the budget through its signals endpoint (VRIXEL_AWS_BUDGET_TOPICS).
+resource "aws_sns_topic_subscription" "tool" {
+  count                  = var.tool_signals_url == "" ? 0 : 1
+  topic_arn              = aws_sns_topic.budget.arn
+  protocol               = "https"
+  endpoint               = var.tool_signals_url
+  endpoint_auto_confirms = true
+}
+
+# ---------------------------------------------------------------- CI: GitHub Actions plans and applies
+
+resource "aws_iam_openid_connect_provider" "github" {
+  url            = "https://token.actions.githubusercontent.com"
+  client_id_list = ["sts.amazonaws.com"]
+}
+
+data "aws_iam_policy_document" "ci_trust" {
+  for_each = { plan = "*", apply = "ref:refs/heads/main" }
+  statement {
+    actions = ["sts:AssumeRoleWithWebIdentity"]
+    principals {
+      type        = "Federated"
+      identifiers = [aws_iam_openid_connect_provider.github.arn]
+    }
+    condition {
+      test     = "StringEquals"
+      variable = "token.actions.githubusercontent.com:aud"
+      values   = ["sts.amazonaws.com"]
+    }
+    # Plans run on pull requests; applies only from main, in the protected environment.
+    condition {
+      test     = "StringLike"
+      variable = "token.actions.githubusercontent.com:sub"
+      values = each.key == "plan" ? ["repo:${var.github_repo}:pull_request", "repo:${var.github_repo}:ref:refs/heads/main"] : [
+        "repo:${var.github_repo}:environment:${var.env}",
+      ]
+    }
+  }
+}
+
+resource "aws_iam_role" "ci" {
+  for_each             = data.aws_iam_policy_document.ci_trust
+  name                 = "vrixel-foundation-${each.key}"
+  assume_role_policy   = each.value.json
+  max_session_duration = 3600
+  tags                 = local.tags
+}
+
+resource "aws_iam_role_policy_attachment" "ci_plan" {
+  role       = aws_iam_role.ci["plan"].name
+  policy_arn = "arn:aws:iam::aws:policy/ReadOnlyAccess"
+}
+
+# Applying builds accounts' foundations: administrator, limited to the main branch's protected
+# environment (each change was reviewed in its pull request, with the plan attached).
+resource "aws_iam_role_policy_attachment" "ci_apply" {
+  role       = aws_iam_role.ci["apply"].name
+  policy_arn = "arn:aws:iam::aws:policy/AdministratorAccess"
+}
+
+# ---------------------------------------------------------------- the organization trail's home (security account only)
+
+resource "aws_s3_bucket" "trail" {
+  count         = var.trail_for_organization == "" ? 0 : 1
+  bucket        = "vrixel-org-trail-${local.account}"
+  force_destroy = false
+  tags          = local.tags
+}
+
+resource "aws_s3_bucket_versioning" "trail" {
+  count  = length(aws_s3_bucket.trail)
+  bucket = aws_s3_bucket.trail[0].id
+  versioning_configuration {
+    status = "Enabled"
+  }
+}
+
+resource "aws_s3_bucket_object_lock_configuration" "trail" {
+  count  = length(aws_s3_bucket.trail)
+  bucket = aws_s3_bucket.trail[0].id
+  rule {
+    default_retention {
+      mode = "GOVERNANCE"
+      days = var.trail_retention_days
+    }
+  }
+  depends_on = [aws_s3_bucket_versioning.trail]
+}
+
+resource "aws_s3_bucket_server_side_encryption_configuration" "trail" {
+  count  = length(aws_s3_bucket.trail)
+  bucket = aws_s3_bucket.trail[0].id
+  rule {
+    apply_server_side_encryption_by_default {
+      sse_algorithm     = "aws:kms"
+      kms_master_key_id = aws_kms_key.platform.arn
+    }
+    bucket_key_enabled = true
+  }
+}
+
+resource "aws_s3_bucket_lifecycle_configuration" "trail" {
+  count  = length(aws_s3_bucket.trail)
+  bucket = aws_s3_bucket.trail[0].id
+  rule {
+    id     = "archive"
+    status = "Enabled"
+    filter {}
+    transition {
+      days          = 90
+      storage_class = "GLACIER_IR"
+    }
+    expiration {
+      days = var.trail_retention_days
+    }
+    abort_incomplete_multipart_upload {
+      days_after_initiation = 7
+    }
+  }
+}
+
+# The account blocks public access already; the bucket does too, in case that is ever relaxed.
+resource "aws_s3_bucket_public_access_block" "trail" {
+  count                   = length(aws_s3_bucket.trail)
+  bucket                  = aws_s3_bucket.trail[0].id
+  block_public_acls       = true
+  block_public_policy     = true
+  ignore_public_acls      = true
+  restrict_public_buckets = true
+}
+
+resource "aws_s3_bucket_policy" "trail" {
+  count  = length(aws_s3_bucket.trail)
+  bucket = aws_s3_bucket.trail[0].id
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Sid       = "AclCheck"
+        Effect    = "Allow"
+        Principal = { Service = "cloudtrail.amazonaws.com" }
+        Action    = "s3:GetBucketAcl"
+        Resource  = aws_s3_bucket.trail[0].arn
+      },
+      {
+        Sid       = "Write"
+        Effect    = "Allow"
+        Principal = { Service = "cloudtrail.amazonaws.com" }
+        Action    = "s3:PutObject"
+        Resource  = "${aws_s3_bucket.trail[0].arn}/AWSLogs/*"
+        Condition = {
+          StringEquals = { "s3:x-amz-acl" = "bucket-owner-full-control", "aws:SourceOrgID" = var.trail_for_organization }
+        }
+      },
+      {
+        Sid       = "TlsOnly"
+        Effect    = "Deny"
+        Principal = "*"
+        Action    = "s3:*"
+        Resource  = [aws_s3_bucket.trail[0].arn, "${aws_s3_bucket.trail[0].arn}/*"]
+        Condition = { Bool = { "aws:SecureTransport" = "false" } }
+      },
+    ]
+  })
+}
+
+# ---------------------------------------------------------------- the SDLC tool reads inventory and costs here
+
+resource "aws_iam_role" "tool_inventory" {
+  count = var.tool_role_arn == "" ? 0 : 1
+  name  = "vrixel-sdlc-inventory"
+  assume_role_policy = jsonencode({ Version = "2012-10-17", Statement = [{
+    Effect = "Allow", Principal = { AWS = var.tool_role_arn }, Action = ["sts:AssumeRole", "sts:TagSession"]
+  }] })
+  tags = local.tags
+}
+
+resource "aws_iam_role_policy_attachment" "tool_inventory" {
+  for_each   = length(aws_iam_role.tool_inventory) == 0 ? toset([]) : toset(["arn:aws:iam::aws:policy/ReadOnlyAccess"])
+  role       = aws_iam_role.tool_inventory[0].name
+  policy_arn = each.value
+}
+
+resource "aws_iam_role_policy" "tool_costs" {
+  count = length(aws_iam_role.tool_inventory)
+  name  = "costs"
+  role  = aws_iam_role.tool_inventory[0].id
+  policy = jsonencode({ Version = "2012-10-17", Statement = [{
+    Effect = "Allow", Action = ["ce:GetCostAndUsage", "ce:GetCostForecast", "budgets:ViewBudget"], Resource = "*"
+  }] })
+}

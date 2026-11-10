@@ -1,0 +1,30 @@
+# Keycloak's database: the RDS instance OpenTofu made (tofu/modules/database), its rotating
+# master credentials read straight from the secret RDS keeps them in.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: keycloak
+  labels:
+    istio.io/dataplane-mode: ambient
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: keycloak-db
+  namespace: keycloak
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: default
+  target:
+    name: keycloak-db
+  data:
+    - secretKey: username
+      remoteRef:
+        key: ${db_keycloak_secret}
+        property: username
+    - secretKey: password
+      remoteRef:
+        key: ${db_keycloak_secret}
+        property: password

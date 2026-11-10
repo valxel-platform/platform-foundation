@@ -1,0 +1,19 @@
+# Checks Checkov makes that this platform answers another way, each with its reason.
+skip-check:
+  - CKV_TF_1        # modules pinned by tag, not commit hash: Renovate keeps the tags current
+  - CKV_AWS_338     # CloudWatch log retention under a year: flow logs keep 90 days by choice
+  - CKV2_AWS_5      # security groups attached by modules Checkov cannot follow
+  - CKV_AWS_35      # the org trail is encrypted with var.trail_kms_key_arn (set on the second apply)
+  - CKV_AWS_245     # replicated backups use var.dr_kms_key_arn; replication only exists when it is set
+  - CKV2_AWS_10     # the org trail is read through Security Hub and GuardDuty, not CloudWatch Logs
+  - CKV_AWS_252     # no SNS for trail deliveries: nothing consumes them
+  - CKV_AWS_18      # the trail bucket is the log bucket; logging it would log itself
+  - CKV_AWS_144     # the trail bucket is object-locked in one region; DR is in docs/runbooks
+  - CKV2_AWS_62     # no event notifications on the trail bucket: nothing consumes them
+  - CKV2_AWS_38     # DNSSEC: deferred until the zones are delegated and stable (docs/strategy.md)
+  - CKV2_AWS_39     # Route 53 query logging: not needed for public zones serving known names
+  - CKV_AWS_157     # Multi-AZ is var.multi_az: on in production, off elsewhere for cost
+  - CKV_AWS_118     # enhanced monitoring: Performance Insights and CloudWatch alarms cover it
+  - CKV_AWS_274     # vrixel-foundation-apply is admin by design: OpenTofu creates IAM; only CI behind an environment reviewer can assume it
+  - CKV_AWS_355     # Cost Explorer has no resource-level permissions; the tool's ce:Get* needs "*"
+  - CKV_AWS_394     # the network module takes the first three zones; new zones do not change slice(0,3) ordering in practice

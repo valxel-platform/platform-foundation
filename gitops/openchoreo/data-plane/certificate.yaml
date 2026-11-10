@@ -1,0 +1,16 @@
+# Products' public names (<component>.apps.<domain>) and the environment's shared services
+# (id.<domain> for Keycloak). Gateway API's "*.<domain>" listener matches both.
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: data-plane
+  namespace: openchoreo-data-plane
+spec:
+  secretName: data-plane-tls
+  dnsNames:
+    - "${domain}"
+    - "*.${domain}"
+    - "*.apps.${domain}"
+  issuerRef:
+    kind: ClusterIssuer
+    name: letsencrypt

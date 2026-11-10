@@ -1,0 +1,110 @@
+name: ci
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+env:
+  TOFU_VERSION: 1.13.9
+  KUSTOMIZE_VERSION: 5.7.1
+  KUBECONFORM_VERSION: 0.7.0
+
+jobs:
+  tofu:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: opentofu/setup-opentofu@v1
+        with:
+          tofu_version: ${{ env.TOFU_VERSION }}
+      - name: Format
+        run: tofu fmt -check -recursive -diff tofu
+      - name: Validate every stack
+        run: |
+          for stack in tofu/live/*/; do
+            echo "::group::$stack"
+            tofu -chdir="$stack" init -backend=false -input=false
+            tofu -chdir="$stack" validate
+            echo "::endgroup::"
+          done
+      - uses: terraform-linters/setup-tflint@v5
+      - name: Lint
+        run: |
+          tflint --init --config "$PWD/.tflint.hcl"
+          tflint --recursive --config "$PWD/.tflint.hcl" --chdir tofu
+
+  checkov:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: bridgecrewio/checkov-action@v12
+        with:
+          directory: tofu/modules
+          framework: terraform
+          config_file: .checkov.yaml
+
+  gitops:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Install kustomize and kubeconform
+        run: |
+          mkdir -p "$HOME/bin"
+          curl -fsSL "https://github.com/kubernetes-sigs/kustomize/releases/download/kustomize%2Fv${KUSTOMIZE_VERSION}/kustomize_v${KUSTOMIZE_VERSION}_linux_amd64.tar.gz" | tar xz -C "$HOME/bin"
+          curl -fsSL "https://github.com/yannh/kubeconform/releases/download/v${KUBECONFORM_VERSION}/kubeconform-linux-amd64.tar.gz" | tar xz -C "$HOME/bin"
+          echo "$HOME/bin" >> "$GITHUB_PATH"
+      - name: Build, substitute and validate
+        run: scripts/validate-gitops.sh
+      - name: Scripts
+        run: shellcheck scripts/*.sh
+
+  # A plan of every workload stack on the PR, with the read-only role. The apply happens on merge
+  # (apply.yml), behind the stack's environment reviewer.
+  plan:
+    # Skipped until the repository is set up for the accounts (docs/bootstrap.md, step 6).
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && vars.AWS_ACCOUNT_NONPROD != ''
+    needs: [tofu]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+      pull-requests: write
+    strategy:
+      fail-fast: false
+      matrix:
+        stack: [tools, nonprod, prod]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: opentofu/setup-opentofu@v1
+        with:
+          tofu_version: ${{ env.TOFU_VERSION }}
+      - uses: aws-actions/configure-aws-credentials@v5
+        with:
+          role-to-assume: arn:aws:iam::${{ vars[format('AWS_ACCOUNT_{0}', matrix.stack)] }}:role/vrixel-foundation-plan
+          aws-region: us-east-1
+      - name: Plan
+        id: plan
+        working-directory: tofu/live/${{ matrix.stack }}
+        env:
+          TFVARS: ${{ secrets[format('TFVARS_{0}', matrix.stack)] }}
+          BACKEND_HCL: ${{ secrets[format('BACKEND_HCL_{0}', matrix.stack)] }}
+        run: |
+          printf '%s\n' "$TFVARS" > terraform.tfvars
+          printf '%s\n' "$BACKEND_HCL" > backend.hcl
+          tofu init -input=false -backend-config=backend.hcl
+          tofu plan -input=false -lock=false -no-color -out=plan.bin | tee plan.txt
+          tofu show -no-color plan.bin | grep -E '^Plan:|^No changes' > summary.txt || true
+      - name: Comment
+        uses: actions/github-script@v8
+        with:
+          script: |
+            const fs = require('fs');
+            const dir = 'tofu/live/${{ matrix.stack }}';
+            const summary = fs.readFileSync(`${dir}/summary.txt`, 'utf8').trim() || 'see the job log';
+            let plan = fs.readFileSync(`${dir}/plan.txt`, 'utf8');
+            if (plan.length > 60000) plan = plan.slice(-60000);
+            await github.rest.issues.createComment({
+              ...context.repo, issue_number: context.issue.number,
+              body: `#### Plan: ${{ matrix.stack }}\n${summary}\n<details><summary>Plan</summary>\n\n\`\`\`\n${plan}\n\`\`\`\n</details>`,
+            });
