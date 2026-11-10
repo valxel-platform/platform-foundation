@@ -1,0 +1,12 @@
+.terraform/
+.terraform.lock.hcl.bak
+*.tfstate
+*.tfstate.*
+*.tfvars
+!*.tfvars.example
+backend.hcl
+plan.bin
+plan.txt
+summary.txt
+crash.log
+.DS_Store
