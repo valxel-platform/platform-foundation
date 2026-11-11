@@ -77,6 +77,16 @@ Check it: run a feature in a sandbox product, open it in the tool, and follow a 
 "Open trace" link. The span tree should show the session, its model requests and tool calls; in
 X-Ray the same trace has no prompt or tool content.
 
+## Evals of config changes
+
+The tool also replays past documents under a proposed config before it merges: a pull request to
+`vrixel-tools/sdlc-config` gets a `vrixel / evals` status from the tool (agentic-sdlc README,
+"Evals of the tool's own agents"). For that, the GitHub App must be installed on `sdlc-config` with
+commit statuses (write) and contents (read), and send it `pull_request` events. Each run writes one
+dataset per phase to Langfuse (`vrixel/<phase>`), with the run's traces and scores, using the
+project keys above (`sdlc-langfuse`). Make `vrixel / evals` a required check on `sdlc-config`'s
+default branch.
+
 ## Sizing and backups
 
 One ClickHouse node and one Keeper node (100 GiB and 20 GiB, gp3, encrypted) is enough for the
