@@ -203,3 +203,28 @@ spec:
     substituteFrom:
       - kind: ConfigMap
         name: cluster-vars
+---
+# Traces of agents' work: the OTel collector and the self-hosted Langfuse (docs/agent-observability.md).
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: agent-observability
+  namespace: flux-system
+spec:
+  interval: 30m
+  retryInterval: 2m
+  timeout: 20m
+  prune: true
+  wait: false
+  sourceRef:
+    kind: GitRepository
+    name: platform
+  path: ./gitops/apps/agent-observability
+  dependsOn:
+    - name: configs
+    - name: controllers
+    - name: openchoreo-control-plane
+  postBuild:
+    substituteFrom:
+      - kind: ConfigMap
+        name: cluster-vars

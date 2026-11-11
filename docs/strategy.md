@@ -32,6 +32,7 @@
 | Cilium chained on the VPC CNI | Pods keep VPC addresses (security groups, no overlay); Cilium adds OpenChoreo's network policies and Hubble; nodes come up without bootstrapping Cilium first | the cluster runs out of addresses (then prefix delegation, already on) |
 | Istio ambient | mTLS and who-may-call-whom without sidecars (`vrixel-tools/platform-security`) | - |
 | CloudWatch and X-Ray for logs, metrics and traces | OpenChoreo's AWS modules; no OpenSearch or Prometheus to run, size and back up | query cost passes a self-run stack's |
+| Self-hosted Langfuse for the tool's agent traces, beside X-Ray | X-Ray holds structure for every lane; Langfuse adds what evals need (session views, labels, datasets, experiments) in our account, so regulated data never reaches a vendor. ClickHouse is the one new thing to operate | Langfuse also holds the products' agents' traces, or ClickHouse needs more than one node |
 | Strimzi in non-production, MSK in production | A three-node Strimzi cluster costs little and is reset freely; production gets AWS's patching, multi-AZ and support | - |
 | Keycloak per environment account | A non-production realm change cannot reach production users | - |
 | Karpenter, spot first outside production | Nodes sized to what is pending; spot cuts non-production compute by about two thirds | - |
@@ -45,7 +46,7 @@
 | System nodes (2 x t3.large) | $120 | $120 | $120 |
 | Karpenter nodes | small | spot, by load | on-demand, by load |
 | NAT | 1 gateway | 1 gateway | 1 per AZ, plus interface endpoints |
-| RDS | sdlc (t4g.small) | keycloak (t4g.micro) | keycloak (t4g.medium, Multi-AZ) |
+| RDS | sdlc, langfuse (t4g.small) | keycloak (t4g.micro) | keycloak (t4g.medium, Multi-AZ) |
 | Budget alarm (`monthly_budget_usd`) | 400 | 800 | 1500 |
 
 The budgets tell the SDLC tool at 80% actual and 100% forecast; it raises the cost review it

@@ -59,6 +59,12 @@ spec:
               value: https://thunder.${domain}/oauth2/token
             - name: AWS_REGION
               value: ${region}
+            # Each agent session as a trace (gitops/apps/agent-observability), linked from the
+            # feature page and G5/G6 to its view in Langfuse.
+            - name: VRIXEL_OTEL_ENDPOINT
+              value: http://otel-collector.agent-observability.svc.cluster.local:4318
+            - name: VRIXEL_TRACE_URL
+              value: https://langfuse.${domain}/project/vrixel/traces/{trace_id}
           envFrom:
             - secretRef:
                 name: sdlc-env
