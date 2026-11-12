@@ -59,9 +59,25 @@ spec:
               value: https://thunder.${domain}/oauth2/token
             - name: AWS_REGION
               value: ${region}
+            # Each agent session as a trace (gitops/apps/agent-observability), linked from the
+            # feature page and G5/G6 to its view in Langfuse.
+            - name: VRIXEL_OTEL_ENDPOINT
+              value: http://otel-collector.agent-observability.svc.cluster.local:4318
+            - name: VRIXEL_TRACE_URL
+              value: https://langfuse.${domain}/project/vrixel/traces/{trace_id}
+            # Pull requests to the tool's config are replayed against past work (vrixel / evals);
+            # each run's datasets and scores go to Langfuse.
+            - name: VRIXEL_CONFIG_REPO
+              value: vrixel-tools/sdlc-config
+            - name: VRIXEL_EVAL_APPROVERS
+              value: vrixel-tools/platform
+            - name: VRIXEL_LANGFUSE_URL
+              value: http://langfuse-web.langfuse.svc.cluster.local:3000
           envFrom:
             - secretRef:
                 name: sdlc-env
+            - secretRef:
+                name: sdlc-langfuse
             - secretRef:
                 name: sdlc-database
           volumeMounts:

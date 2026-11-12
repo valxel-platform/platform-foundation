@@ -18,7 +18,8 @@ the catalog (`vrixel-tools/platform-resources` and OpenChoreo's `provisioner-cro
 ```
 Organization (management account: billing, Organizations, SCPs; nothing runs here)
 ├── security   org CloudTrail (object-locked), GuardDuty and Security Hub for every account
-├── tools      EKS vrixel-tools: OpenChoreo control plane + Thunder, the SDLC tool (2 replicas, RDS)
+├── tools      EKS vrixel-tools: OpenChoreo control plane + Thunder, the SDLC tool (2 replicas, RDS),
+│              its agents' traces (OTel collector, Langfuse; docs/agent-observability.md)
 ├── nonprod    EKS vrixel-nonprod: data, workflow and observability planes; dev and staging;
 │              Keycloak (RDS), Kafka (Strimzi), catalog-provisioned resources
 └── prod       EKS vrixel-prod: data and observability planes; production; Keycloak (RDS, Multi-AZ)
@@ -32,13 +33,14 @@ account and cluster so that a broken product cluster never takes down the thing 
 ## Layout
 
 ```
-tofu/modules/   org, account-baseline, network, cluster, database, environment
+tofu/modules/   org, account-baseline, network, cluster, database, environment, trace-store
 tofu/live/      org, security, tools, nonprod, prod   (one state per stack)
 gitops/clusters/<cluster>/   what Flux applies there, in order (platform.yaml)
 gitops/infrastructure/       controllers and their configuration, shared by every cluster
 gitops/openchoreo/           the control plane, the planes, environments and the pipeline
 gitops/platform/             Keycloak, Kafka, storage, Crossplane's environment config
 gitops/apps/sdlc-tool/       the SDLC tool
+gitops/apps/agent-observability/   the OTel collector and Langfuse for the tool's agent traces
 scripts/                     bootstrap-state, openchoreo-secrets, register-plane, validate-gitops
 docs/                        strategy, bootstrap, runbooks
 ```

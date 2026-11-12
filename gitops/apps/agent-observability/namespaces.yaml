@@ -1,0 +1,15 @@
+# Traces of agents' work: the OTel collector that routes them, and the self-hosted Langfuse where
+# people look into sessions, label them and build eval datasets (docs/agent-observability.md).
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: agent-observability
+  labels:
+    istio.io/dataplane-mode: ambient
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: langfuse
+  labels:
+    istio.io/dataplane-mode: ambient

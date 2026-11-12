@@ -69,8 +69,16 @@ module "env" {
   monthly_budget_usd    = var.monthly_budget_usd
   tool_signals_url      = var.tool_signals_url
   tool_role_arn         = var.tool_role_arn
-  extra_pod_roles       = local.extra_pod_roles
-  cluster_vars          = var.cluster_vars
+  extra_pod_roles       = merge(local.extra_pod_roles, module.trace_store.pod_roles)
+  cluster_vars          = merge(var.cluster_vars, module.trace_store.cluster_vars)
+}
+
+# Traces of agents' work: Langfuse's bucket, the agent-events log group and the pod roles of
+# Langfuse and the OTel collector (gitops/apps/agent-observability).
+module "trace_store" {
+  source      = "../../modules/trace-store"
+  name        = "vrixel-tools"
+  kms_key_arn = module.env.platform_kms_key_arn
 }
 
 output "cluster_name" {

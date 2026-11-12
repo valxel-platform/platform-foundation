@@ -8,3 +8,4 @@ resources:
   - ../../../infrastructure/cilium
   - ../../../infrastructure/istio
   - ../../../infrastructure/kgateway
+  - ../../../infrastructure/clickhouse-operator   # Langfuse's trace storage (tools only)

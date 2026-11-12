@@ -1,0 +1,173 @@
+# The OTel collector for agents' traces. The SDLC tool and its Claude Code and Codex sessions send
+# OTLP/HTTP here (VRIXEL_OTEL_ENDPOINT); the collector routes by what each destination may hold:
+#
+#   traces  -> X-Ray (OTLP endpoint, SigV4)      structure only: content attributes and events removed
+#           -> Langfuse (its OTLP endpoint)      content kept only where vrixel.data_class is general
+#   logs    -> CloudWatch Logs ${agent_events_log_group}   structure only (Claude Code's events)
+#   metrics -> dropped                           the tool's usage ledger already counts tokens and cost
+#
+# The tool already sets content per data class at the source (config/telemetry.yaml there); these
+# rules are the second line, and they fail closed: a span without a data class counts as regulated.
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: otel-collector
+  namespace: agent-observability
+spec:
+  interval: 1h
+  timeout: 10m
+  chart:
+    spec:
+      chart: opentelemetry-collector
+      version: "0.178.3"
+      sourceRef:
+        kind: HelmRepository
+        name: open-telemetry
+        namespace: flux-system
+  install:
+    remediation:
+      retries: 3
+  upgrade:
+    remediation:
+      retries: 3
+      remediateLastFailure: true
+  values:
+    mode: deployment
+    replicaCount: 2
+    fullnameOverride: otel-collector
+    image:
+      repository: otel/opentelemetry-collector-contrib
+    serviceAccount:
+      create: true
+      name: otel-collector             # Pod Identity: X-Ray and the agent-events log group
+    extraEnvsFrom:
+      - secretRef:
+          name: langfuse-otlp
+    resources:
+      requests:
+        cpu: 100m
+        memory: 256Mi
+      limits:
+        memory: 512Mi
+    ports:
+      otlp:
+        enabled: false
+      otlp-http:
+        enabled: true
+      jaeger-compact:
+        enabled: false
+      jaeger-thrift:
+        enabled: false
+      jaeger-grpc:
+        enabled: false
+      zipkin:
+        enabled: false
+    config:
+      extensions:
+        sigv4auth/xray:
+          region: ${region}
+          service: xray
+      receivers:
+        jaeger: null
+        zipkin: null
+        prometheus: null
+        otlp:
+          protocols:
+            grpc: null
+            http:
+              endpoint: $${env:MY_POD_IP}:4318
+      processors:
+        memory_limiter:
+          check_interval: 1s
+          limit_percentage: 80
+          spike_limit_percentage: 25
+        batch: {}
+        # Content anywhere it appears: prompts, completions, tool arguments and output.
+        transform/structure_only:
+          error_mode: ignore
+          trace_statements:
+            - context: span
+              statements:
+                - delete_matching_keys(attributes, "^(gen_ai\\.(prompt|completion|input\\.messages|output\\.messages|system_instructions|tool\\.call\\.(arguments|result))|prompt|user_prompt|tool_input|tool_parameters|tool\\.(input|output|parameters|arguments|result|content).*|input\\.value|output\\.value)$")
+          log_statements:
+            - context: log
+              statements:
+                - delete_matching_keys(attributes, "^(gen_ai\\..*|prompt|user_prompt|tool_input|tool_parameters|tool_output|tool\\.(input|output|parameters|arguments|result|content).*|body|response|request)$")
+        filter/content_events:
+          error_mode: ignore
+          traces:
+            spanevent:
+              - 'name == "tool.output" or name == "gen_ai.content"'
+        # The same, only where the data class isn't general (or isn't known).
+        transform/regulated:
+          error_mode: ignore
+          trace_statements:
+            - context: span
+              conditions:
+                - 'not (resource.attributes["vrixel.data_class"] == "general" or attributes["vrixel.data_class"] == "general")'
+              statements:
+                - delete_matching_keys(attributes, "^(gen_ai\\.(prompt|completion|input\\.messages|output\\.messages|system_instructions|tool\\.call\\.(arguments|result))|prompt|user_prompt|tool_input|tool_parameters|tool\\.(input|output|parameters|arguments|result|content).*|input\\.value|output\\.value)$")
+        filter/regulated_events:
+          error_mode: ignore
+          traces:
+            spanevent:
+              - '(name == "tool.output" or name == "gen_ai.content") and not (resource.attributes["vrixel.data_class"] == "general" or span.attributes["vrixel.data_class"] == "general")'
+      exporters:
+        otlphttp/xray:
+          traces_endpoint: https://xray.${region}.amazonaws.com/v1/traces
+          auth:
+            authenticator: sigv4auth/xray
+        otlphttp/langfuse:
+          endpoint: http://langfuse-web.langfuse.svc.cluster.local:3000/api/public/otel
+          headers:
+            Authorization: $${env:LANGFUSE_AUTH}
+        awscloudwatchlogs:
+          region: ${region}
+          log_group_name: ${agent_events_log_group}
+          log_stream_name: collector
+        nop: {}
+      service:
+        extensions: [health_check, sigv4auth/xray]
+        pipelines:
+          traces: null
+          metrics: null
+          logs: null
+          traces/xray:
+            receivers: [otlp]
+            processors: [memory_limiter, filter/content_events, transform/structure_only, batch]
+            exporters: [otlphttp/xray]
+          traces/langfuse:
+            receivers: [otlp]
+            processors: [memory_limiter, filter/regulated_events, transform/regulated, batch]
+            exporters: [otlphttp/langfuse]
+          logs/events:
+            receivers: [otlp]
+            processors: [memory_limiter, transform/structure_only, batch]
+            exporters: [awscloudwatchlogs]
+          metrics/dropped:
+            receivers: [otlp]
+            processors: []
+            exporters: [nop]
+---
+# Only the SDLC tool sends here.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: otel-collector-ingress
+  namespace: agent-observability
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: opentelemetry-collector
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: vrixel-sdlc
+      ports:
+        - port: 4318
+          protocol: TCP
+    - ports:                            # kubelet health checks
+        - port: 13133
+          protocol: TCP

@@ -57,6 +57,10 @@ Store the SDLC tool's own secrets in the tools account:
 | --- | --- |
 | `vrixel/vrixel-tools/sdlc/env` | JSON: `ANTHROPIC_API_KEY`, `VRIXEL_SESSION_SECRET`, `VRIXEL_SIGNALS_TOKEN`, `VRIXEL_GITHUB_APP_ID`, `VRIXEL_GITHUB_WEBHOOK_SECRET`, `VRIXEL_GITHUB_OAUTH_CLIENT_ID`, `VRIXEL_GITHUB_OAUTH_CLIENT_SECRET`, `VRIXEL_OPENCHOREO_CLIENT_ID`, `VRIXEL_OPENCHOREO_CLIENT_SECRET`, and the integration tokens you use |
 | `vrixel/vrixel-tools/sdlc/github-app-key` | the GitHub App's private key (PEM) |
+| `vrixel/vrixel-tools/langfuse/env` | Langfuse's keys and first admin ([agent-observability.md](agent-observability.md)) |
+
+Turn on X-Ray's Transaction Search once in the tools account, so the agent traces' collector can
+send spans to X-Ray's OTLP endpoint ([agent-observability.md](agent-observability.md)).
 
 Watch it converge: `flux get kustomizations` lists each step in order. The console is at
 `https://console.tools.vrixel.com`; sign in as the admin the secrets script printed and change

@@ -30,3 +30,7 @@ output "tool_inventory_role_arn" {
 output "ci_role_arns" {
   value = module.baseline.ci_role_arns
 }
+
+output "platform_kms_key_arn" {
+  value = module.baseline.platform_kms_key_arn
+}
