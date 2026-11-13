@@ -39,5 +39,5 @@ re-register the planes. No releases or repairs happen until then.
 
 Break-glass is the management account's root user (hardware MFA, in the safe). From the management
 account, attach a deny-all SCP to the account, revoke its Identity Center sessions, rotate every
-secret under `vrixel/<cluster>/`, and rebuild the cluster from Git rather than cleaning it.
+secret under `valxel/<cluster>/`, and rebuild the cluster from Git rather than cleaning it.
 The organization trail in the security account cannot be altered from the compromised account.

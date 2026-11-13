@@ -14,6 +14,6 @@ skip-check:
   - CKV2_AWS_39     # Route 53 query logging: not needed for public zones serving known names
   - CKV_AWS_157     # Multi-AZ is var.multi_az: on in production, off elsewhere for cost
   - CKV_AWS_118     # enhanced monitoring: Performance Insights and CloudWatch alarms cover it
-  - CKV_AWS_274     # vrixel-foundation-apply is admin by design: OpenTofu creates IAM; only CI behind an environment reviewer can assume it
+  - CKV_AWS_274     # valxel-foundation-apply is admin by design: OpenTofu creates IAM; only CI behind an environment reviewer can assume it
   - CKV_AWS_355     # Cost Explorer has no resource-level permissions; the tool's ce:Get* needs "*"
   - CKV_AWS_394     # the network module takes the first three zones; new zones do not change slice(0,3) ordering in practice

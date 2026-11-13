@@ -13,7 +13,7 @@ terraform {
 provider "aws" {
   region = var.region
   default_tags {
-    tags = { "vrixel:managed-by" = "platform-foundation", "vrixel:stack" = "tools" }
+    tags = { "valxel:managed-by" = "platform-foundation", "valxel:stack" = "tools" }
   }
 }
 
@@ -31,7 +31,7 @@ provider "helm" {
     exec = {
       api_version = "client.authentication.k8s.io/v1beta1"
       command     = "aws"
-      args        = ["eks", "get-token", "--cluster-name", "vrixel-tools", "--region", var.region]
+      args        = ["eks", "get-token", "--cluster-name", "valxel-platform", "--region", var.region]
     }
   }
 }
@@ -42,7 +42,7 @@ provider "kubernetes" {
   exec {
     api_version = "client.authentication.k8s.io/v1beta1"
     command     = "aws"
-    args        = ["eks", "get-token", "--cluster-name", "vrixel-tools", "--region", var.region]
+    args        = ["eks", "get-token", "--cluster-name", "valxel-platform", "--region", var.region]
   }
 }
 
@@ -77,7 +77,7 @@ module "env" {
 # Langfuse and the OTel collector (gitops/apps/agent-observability).
 module "trace_store" {
   source      = "../../modules/trace-store"
-  name        = "vrixel-tools"
+  name        = "valxel-platform"
   kms_key_arn = module.env.platform_kms_key_arn
 }
 

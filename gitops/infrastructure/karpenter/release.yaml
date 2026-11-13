@@ -30,4 +30,4 @@ spec:
       name: karpenter
     replicas: 2
     nodeSelector:
-      vrixel.dev/pool: system
+      valxel.dev/pool: system

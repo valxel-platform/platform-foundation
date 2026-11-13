@@ -13,7 +13,7 @@ terraform {
 provider "aws" {
   region = var.region
   default_tags {
-    tags = { "vrixel:managed-by" = "platform-foundation", "vrixel:stack" = "prod" }
+    tags = { "valxel:managed-by" = "platform-foundation", "valxel:stack" = "prod" }
   }
 }
 
@@ -31,7 +31,7 @@ provider "helm" {
     exec = {
       api_version = "client.authentication.k8s.io/v1beta1"
       command     = "aws"
-      args        = ["eks", "get-token", "--cluster-name", "vrixel-prod", "--region", var.region]
+      args        = ["eks", "get-token", "--cluster-name", "valxel-prod", "--region", var.region]
     }
   }
 }
@@ -42,7 +42,7 @@ provider "kubernetes" {
   exec {
     api_version = "client.authentication.k8s.io/v1beta1"
     command     = "aws"
-    args        = ["eks", "get-token", "--cluster-name", "vrixel-prod", "--region", var.region]
+    args        = ["eks", "get-token", "--cluster-name", "valxel-prod", "--region", var.region]
   }
 }
 

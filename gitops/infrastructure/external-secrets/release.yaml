@@ -25,6 +25,6 @@ spec:
   values:
     installCRDs: true
     serviceAccount:
-      name: external-secrets      # Pod Identity: Secrets Manager under vrixel/${cluster_name}/ and RDS's rds! secrets
+      name: external-secrets      # Pod Identity: Secrets Manager under valxel/${cluster_name}/ and RDS's rds! secrets
     nodeSelector:
-      vrixel.dev/pool: system
+      valxel.dev/pool: system

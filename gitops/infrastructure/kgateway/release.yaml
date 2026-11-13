@@ -55,4 +55,4 @@ spec:
     # One controller serves every Gateway in the cluster (OpenChoreo's planes create theirs).
     controller:
       nodeSelector:
-        vrixel.dev/pool: system
+        valxel.dev/pool: system

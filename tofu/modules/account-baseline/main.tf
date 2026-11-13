@@ -13,7 +13,7 @@ data "aws_region" "here" {}
 
 locals {
   account = data.aws_caller_identity.me.account_id
-  tags    = { "vrixel:env" = var.env, "vrixel:data-class" = var.data_class, "vrixel:product" = "platform" }
+  tags    = { "valxel:env" = var.env, "valxel:data-class" = var.data_class, "valxel:product" = "platform" }
 }
 
 resource "aws_ebs_encryption_by_default" "on" {
@@ -28,28 +28,28 @@ resource "aws_s3_account_public_access_block" "all" {
 }
 
 resource "aws_accessanalyzer_analyzer" "account" {
-  analyzer_name = "vrixel-${var.env}"
+  analyzer_name = "valxel-${var.env}"
   type          = "ACCOUNT"
 }
 
 # ---------------------------------------------------------------- keys: the platform's, and one per product
 
 resource "aws_kms_key" "platform" {
-  description             = "vrixel ${var.env}: the platform's own data (clusters, databases, logs)"
+  description             = "valxel ${var.env}: the platform's own data (clusters, databases, logs)"
   enable_key_rotation     = true
   deletion_window_in_days = 30
   tags                    = local.tags
 }
 
 resource "aws_kms_alias" "platform" {
-  name          = "alias/vrixel-${var.env}-platform"
+  name          = "alias/valxel-${var.env}-platform"
   target_key_id = aws_kms_key.platform.key_id
 }
 
-# platform-resources' Compositions encrypt each product's resources with `alias/vrixel-<product>`.
+# platform-resources' Compositions encrypt each product's resources with `alias/valxel-<product>`.
 resource "aws_kms_key" "product" {
   for_each                = toset(var.products)
-  description             = "vrixel ${var.env}: ${each.key}'s data"
+  description             = "valxel ${var.env}: ${each.key}'s data"
   enable_key_rotation     = true
   deletion_window_in_days = 30
   # The account's IAM decides who uses it (the catalog's component roles, Crossplane's providers),
@@ -58,18 +58,18 @@ resource "aws_kms_key" "product" {
     Sid       = "AccountIAM", Effect = "Allow", Action = "kms:*", Resource = "*",
     Principal = { AWS = "arn:aws:iam::${local.account}:root" }
   }] })
-  tags = merge(local.tags, { "vrixel:product" = each.key })
+  tags = merge(local.tags, { "valxel:product" = each.key })
 }
 
 resource "aws_kms_alias" "product" {
   for_each      = aws_kms_key.product
-  name          = "alias/vrixel-${each.key}"
+  name          = "alias/valxel-${each.key}"
   target_key_id = each.value.key_id
 }
 
 # ---------------------------------------------------------------- DNS
 
-# A delegated subdomain per account (e.g. nonprod.vrixel.com). The parent zone delegates to its
+# A delegated subdomain per account (e.g. nonprod.valxel.com). The parent zone delegates to its
 # name servers (output `zone_name_servers`).
 resource "aws_route53_zone" "env" {
   count = var.zone_name == "" ? 0 : 1
@@ -102,7 +102,7 @@ resource "aws_ecr_registry_scanning_configuration" "scan" {
 # ---------------------------------------------------------------- budget -> the SDLC tool
 
 resource "aws_sns_topic" "budget" {
-  name              = "vrixel-${var.env}-budget"
+  name              = "valxel-${var.env}-budget"
   kms_master_key_id = aws_kms_key.platform.arn
   tags              = local.tags
 }
@@ -162,7 +162,7 @@ resource "aws_kms_key_policy" "platform" {
 }
 
 resource "aws_budgets_budget" "monthly" {
-  name         = "vrixel-${var.env}-monthly"
+  name         = "valxel-${var.env}-monthly"
   budget_type  = "COST"
   limit_amount = tostring(var.monthly_budget_usd)
   limit_unit   = "USD"
@@ -180,7 +180,7 @@ resource "aws_budgets_budget" "monthly" {
   }
 }
 
-# The SDLC tool hears the budget through its signals endpoint (VRIXEL_AWS_BUDGET_TOPICS).
+# The SDLC tool hears the budget through its signals endpoint (VALXEL_AWS_BUDGET_TOPICS).
 resource "aws_sns_topic_subscription" "tool" {
   count                  = var.tool_signals_url == "" ? 0 : 1
   topic_arn              = aws_sns_topic.budget.arn
@@ -222,7 +222,7 @@ data "aws_iam_policy_document" "ci_trust" {
 
 resource "aws_iam_role" "ci" {
   for_each             = data.aws_iam_policy_document.ci_trust
-  name                 = "vrixel-foundation-${each.key}"
+  name                 = "valxel-foundation-${each.key}"
   assume_role_policy   = each.value.json
   max_session_duration = 3600
   tags                 = local.tags
@@ -244,7 +244,7 @@ resource "aws_iam_role_policy_attachment" "ci_apply" {
 
 resource "aws_s3_bucket" "trail" {
   count         = var.trail_for_organization == "" ? 0 : 1
-  bucket        = "vrixel-org-trail-${local.account}"
+  bucket        = "valxel-org-trail-${local.account}"
   force_destroy = false
   tags          = local.tags
 }
@@ -350,7 +350,7 @@ resource "aws_s3_bucket_policy" "trail" {
 
 resource "aws_iam_role" "tool_inventory" {
   count = var.tool_role_arn == "" ? 0 : 1
-  name  = "vrixel-sdlc-inventory"
+  name  = "valxel-sdlc-inventory"
   assume_role_policy = jsonencode({ Version = "2012-10-17", Statement = [{
     Effect = "Allow", Principal = { AWS = var.tool_role_arn }, Action = ["sts:AssumeRole", "sts:TagSession"]
   }] })

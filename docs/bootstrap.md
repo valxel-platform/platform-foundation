@@ -4,7 +4,7 @@ From an empty AWS management account to a product deployed in development. Each 
 once; after it, changes go through PRs.
 
 You need: the AWS CLI with SSO profiles for each account as it appears, OpenTofu 1.10 or later,
-kubectl, and admin rights in the GitHub organization `vrixel-tools`.
+kubectl, and admin rights in the GitHub organization `valxel-platform`.
 
 ## 1. The organization
 
@@ -41,30 +41,30 @@ tofu init -backend-config=backend.hcl && tofu apply
 
 The apply builds the VPC, the cluster, the SDLC tool's database, and installs Flux pointed at
 `gitops/clusters/tools`. Delegate the zone: copy the `zone_name_servers` output into an NS record
-for `tools.vrixel.com` in the parent zone (the prod account owns `vrixel.com`; until prod exists,
-create the record wherever `vrixel.com` is hosted today).
+for `tools.valxel.com` in the parent zone (the prod account owns `valxel.com`; until prod exists,
+create the record wherever `valxel.com` is hosted today).
 
 Generate OpenChoreo's secrets (needs all three workload accounts to exist, so run it after step 1;
 it is idempotent):
 
 ```bash
-scripts/openchoreo-secrets.sh you@vrixel.com tools nonprod prod
+scripts/openchoreo-secrets.sh you@valxel.com tools nonprod prod
 ```
 
 Store the SDLC tool's own secrets in the tools account:
 
 | Secret | Content |
 | --- | --- |
-| `vrixel/vrixel-tools/sdlc/env` | JSON: `ANTHROPIC_API_KEY`, `VRIXEL_SESSION_SECRET`, `VRIXEL_SIGNALS_TOKEN`, `VRIXEL_GITHUB_APP_ID`, `VRIXEL_GITHUB_WEBHOOK_SECRET`, `VRIXEL_GITHUB_OAUTH_CLIENT_ID`, `VRIXEL_GITHUB_OAUTH_CLIENT_SECRET`, `VRIXEL_OPENCHOREO_CLIENT_ID`, `VRIXEL_OPENCHOREO_CLIENT_SECRET`, and the integration tokens you use |
-| `vrixel/vrixel-tools/sdlc/github-app-key` | the GitHub App's private key (PEM) |
-| `vrixel/vrixel-tools/langfuse/env` | Langfuse's keys and first admin ([agent-observability.md](agent-observability.md)) |
+| `valxel/valxel-platform/sdlc/env` | JSON: `ANTHROPIC_API_KEY`, `VALXEL_SESSION_SECRET`, `VALXEL_SIGNALS_TOKEN`, `VALXEL_GITHUB_APP_ID`, `VALXEL_GITHUB_WEBHOOK_SECRET`, `VALXEL_GITHUB_OAUTH_CLIENT_ID`, `VALXEL_GITHUB_OAUTH_CLIENT_SECRET`, `VALXEL_OPENCHOREO_CLIENT_ID`, `VALXEL_OPENCHOREO_CLIENT_SECRET`, and the integration tokens you use |
+| `valxel/valxel-platform/sdlc/github-app-key` | the GitHub App's private key (PEM) |
+| `valxel/valxel-platform/langfuse/env` | Langfuse's keys and first admin ([agent-observability.md](agent-observability.md)) |
 
 Turn on X-Ray's Transaction Search once in the tools account, so the agent traces' collector can
 send spans to X-Ray's OTLP endpoint ([agent-observability.md](agent-observability.md)).
 
 Watch it converge: `flux get kustomizations` lists each step in order. The console is at
-`https://console.tools.vrixel.com`; sign in as the admin the secrets script printed and change
-the password. The tool is at `https://sdlc.tools.vrixel.com`.
+`https://console.tools.valxel.com`; sign in as the admin the secrets script printed and change
+the password. The tool is at `https://sdlc.tools.valxel.com`.
 
 ## 4. nonprod
 
@@ -74,7 +74,7 @@ cd tofu/live/nonprod && cp terraform.tfvars.example terraform.tfvars
 tofu init -backend-config=backend.hcl && tofu apply
 ```
 
-Delegate `nonprod.vrixel.com` the same way. Flux installs the controllers, the data, workflow and
+Delegate `nonprod.valxel.com` the same way. Flux installs the controllers, the data, workflow and
 observability planes, Keycloak (on the RDS instance the apply made) and Strimzi's Kafka. The
 plane agents cannot connect yet; register them:
 
@@ -96,8 +96,8 @@ Multi-AZ Keycloak with three instances, deletion protection, and backups replica
 
 ## 6. Hand it to CI
 
-Each workload account has `vrixel-foundation-plan` (read-only, any PR or main) and
-`vrixel-foundation-apply` (admin, only from the GitHub environment named after the stack).
+Each workload account has `valxel-foundation-plan` (read-only, any PR or main) and
+`valxel-foundation-apply` (admin, only from the GitHub environment named after the stack).
 Create the environments `tools`, `nonprod`, `prod` in the repository with a required reviewer,
 and the repository variables `AWS_ACCOUNT_TOOLS`, `AWS_ACCOUNT_NONPROD`, `AWS_ACCOUNT_PROD`.
 Copy each stack's `terraform.tfvars` and `backend.hcl` into repository secrets `TFVARS_<STACK>`

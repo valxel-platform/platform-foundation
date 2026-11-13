@@ -12,8 +12,8 @@ terraform {
 }
 
 locals {
-  cluster = "vrixel-${var.env}"
-  tags    = { "vrixel:env" = var.env, "vrixel:data-class" = var.data_class }
+  cluster = "valxel-${var.env}"
+  tags    = { "valxel:env" = var.env, "valxel:data-class" = var.data_class }
 }
 
 module "baseline" {
@@ -80,7 +80,7 @@ module "database" {
     aws    = aws
     aws.dr = aws.dr
   }
-  name                      = "vrixel-${var.env}-${each.key}"
+  name                      = "valxel-${var.env}-${each.key}"
   database                  = each.value.database
   instance_class            = each.value.instance_class
   multi_az                  = var.production

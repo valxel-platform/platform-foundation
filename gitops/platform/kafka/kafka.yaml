@@ -6,7 +6,7 @@ metadata:
   name: dual
   namespace: kafka
   labels:
-    strimzi.io/cluster: vrixel
+    strimzi.io/cluster: valxel
 spec:
   replicas: 3
   roles:
@@ -27,7 +27,7 @@ spec:
 apiVersion: kafka.strimzi.io/v1
 kind: Kafka
 metadata:
-  name: vrixel
+  name: valxel
   namespace: kafka
 spec:
   kafka:

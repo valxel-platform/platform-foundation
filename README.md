@@ -1,10 +1,10 @@
 # platform-foundation
 
-Everything the Vrixel products and the SDLC tool run on, as code: the AWS accounts, their
+Everything the Valxel products and the SDLC tool run on, as code: the AWS accounts, their
 networks and EKS clusters (OpenTofu), and what runs on the clusters (Flux, which OpenChoreo uses
 for GitOps). What each product needs for itself (queues, tables, buckets, databases, caches)
 is not here: the SDLC tool asks for it in the product's design, and OpenChoreo builds it from
-the catalog (`vrixel-tools/platform-resources` and OpenChoreo's `provisioner-crossplane`).
+the catalog (`valxel-platform/platform-resources` and OpenChoreo's `provisioner-crossplane`).
 
 | Layer | What | Where | Changed by |
 | --- | --- | --- | --- |
@@ -18,11 +18,11 @@ the catalog (`vrixel-tools/platform-resources` and OpenChoreo's `provisioner-cro
 ```
 Organization (management account: billing, Organizations, SCPs; nothing runs here)
 ├── security   org CloudTrail (object-locked), GuardDuty and Security Hub for every account
-├── tools      EKS vrixel-tools: OpenChoreo control plane + Thunder, the SDLC tool (2 replicas, RDS),
+├── tools      EKS valxel-platform: OpenChoreo control plane + Thunder, the SDLC tool (2 replicas, RDS),
 │              its agents' traces (OTel collector, Langfuse; docs/agent-observability.md)
-├── nonprod    EKS vrixel-nonprod: data, workflow and observability planes; dev and staging;
+├── nonprod    EKS valxel-nonprod: data, workflow and observability planes; dev and staging;
 │              Keycloak (RDS), Kafka (Strimzi), catalog-provisioned resources
-└── prod       EKS vrixel-prod: data and observability planes; production; Keycloak (RDS, Multi-AZ)
+└── prod       EKS valxel-prod: data and observability planes; production; Keycloak (RDS, Multi-AZ)
                (prod-phi and prod-payments join before EMR and APX go live)
 ```
 

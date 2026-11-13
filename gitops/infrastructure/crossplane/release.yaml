@@ -25,4 +25,4 @@ spec:
   values:
     replicas: 2
     nodeSelector:
-      vrixel.dev/pool: system
+      valxel.dev/pool: system
