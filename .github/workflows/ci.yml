@@ -81,7 +81,7 @@ jobs:
           tofu_version: ${{ env.TOFU_VERSION }}
       - uses: aws-actions/configure-aws-credentials@v5
         with:
-          role-to-assume: arn:aws:iam::${{ vars[format('AWS_ACCOUNT_{0}', matrix.stack)] }}:role/vrixel-foundation-plan
+          role-to-assume: arn:aws:iam::${{ vars[format('AWS_ACCOUNT_{0}', matrix.stack)] }}:role/valxel-foundation-plan
           aws-region: us-east-1
       - name: Plan
         id: plan

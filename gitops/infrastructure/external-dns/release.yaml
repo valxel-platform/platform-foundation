@@ -40,4 +40,4 @@ spec:
     registry: txt
     txtOwnerId: ${cluster_name}
     nodeSelector:
-      vrixel.dev/pool: system
+      valxel.dev/pool: system

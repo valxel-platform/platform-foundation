@@ -26,4 +26,4 @@ spec:
     # Non-production Kafka (production uses Amazon MSK). Watches the kafka namespace only.
     watchAnyNamespace: false
     nodeSelector:
-      vrixel.dev/pool: system
+      valxel.dev/pool: system

@@ -3,7 +3,7 @@
 apiVersion: apiextensions.crossplane.io/v1beta1
 kind: EnvironmentConfig
 metadata:
-  name: vrixel-aws
+  name: valxel-aws
 data:
   accountId: "${account_id}"
   region: ${region}
@@ -15,8 +15,8 @@ data:
   alarmTopicArn: "${alarm_topic_arn:=}"
   accessLogBucket: ""
   tags:
-    vrixel:managed-by: crossplane
-    vrixel:env: ${env}
+    valxel:managed-by: crossplane
+    valxel:env: ${env}
 ---
 apiVersion: apiextensions.crossplane.io/v1beta1
 kind: EnvironmentConfig
@@ -31,8 +31,8 @@ data:
   securityGroupIds:
     - ${data_security_group_id}
   tags:
-    vrixel:managed-by: crossplane
-    vrixel:env: ${env}
+    valxel:managed-by: crossplane
+    valxel:env: ${env}
   postgres:
     subnetGroupName: ${database_subnet_group}
     username: pgadmin

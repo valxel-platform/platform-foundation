@@ -5,21 +5,21 @@
 #
 #   scripts/openchoreo-secrets.sh <admin email> <tools profile> <nonprod profile> <prod profile>
 #
-# In the tools account (vrixel/vrixel-tools/openchoreo/...):
+# In the tools account (valxel/valxel-platform/openchoreo/...):
 #   thunder-values   Thunder's bootstrap: OpenChoreo's own (v$OPENCHOREO_VERSION) with this
 #                    platform's hostnames, its demo users and sample apps removed, one admin, and
 #                    every client secret generated
 #   clients          JSON: each OpenChoreo client's secret, by client
 #   backstage        JSON: the console's session secret
-# In nonprod and prod (vrixel/vrixel-<env>/openchoreo/clients):
+# In nonprod and prod (valxel/valxel-<env>/openchoreo/clients):
 #   observer, alert-webhook   what that environment's observability plane presents
 #
 # Run again with --rotate to replace every secret (then restart Thunder and the planes).
 set -euo pipefail
 OPENCHOREO_VERSION=${OPENCHOREO_VERSION:-1.3.3}
-TOOLS_DOMAIN=${TOOLS_DOMAIN:-tools.vrixel.com}
-NONPROD_DOMAIN=${NONPROD_DOMAIN:-nonprod.vrixel.com}
-PROD_DOMAIN=${PROD_DOMAIN:-vrixel.com}
+TOOLS_DOMAIN=${TOOLS_DOMAIN:-tools.valxel.com}
+NONPROD_DOMAIN=${NONPROD_DOMAIN:-nonprod.valxel.com}
+PROD_DOMAIN=${PROD_DOMAIN:-valxel.com}
 rotate=false
 if [ "${1:-}" = --rotate ]; then rotate=true; shift; fi
 admin=${1:?usage: openchoreo-secrets.sh [--rotate] <admin email> <tools profile> <nonprod profile> <prod profile>}
@@ -39,7 +39,7 @@ put() { # profile name value
     fi
   else
     aws --profile "$1" secretsmanager create-secret --name "$2" --secret-string "$3" \
-      --tags Key=vrixel:managed-by,Value=openchoreo-secrets.sh >/dev/null
+      --tags Key=valxel:managed-by,Value=openchoreo-secrets.sh >/dev/null
     echo "created $2"
   fi
 }
@@ -106,14 +106,14 @@ open(f"{work}/backstage.json", "w").write(json.dumps({"backend-secret": secrets.
 open(f"{work}/admin-password", "w").write(password)
 PY
 
-put "$tools" vrixel/vrixel-tools/openchoreo/thunder-values "$(cat "$work/thunder-values.yaml")"
-put "$tools" vrixel/vrixel-tools/openchoreo/clients "$(cat "$work/clients.json")"
-put "$tools" vrixel/vrixel-tools/openchoreo/backstage "$(cat "$work/backstage.json")"
-put "$nonprod" vrixel/vrixel-nonprod/openchoreo/clients "$(cat "$work/env-clients.json")"
-put "$prod" vrixel/vrixel-prod/openchoreo/clients "$(cat "$work/env-clients.json")"
+put "$tools" valxel/valxel-platform/openchoreo/thunder-values "$(cat "$work/thunder-values.yaml")"
+put "$tools" valxel/valxel-platform/openchoreo/clients "$(cat "$work/clients.json")"
+put "$tools" valxel/valxel-platform/openchoreo/backstage "$(cat "$work/backstage.json")"
+put "$nonprod" valxel/valxel-nonprod/openchoreo/clients "$(cat "$work/env-clients.json")"
+put "$prod" valxel/valxel-prod/openchoreo/clients "$(cat "$work/env-clients.json")"
 
 echo
 echo "Thunder's first admin: $admin, one-time password: $(cat "$work/admin-password")"
 echo "(only valid if thunder-values was created or rotated just now; change it at first sign-in)"
-echo "The SDLC tool's OpenChoreo client: VRIXEL_OPENCHOREO_CLIENT_ID=service_mcp_client, its secret"
-echo "is 'sdlc-tool' in vrixel/vrixel-tools/openchoreo/clients; copy it into vrixel/vrixel-tools/sdlc/env."
+echo "The SDLC tool's OpenChoreo client: VALXEL_OPENCHOREO_CLIENT_ID=service_mcp_client, its secret"
+echo "is 'sdlc-tool' in valxel/valxel-platform/openchoreo/clients; copy it into valxel/valxel-platform/sdlc/env."

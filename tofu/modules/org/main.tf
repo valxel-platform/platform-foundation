@@ -43,7 +43,7 @@ resource "aws_organizations_account" "account" {
   role_name                  = "OrganizationAccountAccessRole"
   iam_user_access_to_billing = "DENY"
   close_on_deletion          = false
-  tags                       = { "vrixel:account" = each.key }
+  tags                       = { "valxel:account" = each.key }
 
   lifecycle {
     prevent_destroy = true
@@ -128,7 +128,7 @@ data "aws_iam_policy_document" "guardrails" {
 }
 
 resource "aws_organizations_policy" "guardrails" {
-  name        = "vrixel-guardrails"
+  name        = "valxel-guardrails"
   description = "Regions, security services, root, access keys, encryption, public S3"
   content     = data.aws_iam_policy_document.guardrails.json
 }
@@ -141,13 +141,13 @@ resource "aws_organizations_policy_attachment" "workloads" {
 
 # Every resource carries who owns it, so costs and incidents land with the right product.
 resource "aws_organizations_policy" "tags" {
-  name = "vrixel-tags"
+  name = "valxel-tags"
   type = "TAG_POLICY"
   content = jsonencode({
     tags = {
-      "vrixel:product"    = { tag_key = { "@@assign" = "vrixel:product" } }
-      "vrixel:data-class" = { tag_key = { "@@assign" = "vrixel:data-class" }, tag_value = { "@@assign" = ["general", "phi", "payments"] } }
-      "vrixel:env"        = { tag_key = { "@@assign" = "vrixel:env" } }
+      "valxel:product"    = { tag_key = { "@@assign" = "valxel:product" } }
+      "valxel:data-class" = { tag_key = { "@@assign" = "valxel:data-class" }, tag_value = { "@@assign" = ["general", "phi", "payments"] } }
+      "valxel:env"        = { tag_key = { "@@assign" = "valxel:env" } }
     }
   })
 }
@@ -163,7 +163,7 @@ resource "aws_organizations_policy_attachment" "tags" {
 # (docs/bootstrap.md).
 resource "aws_cloudtrail" "org" {
   count                         = var.trail_bucket == "" ? 0 : 1
-  name                          = "vrixel-org"
+  name                          = "valxel-org"
   s3_bucket_name                = var.trail_bucket
   is_organization_trail         = true
   is_multi_region_trail         = true

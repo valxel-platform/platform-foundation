@@ -14,13 +14,13 @@ variable "data_class" {
 }
 
 variable "products" {
-  description = "Products that run in this account; each gets its own KMS key (alias/vrixel-<product>)."
+  description = "Products that run in this account; each gets its own KMS key (alias/valxel-<product>)."
   type        = list(string)
   default     = []
 }
 
 variable "zone_name" {
-  description = "DNS subdomain this account owns (e.g. nonprod.vrixel.com); empty for none."
+  description = "DNS subdomain this account owns (e.g. nonprod.valxel.com); empty for none."
   type        = string
   default     = ""
 }
@@ -51,7 +51,7 @@ variable "tool_signals_url" {
 variable "github_repo" {
   description = "The repo whose GitHub Actions plan and apply this account."
   type        = string
-  default     = "vrixel-tools/platform-foundation"
+  default     = "valxel-platform/platform-foundation"
 }
 
 variable "trail_for_organization" {
@@ -67,7 +67,7 @@ variable "trail_retention_days" {
 }
 
 variable "tool_role_arn" {
-  description = "The SDLC tool's role (tools account); it may assume vrixel-sdlc-inventory here to read inventory and costs. Empty for none."
+  description = "The SDLC tool's role (tools account); it may assume valxel-sdlc-inventory here to read inventory and costs. Empty for none."
   type        = string
   default     = ""
 }

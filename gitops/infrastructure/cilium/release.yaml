@@ -25,7 +25,7 @@ spec:
   values:
     # Chained after the AWS VPC CNI: the VPC CNI gives pods addresses; Cilium enforces OpenChoreo's
     # network policies and gives Hubble's HTTP metrics. cni.exclusive and socketLB leave room for
-    # Istio ambient (vrixel-tools/platform-security mesh/install).
+    # Istio ambient (valxel-platform/platform-security mesh/install).
     cni:
       chainingMode: aws-cni
       exclusive: false
@@ -50,4 +50,4 @@ spec:
     operator:
       replicas: 2
       nodeSelector:
-        vrixel.dev/pool: system
+        valxel.dev/pool: system

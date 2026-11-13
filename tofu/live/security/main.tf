@@ -11,7 +11,7 @@ terraform {
 provider "aws" {
   region = var.region
   default_tags {
-    tags = { "vrixel:managed-by" = "platform-foundation", "vrixel:stack" = "security" }
+    tags = { "valxel:managed-by" = "platform-foundation", "valxel:stack" = "security" }
   }
 }
 

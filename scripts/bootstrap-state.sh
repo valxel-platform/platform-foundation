@@ -12,7 +12,7 @@ dir="$root/tofu/live/$stack"
 [ -d "$dir" ] || { echo "no stack at $dir" >&2; exit 1; }
 
 account=$(aws sts get-caller-identity --query Account --output text)
-bucket="vrixel-tfstate-$account"
+bucket="valxel-tfstate-$account"
 
 if ! aws s3api head-bucket --bucket "$bucket" 2>/dev/null; then
   if [ "$region" = us-east-1 ]; then

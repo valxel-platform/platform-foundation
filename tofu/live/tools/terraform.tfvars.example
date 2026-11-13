@@ -1,19 +1,19 @@
 # The tools account: the OpenChoreo control plane and the SDLC tool, on their own cluster, away
 # from the clusters they repair.
-domain     = "tools.vrixel.com"
+domain     = "tools.valxel.com"
 vpc_cidr   = "10.10.0.0/16"
 data_plane = false
 admin_role_arns = {
   admins = "arn:aws:iam::<tools account>:role/aws-reserved/sso.amazonaws.com/AWSReservedSSO_AdministratorAccess_<id>"
 }
 databases = {
-  sdlc     = { database = "vrixel_sdlc", instance_class = "db.t4g.small" }
+  sdlc     = { database = "valxel_sdlc", instance_class = "db.t4g.small" }
   langfuse = { database = "langfuse", instance_class = "db.t4g.small" } # projects, users, datasets, scores
 }
 monthly_budget_usd = 400
 
 # Extra values the gitops/ manifests substitute; sdlc_tool_version pins the tool's image tag.
 cluster_vars = {
-  control_plane_domain = "tools.vrixel.com"
+  control_plane_domain = "tools.valxel.com"
   sdlc_tool_version    = "main"
 }

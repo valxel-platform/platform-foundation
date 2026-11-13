@@ -40,7 +40,7 @@ spec:
           - console.${domain}
     portalAssistant:
       config:
-        observerApiUrl: https://observer.nonprod.vrixel.com
+        observerApiUrl: https://observer.nonprod.valxel.com
     security:
       oidc:
         issuer: https://thunder.${domain}

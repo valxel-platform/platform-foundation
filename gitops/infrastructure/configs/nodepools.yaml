@@ -25,8 +25,8 @@ spec:
         encrypted: true
         kmsKeyID: ${kms_key_arn}
   tags:
-    vrixel:cluster: ${cluster_name}
-    vrixel:env: ${env}
+    valxel:cluster: ${cluster_name}
+    valxel:env: ${env}
 ---
 apiVersion: karpenter.sh/v1
 kind: NodePool

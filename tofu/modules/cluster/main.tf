@@ -4,7 +4,7 @@
 #
 # Networking: the AWS VPC CNI gives pods VPC addresses (prefix delegation for density); Cilium runs
 # chained on top for OpenChoreo's network policies and Hubble metrics; Istio ambient adds mTLS and
-# who-may-call-whom (vrixel-tools/platform-security). Chaining keeps EKS's own networking, so nodes
+# who-may-call-whom (valxel-platform/platform-security). Chaining keeps EKS's own networking, so nodes
 # come up Ready before anything else is installed.
 
 terraform {
@@ -22,7 +22,7 @@ data "aws_region" "here" {}
 locals {
   account = data.aws_caller_identity.me.account_id
   region  = data.aws_region.here.region
-  tags    = merge(var.tags, { "vrixel:cluster" = var.name })
+  tags    = merge(var.tags, { "valxel:cluster" = var.name })
 }
 
 module "eks" {
@@ -88,7 +88,7 @@ module "eks" {
       min_size       = var.system_nodes
       max_size       = var.system_nodes + 1
       desired_size   = var.system_nodes
-      labels         = { "vrixel.dev/pool" = "system" }
+      labels         = { "valxel.dev/pool" = "system" }
       # Nodes keep instance metadata to themselves: pods use Pod Identity, not the node's role.
       metadata_options = {
         http_endpoint               = "enabled"
@@ -152,7 +152,7 @@ locals {
         namespace = "external-secrets", service_account = "external-secrets", managed = []
         inline = jsonencode({ Version = "2012-10-17", Statement = [
           { Effect = "Allow", Action = ["secretsmanager:GetSecretValue", "secretsmanager:DescribeSecret", "secretsmanager:ListSecretVersionIds"],
-          Resource = "arn:aws:secretsmanager:${local.region}:${local.account}:secret:vrixel/${var.name}/*" },
+          Resource = "arn:aws:secretsmanager:${local.region}:${local.account}:secret:valxel/${var.name}/*" },
           { Effect = "Allow", Action = ["secretsmanager:GetSecretValue", "secretsmanager:DescribeSecret"],
           Resource = "arn:aws:secretsmanager:${local.region}:${local.account}:secret:rds!*" },
           { Effect = "Allow", Action = ["kms:Decrypt"], Resource = var.kms_key_arn },
@@ -192,7 +192,7 @@ locals {
     { Effect = "Allow", Action = ["route53:ListHostedZones", "route53:ListHostedZonesByName", "route53:GetChange"], Resource = "*" },
   ] })
 
-  # Crossplane's AWS providers (vrixel-tools/platform-resources aws/provider.yaml and OpenChoreo's
+  # Crossplane's AWS providers (valxel-platform/platform-resources aws/provider.yaml and OpenChoreo's
   # provisioner-crossplane): each manages one service in this account. The IAM provider may only
   # create roles under the workload permissions boundary, so nothing it makes can reach further.
   crossplane_services = {
@@ -230,7 +230,7 @@ locals {
 # What any role Crossplane creates for a product's component may ever do: its product's data
 # services in this account, never IAM. Each role's own policy narrows it to its resources.
 resource "aws_iam_policy" "workload_boundary" {
-  name        = "vrixel-${var.name}-workload-boundary"
+  name        = "valxel-${var.name}-workload-boundary"
   description = "Permissions boundary for component roles created by Crossplane"
   policy = jsonencode({ Version = "2012-10-17", Statement = [
     { Sid = "DataServices", Effect = "Allow", Action = ["dynamodb:*", "kinesis:*", "sqs:*", "s3:*", "sns:*", "kms:Decrypt", "kms:Encrypt", "kms:GenerateDataKey*", "kms:DescribeKey", "rds-db:connect", "elasticache:Connect"], Resource = "*",
@@ -242,7 +242,7 @@ resource "aws_iam_policy" "workload_boundary" {
 
 resource "aws_iam_role" "pod" {
   for_each           = local.pod_roles
-  name               = "vrixel-${var.name}-${each.key}"
+  name               = "valxel-${var.name}-${each.key}"
   assume_role_policy = data.aws_iam_policy_document.pod_trust.json
   tags               = local.tags
 }
@@ -359,10 +359,10 @@ resource "helm_release" "flux_sync" {
 # Data stores the catalog provisions (Postgres and Valkey through provisioner-crossplane) sit in
 # this group: reachable from the cluster's nodes only.
 resource "aws_security_group" "data" {
-  name        = "vrixel-${var.name}-data"
+  name        = "valxel-${var.name}-data"
   description = "Catalog-provisioned databases and caches; cluster nodes only"
   vpc_id      = var.vpc_id
-  tags        = merge(local.tags, { Name = "vrixel-${var.name}-data" })
+  tags        = merge(local.tags, { Name = "valxel-${var.name}-data" })
 }
 
 resource "aws_vpc_security_group_ingress_rule" "data" {

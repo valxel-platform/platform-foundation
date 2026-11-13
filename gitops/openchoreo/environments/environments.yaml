@@ -4,7 +4,7 @@
 apiVersion: v1
 kind: Namespace
 metadata:
-  name: vrixel
+  name: valxel
   labels:
     openchoreo.dev/control-plane: "true"
 ---
@@ -12,7 +12,7 @@ apiVersion: openchoreo.dev/v1alpha1
 kind: Environment
 metadata:
   name: development
-  namespace: vrixel
+  namespace: valxel
 spec:
   dataPlaneRef:
     kind: ClusterDataPlane
@@ -23,7 +23,7 @@ apiVersion: openchoreo.dev/v1alpha1
 kind: Environment
 metadata:
   name: staging
-  namespace: vrixel
+  namespace: valxel
 spec:
   dataPlaneRef:
     kind: ClusterDataPlane
@@ -34,7 +34,7 @@ apiVersion: openchoreo.dev/v1alpha1
 kind: Environment
 metadata:
   name: production
-  namespace: vrixel
+  namespace: valxel
 spec:
   dataPlaneRef:
     kind: ClusterDataPlane
@@ -45,7 +45,7 @@ apiVersion: openchoreo.dev/v1alpha1
 kind: DeploymentPipeline
 metadata:
   name: default
-  namespace: vrixel
+  namespace: valxel
 spec:
   promotionPaths:
     - sourceEnvironmentRef:

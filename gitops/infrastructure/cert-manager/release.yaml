@@ -28,4 +28,4 @@ spec:
     serviceAccount:
       name: cert-manager          # its Pod Identity role changes records in ${zone_id} (DNS-01)
     nodeSelector:
-      vrixel.dev/pool: system
+      valxel.dev/pool: system

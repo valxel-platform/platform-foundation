@@ -1,5 +1,5 @@
 # Istio ambient: mTLS and who-may-call-whom for every product workload. The per-product
-# policies come from vrixel-tools/platform-security (mesh/policies).
+# policies come from valxel-platform/platform-security (mesh/policies).
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:
@@ -57,7 +57,7 @@ spec:
     profile: ambient
     pilot:
       nodeSelector:
-        vrixel.dev/pool: system
+        valxel.dev/pool: system
     meshConfig:
       accessLogFile: /dev/stdout
 ---

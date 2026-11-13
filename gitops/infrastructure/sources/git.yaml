@@ -34,7 +34,7 @@ metadata:
   namespace: flux-system
 spec:
   interval: 30m
-  url: https://github.com/vrixel-tools/platform-security
+  url: https://github.com/valxel-platform/platform-security
   ref:
     branch: main
 ---
@@ -46,7 +46,7 @@ metadata:
   namespace: flux-system
 spec:
   interval: 30m
-  url: https://github.com/vrixel-tools/platform-resources
+  url: https://github.com/valxel-platform/platform-resources
   ref:
     branch: main
   ignore: |
@@ -63,7 +63,7 @@ metadata:
   namespace: flux-system
 spec:
   interval: 30m
-  url: https://github.com/vrixel-tools/platform-resources
+  url: https://github.com/valxel-platform/platform-resources
   ref:
     branch: main
   ignore: |
@@ -82,7 +82,7 @@ metadata:
   namespace: flux-system
 spec:
   interval: 30m
-  url: https://github.com/vrixel-tools/platform-resources
+  url: https://github.com/valxel-platform/platform-resources
   ref:
     branch: main
   ignore: |

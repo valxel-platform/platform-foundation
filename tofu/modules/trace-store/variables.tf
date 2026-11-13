@@ -1,5 +1,5 @@
 variable "name" {
-  description = "Prefix for what this creates, e.g. vrixel-tools."
+  description = "Prefix for what this creates, e.g. valxel-platform."
   type        = string
 }
 

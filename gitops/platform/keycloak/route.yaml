@@ -17,5 +17,5 @@ spec:
             type: PathPrefix
             value: /
       backendRefs:
-        - name: vrixel-id-service
+        - name: valxel-id-service
           port: 8080

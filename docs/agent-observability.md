@@ -3,15 +3,15 @@
 The SDLC tool records every agent session (a coder's Claude Code session, a critic's single call,
 a Codex review) as an OpenTelemetry trace: one span for the session, tagged with the feature,
 product, phase, role, task and attempt, with the session's own model requests, tool calls and
-subagents nested under it (vrixel-tools/agentic-sdlc, `vrixel_sdlc/telemetry.py`). This stack
+subagents nested under it (valxel-platform/agentic-sdlc, `valxel_sdlc/telemetry.py`). This stack
 receives those traces, keeps them where they belong and lets people look into them, label them
 and turn them into eval datasets.
 
 ```
 SDLC tool + its sessions ──OTLP/HTTP──▶ otel-collector (agent-observability)
                                           ├─ traces, structure only ─▶ X-Ray (OTLP endpoint, SigV4)
-                                          ├─ traces, content by class ─▶ Langfuse (langfuse.tools.vrixel.com)
-                                          ├─ events, structure only ─▶ CloudWatch Logs /vrixel/vrixel-tools/agent-events
+                                          ├─ traces, content by class ─▶ Langfuse (langfuse.tools.valxel.com)
+                                          ├─ events, structure only ─▶ CloudWatch Logs /valxel/valxel-platform/agent-events
                                           └─ metrics ─▶ dropped (the tool's usage ledger counts tokens and cost)
 ```
 
@@ -20,7 +20,7 @@ SDLC tool + its sessions ──OTLP/HTTP──▶ otel-collector (agent-observab
 | OTel collector (contrib, 2 replicas) | `gitops/apps/agent-observability/collector.yaml` | One endpoint for the tool; routing and content rules in one place |
 | Langfuse 4 (web x2, worker) | `gitops/apps/agent-observability/langfuse.yaml`, chart 2.2.4 | Session views, people's labels, datasets, experiments, judge-versus-people agreement. MIT, self-hosted, no vendor sees the data |
 | Langfuse's Postgres | tools RDS (`databases.langfuse`) | Projects, users, datasets, scores: managed, backed up like the tool's |
-| Langfuse's blobs | S3 `vrixel-tools-langfuse-<account>` (`tofu/modules/trace-store`) | Raw events, media, exports; KMS, TLS only, expire after 30 days |
+| Langfuse's blobs | S3 `valxel-platform-langfuse-<account>` (`tofu/modules/trace-store`) | Raw events, media, exports; KMS, TLS only, expire after 30 days |
 | Langfuse's traces | ClickHouse on the cluster, ClickHouse's own operator | What Langfuse needs; one node in tools (see below) |
 | Langfuse's cache and queue | Valkey (bundled) | Rebuilt on restart; nothing to back up |
 | Structure for every lane | X-Ray and CloudWatch Logs | Managed, like the product clusters' traces (docs/strategy.md) |
@@ -35,7 +35,7 @@ prompts and tool output). It ships with `none` for every class, and PHI and paym
 The collector is the second line and fails closed:
 - **X-Ray and CloudWatch Logs** never get content: the collector deletes prompt, completion and
   tool argument and output attributes and drops the content events, for every lane.
-- **Langfuse** gets content only for spans whose `vrixel.data_class` is `general`; for any other
+- **Langfuse** gets content only for spans whose `valxel.data_class` is `general`; for any other
   class, or none, the same rules apply as for X-Ray.
 
 Turn content on for general lanes only once Langfuse is approved as a store for it: set
@@ -64,14 +64,14 @@ covered by your AWS BAA (it runs in your account, on your RDS, S3 and EBS) and t
 
    | Secret | Content |
    | --- | --- |
-   | `vrixel/vrixel-tools/langfuse/env` | JSON: `salt` (`openssl rand -base64 32`), `encryption_key` (`openssl rand -hex 32`), `nextauth_secret`, `clickhouse_password`, `redis_password`, `public_key` (`pk-lf-...`), `secret_key` (`sk-lf-...`), `admin_email`, `admin_password` |
+   | `valxel/valxel-platform/langfuse/env` | JSON: `salt` (`openssl rand -base64 32`), `encryption_key` (`openssl rand -hex 32`), `nextauth_secret`, `clickhouse_password`, `redis_password`, `public_key` (`pk-lf-...`), `secret_key` (`sk-lf-...`), `admin_email`, `admin_password` |
 
-   Langfuse creates the organization `vrixel`, the project `vrixel` with these API keys and the
+   Langfuse creates the organization `valxel`, the project `valxel` with these API keys and the
    first admin when it starts; the collector sends with the same keys. Sign-ups are off: invite
    people from Langfuse's settings. (SSO through Thunder is a follow-up.)
 4. Flux applies `agent-observability` after the controllers. The tool already points at the
-   collector (`VRIXEL_OTEL_ENDPOINT`) and links each session to
-   `https://langfuse.tools.vrixel.com/project/vrixel/traces/<trace id>` (`VRIXEL_TRACE_URL`).
+   collector (`VALXEL_OTEL_ENDPOINT`) and links each session to
+   `https://langfuse.tools.valxel.com/project/valxel/traces/<trace id>` (`VALXEL_TRACE_URL`).
 
 Check it: run a feature in a sandbox product, open it in the tool, and follow a coder session's
 "Open trace" link. The span tree should show the session, its model requests and tool calls; in
@@ -80,11 +80,11 @@ X-Ray the same trace has no prompt or tool content.
 ## Evals of config changes
 
 The tool also replays past documents under a proposed config before it merges: a pull request to
-`vrixel-tools/sdlc-config` gets a `vrixel / evals` status from the tool (agentic-sdlc README,
+`valxel-platform/sdlc-config` gets a `valxel / evals` status from the tool (agentic-sdlc README,
 "Evals of the tool's own agents"). For that, the GitHub App must be installed on `sdlc-config` with
 commit statuses (write) and contents (read), and send it `pull_request` events. Each run writes one
-dataset per phase to Langfuse (`vrixel/<phase>`), with the run's traces and scores, using the
-project keys above (`sdlc-langfuse`). Make `vrixel / evals` a required check on `sdlc-config`'s
+dataset per phase to Langfuse (`valxel/<phase>`), with the run's traces and scores, using the
+project keys above (`sdlc-langfuse`). Make `valxel / evals` a required check on `sdlc-config`'s
 default branch.
 
 ## Sizing and backups

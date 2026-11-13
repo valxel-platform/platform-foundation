@@ -1,5 +1,5 @@
 variable "name" {
-  description = "Cluster name, e.g. vrixel-nonprod."
+  description = "Cluster name, e.g. valxel-nonprod."
   type        = string
 }
 
@@ -75,7 +75,7 @@ variable "zone_id" {
 }
 
 variable "domain" {
-  description = "The zone's name, e.g. nonprod.vrixel.com."
+  description = "The zone's name, e.g. nonprod.valxel.com."
   type        = string
   default     = ""
 }
@@ -105,7 +105,7 @@ variable "cluster_vars" {
 
 variable "gitops_repo_url" {
   type    = string
-  default = "https://github.com/vrixel-tools/platform-foundation"
+  default = "https://github.com/valxel-platform/platform-foundation"
 }
 
 variable "gitops_branch" {

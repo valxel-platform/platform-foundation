@@ -1,8 +1,8 @@
 # The OTel collector for agents' traces. The SDLC tool and its Claude Code and Codex sessions send
-# OTLP/HTTP here (VRIXEL_OTEL_ENDPOINT); the collector routes by what each destination may hold:
+# OTLP/HTTP here (VALXEL_OTEL_ENDPOINT); the collector routes by what each destination may hold:
 #
 #   traces  -> X-Ray (OTLP endpoint, SigV4)      structure only: content attributes and events removed
-#           -> Langfuse (its OTLP endpoint)      content kept only where vrixel.data_class is general
+#           -> Langfuse (its OTLP endpoint)      content kept only where valxel.data_class is general
 #   logs    -> CloudWatch Logs ${agent_events_log_group}   structure only (Claude Code's events)
 #   metrics -> dropped                           the tool's usage ledger already counts tokens and cost
 #
@@ -104,14 +104,14 @@ spec:
           trace_statements:
             - context: span
               conditions:
-                - 'not (resource.attributes["vrixel.data_class"] == "general" or attributes["vrixel.data_class"] == "general")'
+                - 'not (resource.attributes["valxel.data_class"] == "general" or attributes["valxel.data_class"] == "general")'
               statements:
                 - delete_matching_keys(attributes, "^(gen_ai\\.(prompt|completion|input\\.messages|output\\.messages|system_instructions|tool\\.call\\.(arguments|result))|prompt|user_prompt|tool_input|tool_parameters|tool\\.(input|output|parameters|arguments|result|content).*|input\\.value|output\\.value)$")
         filter/regulated_events:
           error_mode: ignore
           traces:
             spanevent:
-              - '(name == "tool.output" or name == "gen_ai.content") and not (resource.attributes["vrixel.data_class"] == "general" or span.attributes["vrixel.data_class"] == "general")'
+              - '(name == "tool.output" or name == "gen_ai.content") and not (resource.attributes["valxel.data_class"] == "general" or span.attributes["valxel.data_class"] == "general")'
       exporters:
         otlphttp/xray:
           traces_endpoint: https://xray.${region}.amazonaws.com/v1/traces
@@ -164,7 +164,7 @@ spec:
     - from:
         - namespaceSelector:
             matchLabels:
-              kubernetes.io/metadata.name: vrixel-sdlc
+              kubernetes.io/metadata.name: valxel-sdlc
       ports:
         - port: 4318
           protocol: TCP

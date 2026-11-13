@@ -1,5 +1,5 @@
 variable "env" {
-  description = "tools, nonprod or prod: names the cluster (vrixel-<env>) and its gitops directory."
+  description = "tools, nonprod or prod: names the cluster (valxel-<env>) and its gitops directory."
   type        = string
 }
 
@@ -27,7 +27,7 @@ variable "products" {
 }
 
 variable "domain" {
-  description = "The account's DNS subdomain, e.g. nonprod.vrixel.com."
+  description = "The account's DNS subdomain, e.g. nonprod.valxel.com."
   type        = string
 }
 

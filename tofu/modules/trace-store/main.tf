@@ -1,5 +1,5 @@
-# Where traces of agents' work are kept (the SDLC tool's sessions; vrixel-tools/agentic-sdlc,
-# vrixel_sdlc/telemetry.py). The OTel collector (gitops/apps/agent-observability) routes them:
+# Where traces of agents' work are kept (the SDLC tool's sessions; valxel-platform/agentic-sdlc,
+# valxel_sdlc/telemetry.py). The OTel collector (gitops/apps/agent-observability) routes them:
 #   - structure (spans without content) to X-Ray, events to the log group below;
 #   - everything the data class allows to the self-hosted Langfuse, whose blobs live in the bucket below
 #     (its traces themselves are in ClickHouse on the cluster, its projects and datasets in RDS).
@@ -124,7 +124,7 @@ resource "aws_s3_bucket_policy" "langfuse" {
 # ---------------------------------------------------------------- agent events (structure only)
 
 resource "aws_cloudwatch_log_group" "agent_events" {
-  name              = "/vrixel/${var.name}/agent-events"
+  name              = "/valxel/${var.name}/agent-events"
   retention_in_days = var.structure_days
   kms_key_id        = var.kms_key_arn
   tags              = var.tags
@@ -155,7 +155,7 @@ locals {
         { Effect = "Allow", Action = ["logs:CreateLogStream", "logs:PutLogEvents", "logs:DescribeLogStreams"],
         Resource = [aws_cloudwatch_log_group.agent_events.arn, "${aws_cloudwatch_log_group.agent_events.arn}:*"] },
         { Effect = "Allow", Action = ["cloudwatch:PutMetricData"], Resource = "*",
-        Condition = { StringEquals = { "cloudwatch:namespace" = "VrixelAgents" } } },
+        Condition = { StringEquals = { "cloudwatch:namespace" = "ValxelAgents" } } },
       ] })
     }
   }

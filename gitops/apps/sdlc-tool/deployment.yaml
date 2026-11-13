@@ -3,28 +3,28 @@
 apiVersion: v1
 kind: ServiceAccount
 metadata:
-  name: vrixel-sdlc          # Pod Identity: costs here, vrixel-sdlc-inventory in the workload accounts
-  namespace: vrixel-sdlc
+  name: valxel-sdlc          # Pod Identity: costs here, valxel-sdlc-inventory in the workload accounts
+  namespace: valxel-sdlc
 ---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: vrixel-sdlc
-  namespace: vrixel-sdlc
+  name: valxel-sdlc
+  namespace: valxel-sdlc
 spec:
   replicas: 2
   selector:
     matchLabels:
-      app: vrixel-sdlc
+      app: valxel-sdlc
   strategy:
     rollingUpdate:
       maxUnavailable: 0
   template:
     metadata:
       labels:
-        app: vrixel-sdlc
+        app: valxel-sdlc
     spec:
-      serviceAccountName: vrixel-sdlc
+      serviceAccountName: valxel-sdlc
       securityContext:
         runAsNonRoot: true
         seccompProfile:
@@ -35,43 +35,43 @@ spec:
           whenUnsatisfiable: ScheduleAnyway
           labelSelector:
             matchLabels:
-              app: vrixel-sdlc
+              app: valxel-sdlc
       containers:
         - name: tool
-          image: ghcr.io/vrixel-tools/agentic-sdlc:${sdlc_tool_version:=main}
+          image: ghcr.io/valxel-platform/agentic-sdlc:${sdlc_tool_version:=main}
           ports:
             - name: http
               containerPort: 8080
           env:
-            - name: VRIXEL_MODE
+            - name: VALXEL_MODE
               value: live
-            - name: VRIXEL_GOVERNANCE_SOURCE
+            - name: VALXEL_GOVERNANCE_SOURCE
               value: github
-            - name: VRIXEL_PUBLIC_URL
+            - name: VALXEL_PUBLIC_URL
               value: https://sdlc.${domain}
-            - name: VRIXEL_GITHUB_APP_PRIVATE_KEY_FILE
+            - name: VALXEL_GITHUB_APP_PRIVATE_KEY_FILE
               value: /var/run/github-app/private-key.pem
-            - name: VRIXEL_AWS_COST_EXPLORER
+            - name: VALXEL_AWS_COST_EXPLORER
               value: "true"
-            - name: VRIXEL_AWS_INVENTORY_ROLE
-              value: vrixel-sdlc-inventory
-            - name: VRIXEL_OPENCHOREO_TOKEN_URL
+            - name: VALXEL_AWS_INVENTORY_ROLE
+              value: valxel-sdlc-inventory
+            - name: VALXEL_OPENCHOREO_TOKEN_URL
               value: https://thunder.${domain}/oauth2/token
             - name: AWS_REGION
               value: ${region}
             # Each agent session as a trace (gitops/apps/agent-observability), linked from the
             # feature page and G5/G6 to its view in Langfuse.
-            - name: VRIXEL_OTEL_ENDPOINT
+            - name: VALXEL_OTEL_ENDPOINT
               value: http://otel-collector.agent-observability.svc.cluster.local:4318
-            - name: VRIXEL_TRACE_URL
-              value: https://langfuse.${domain}/project/vrixel/traces/{trace_id}
-            # Pull requests to the tool's config are replayed against past work (vrixel / evals);
+            - name: VALXEL_TRACE_URL
+              value: https://langfuse.${domain}/project/valxel/traces/{trace_id}
+            # Pull requests to the tool's config are replayed against past work (valxel / evals);
             # each run's datasets and scores go to Langfuse.
-            - name: VRIXEL_CONFIG_REPO
-              value: vrixel-tools/sdlc-config
-            - name: VRIXEL_EVAL_APPROVERS
-              value: vrixel-tools/platform
-            - name: VRIXEL_LANGFUSE_URL
+            - name: VALXEL_CONFIG_REPO
+              value: valxel-platform/sdlc-config
+            - name: VALXEL_EVAL_APPROVERS
+              value: valxel-platform/platform
+            - name: VALXEL_LANGFUSE_URL
               value: http://langfuse-web.langfuse.svc.cluster.local:3000
           envFrom:
             - secretRef:
@@ -118,11 +118,11 @@ spec:
 apiVersion: v1
 kind: Service
 metadata:
-  name: vrixel-sdlc
-  namespace: vrixel-sdlc
+  name: valxel-sdlc
+  namespace: valxel-sdlc
 spec:
   selector:
-    app: vrixel-sdlc
+    app: valxel-sdlc
   ports:
     - name: http
       port: 8080
@@ -131,19 +131,19 @@ spec:
 apiVersion: policy/v1
 kind: PodDisruptionBudget
 metadata:
-  name: vrixel-sdlc
-  namespace: vrixel-sdlc
+  name: valxel-sdlc
+  namespace: valxel-sdlc
 spec:
   minAvailable: 1
   selector:
     matchLabels:
-      app: vrixel-sdlc
+      app: valxel-sdlc
 ---
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
 metadata:
-  name: vrixel-sdlc
-  namespace: vrixel-sdlc
+  name: valxel-sdlc
+  namespace: valxel-sdlc
 spec:
   parentRefs:
     - name: gateway-default
@@ -153,5 +153,5 @@ spec:
     - sdlc.${domain}
   rules:
     - backendRefs:
-        - name: vrixel-sdlc
+        - name: valxel-sdlc
           port: 8080
