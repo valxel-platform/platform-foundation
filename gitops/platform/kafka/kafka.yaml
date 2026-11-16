@@ -1,5 +1,10 @@
 # Non-production Kafka, run by Strimzi: three small KRaft nodes (controller and broker each),
-# TLS inside the cluster, topics and users as Kubernetes objects. Production uses Amazon MSK.
+# TLS inside the cluster. Production uses Amazon MSK.
+#
+# Topics and access come only from data contracts: platform-resources' kafka-topic and kafka-user
+# (provider-kafka) create each topic and give each component a SCRAM user with ACLs for exactly
+# what its contracts allow. So topics are never auto-created, every request is authorized, and only
+# the provisioner (valxel-crossplane, below) is a super user.
 apiVersion: kafka.strimzi.io/v1
 kind: KafkaNodePool
 metadata:
@@ -38,8 +43,17 @@ spec:
         tls: true
         authentication:
           type: tls
+      # Components and the provisioner: SCRAM-SHA-512 over TLS (kafka-user's Secret per component).
+      - name: scram
+        port: 9094
+        type: internal
+        tls: true
+        authentication:
+          type: scram-sha-512
     authorization:
       type: simple
+      superUsers:
+        - valxel-crossplane
     config:
       offsets.topic.replication.factor: 3
       transaction.state.log.replication.factor: 3
@@ -47,6 +61,23 @@ spec:
       default.replication.factor: 3
       min.insync.replicas: 2
       log.retention.hours: 72
+      auto.create.topics.enable: false
   entityOperator:
     topicOperator: {}
     userOperator: {}
+---
+# provider-kafka's sign-in on this cluster: the one super user, which creates topics, ACLs and
+# components' SCRAM users. Its password is in the Secret valxel-crossplane (namespace kafka); the
+# platform team copies it into provider-kafka's credentials Secret in crossplane-system (brokers
+# valxel-kafka-bootstrap.kafka.svc:9094, sasl scram-sha-512) for the ClusterProviderConfig
+# valxel-kafka named in each data plane's valxel-aws EnvironmentConfig.
+apiVersion: kafka.strimzi.io/v1
+kind: KafkaUser
+metadata:
+  name: valxel-crossplane
+  namespace: kafka
+  labels:
+    strimzi.io/cluster: valxel
+spec:
+  authentication:
+    type: scram-sha-512
