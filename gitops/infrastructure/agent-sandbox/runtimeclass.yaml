@@ -1,0 +1,15 @@
+# gVisor: a user-space kernel between a sandbox's processes and the node's. Pods that ask for it
+# land only on the gvisor node pool (configs/nodepools.yaml), whose nodes have runsc installed.
+apiVersion: node.k8s.io/v1
+kind: RuntimeClass
+metadata:
+  name: gvisor
+handler: runsc
+scheduling:
+  nodeSelector:
+    valxel.io/runtime: gvisor
+  tolerations:
+    - key: valxel.io/runtime
+      operator: Equal
+      value: gvisor
+      effect: NoSchedule

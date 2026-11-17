@@ -1,0 +1,83 @@
+# One agent session per sandbox: the tool's own image as `valxel session-runner`, under gVisor, with
+# no service account token, a read-only root, and its work (checkout, home, caches) in emptyDirs that
+# go with the pod. The tool claims one from the warm pool for each session and deletes the claim when
+# the session ends; a claim also deletes itself at its shutdown time.
+apiVersion: extensions.agents.x-k8s.io/v1beta1
+kind: SandboxTemplate
+metadata:
+  name: agent-session
+  namespace: valxel-sessions
+spec:
+  # sessions-network.yaml says where a session may connect (by name: Cilium), so no generated policy.
+  networkPolicyManagement: Unmanaged
+  podTemplate:
+    metadata:
+      labels:
+        app: agent-session
+    spec:
+      runtimeClassName: gvisor
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: runner
+          image: ghcr.io/valxel-platform/agentic-sdlc:${sdlc_tool_version:=main}
+          command: ["valxel", "session-runner", "--port", "8081"]
+          ports:
+            - name: runner
+              containerPort: 8081
+          env:
+            - name: HOME
+              value: /work/home
+            - name: TMPDIR
+              value: /tmp
+            # Claude Code's own Bash sandbox, inside gVisor's: user namespaces may not be there.
+            - name: VALXEL_AGENT_SANDBOX_WEAKER
+              value: "1"
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: runner
+            periodSeconds: 5
+          resources:
+            requests:
+              cpu: "1"
+              memory: 2Gi
+              ephemeral-storage: 4Gi
+            limits:
+              memory: 6Gi
+              ephemeral-storage: 24Gi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: work
+              mountPath: /work
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: work
+          emptyDir:
+            sizeLimit: 20Gi
+        - name: tmp
+          emptyDir:
+            sizeLimit: 2Gi
+---
+# Sandboxes started ahead of demand, so a session doesn't wait for a pod (or, past the pool, a node).
+apiVersion: extensions.agents.x-k8s.io/v1beta1
+kind: SandboxWarmPool
+metadata:
+  name: agent-session
+  namespace: valxel-sessions
+spec:
+  replicas: ${agent_session_warm:=2}
+  sandboxTemplateRef:
+    name: agent-session

@@ -228,3 +228,28 @@ spec:
     substituteFrom:
       - kind: ConfigMap
         name: cluster-vars
+---
+# The SDLC tool's agent sessions, each in a gVisor sandbox of its own (gitops/apps/agent-sessions).
+# Needs the controllers (Agent Sandbox) and configs (the gvisor node pool).
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: agent-sessions
+  namespace: flux-system
+spec:
+  interval: 30m
+  retryInterval: 2m
+  timeout: 10m
+  prune: true
+  wait: true
+  sourceRef:
+    kind: GitRepository
+    name: platform
+  path: ./gitops/apps/agent-sessions
+  dependsOn:
+    - name: configs
+    - name: controllers
+  postBuild:
+    substituteFrom:
+      - kind: ConfigMap
+        name: cluster-vars
