@@ -1,0 +1,9 @@
+# Where the SDLC tool's agent sessions run, one sandbox each (agentic-sdlc: session_runner.py).
+# Restricted pod security; outside the mesh (sessions reach only what sessions-network.yaml allows).
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: valxel-sessions
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/enforce-version: latest

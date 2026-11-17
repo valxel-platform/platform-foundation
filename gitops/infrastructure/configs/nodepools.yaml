@@ -60,3 +60,104 @@ spec:
     consolidateAfter: 5m
     budgets:
       - nodes: "20%"
+---
+# Nodes for gVisor sandboxes (RuntimeClass gvisor, infrastructure/agent-sandbox): agent sessions and
+# product agents' code runs. Tainted, so nothing else lands here. Each node installs runsc and its
+# containerd shim at boot, checked against the SHA-512 gVisor publishes beside each binary, and
+# registers the runsc runtime with containerd.
+apiVersion: karpenter.k8s.aws/v1
+kind: EC2NodeClass
+metadata:
+  name: gvisor
+spec:
+  role: ${karpenter_node_role}
+  amiSelectorTerms:
+    - alias: al2023@latest
+  subnetSelectorTerms:
+    - tags:
+        karpenter.sh/discovery: ${cluster_name}
+  securityGroupSelectorTerms:
+    - tags:
+        karpenter.sh/discovery: ${cluster_name}
+  metadataOptions:
+    httpTokens: required
+    httpPutResponseHopLimit: 1
+  blockDeviceMappings:
+    - deviceName: /dev/xvda
+      ebs:
+        volumeSize: 100Gi          # checkouts and package caches of the sessions on the node
+        volumeType: gp3
+        encrypted: true
+        kmsKeyID: ${kms_key_arn}
+  userData: |
+    MIME-Version: 1.0
+    Content-Type: multipart/mixed; boundary="//"
+
+    --//
+    Content-Type: text/x-shellscript; charset="us-ascii"
+
+    #!/bin/bash
+    # No shell variables: Flux substitutes ${...} in this file.
+    set -euo pipefail
+    cd /tmp
+    curl -fsSLO https://storage.googleapis.com/gvisor/releases/release/latest/x86_64/runsc
+    curl -fsSLO https://storage.googleapis.com/gvisor/releases/release/latest/x86_64/runsc.sha512
+    curl -fsSLO https://storage.googleapis.com/gvisor/releases/release/latest/x86_64/containerd-shim-runsc-v1
+    curl -fsSLO https://storage.googleapis.com/gvisor/releases/release/latest/x86_64/containerd-shim-runsc-v1.sha512
+    sha512sum -c runsc.sha512 containerd-shim-runsc-v1.sha512
+    install -m 0755 runsc containerd-shim-runsc-v1 /usr/local/bin/
+
+    --//
+    Content-Type: application/node.eks.aws
+
+    apiVersion: node.eks.aws/v1alpha1
+    kind: NodeConfig
+    spec:
+      containerd:
+        config: |
+          [plugins."io.containerd.grpc.v1.cri".containerd.runtimes.runsc]
+            runtime_type = "io.containerd.runsc.v1"
+
+    --//--
+  tags:
+    valxel:cluster: ${cluster_name}
+    valxel:env: ${env}
+    valxel:runtime: gvisor
+---
+apiVersion: karpenter.sh/v1
+kind: NodePool
+metadata:
+  name: gvisor
+spec:
+  template:
+    metadata:
+      labels:
+        valxel.io/runtime: gvisor
+    spec:
+      nodeClassRef:
+        group: karpenter.k8s.aws
+        kind: EC2NodeClass
+        name: gvisor
+      taints:
+        - key: valxel.io/runtime
+          value: gvisor
+          effect: NoSchedule
+      expireAfter: 720h
+      requirements:
+        - key: karpenter.sh/capacity-type
+          operator: In
+          values: ["on-demand"]      # a reclaimed spot node would cut sessions off mid-change
+        - key: kubernetes.io/arch
+          operator: In
+          values: ["amd64"]
+        - key: karpenter.k8s.aws/instance-category
+          operator: In
+          values: ["c", "m"]
+        - key: karpenter.k8s.aws/instance-generation
+          operator: Gt
+          values: ["5"]
+  limits:
+    cpu: "${gvisor_cpu_limit:=64}"
+  disruption:
+    consolidationPolicy: WhenEmpty    # never move a running session
+    consolidateAfter: 10m
