@@ -63,7 +63,7 @@ spec:
 ---
 # Nodes for gVisor sandboxes (RuntimeClass gvisor, infrastructure/agent-sandbox): agent sessions and
 # product agents' code runs. Tainted, so nothing else lands here. Each node installs runsc and its
-# containerd shim at boot, checked against the SHA-512 gVisor publishes beside each binary, and
+# containerd shim at boot from a pinned release tarball (gvisor_release), checked against its SHA-512, and
 # registers the runsc runtime with containerd.
 apiVersion: karpenter.k8s.aws/v1
 kind: EC2NodeClass
@@ -98,14 +98,23 @@ spec:
 
     #!/bin/bash
     # No shell variables: Flux substitutes ${...} in this file.
+    # gVisor ships one tarball per release (since September 2026): runsc, containerd-shim-runsc-v1
+    # and the gvisor-bin/ sidecars runsc needs beside it, or it starts no sandbox. A pinned release
+    # (cluster var gvisor_release), checked against gvisor_sha512 when that is set, else against the
+    # SHA-512 published beside the tarball.
     set -euo pipefail
     cd /tmp
-    curl -fsSLO https://storage.googleapis.com/gvisor/releases/release/latest/x86_64/runsc
-    curl -fsSLO https://storage.googleapis.com/gvisor/releases/release/latest/x86_64/runsc.sha512
-    curl -fsSLO https://storage.googleapis.com/gvisor/releases/release/latest/x86_64/containerd-shim-runsc-v1
-    curl -fsSLO https://storage.googleapis.com/gvisor/releases/release/latest/x86_64/containerd-shim-runsc-v1.sha512
-    sha512sum -c runsc.sha512 containerd-shim-runsc-v1.sha512
-    install -m 0755 runsc containerd-shim-runsc-v1 /usr/local/bin/
+    command -v bzip2 >/dev/null || dnf install -y -q bzip2
+    curl -fsSLO https://storage.googleapis.com/gvisor/releases/release/${gvisor_release:=20261102}/x86_64/gvisor.tar.bz2
+    curl -fsSLO https://storage.googleapis.com/gvisor/releases/release/${gvisor_release:=20261102}/x86_64/gvisor.tar.bz2.sha512
+    if [ -n "${gvisor_sha512:=}" ]; then
+      echo "${gvisor_sha512:=}  gvisor.tar.bz2" | sha512sum -c -
+    else
+      sha512sum -c gvisor.tar.bz2.sha512
+    fi
+    tar -xjf gvisor.tar.bz2 -C /usr/local/bin
+    test -x /usr/local/bin/runsc && test -x /usr/local/bin/containerd-shim-runsc-v1 && test -d /usr/local/bin/gvisor-bin
+    rm -f gvisor.tar.bz2 gvisor.tar.bz2.sha512
 
     --//
     Content-Type: application/node.eks.aws

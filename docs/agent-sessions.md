@@ -8,7 +8,7 @@ reading the code) in a sandbox of its own, not in its own container (agentic-sdl
 | --- | --- | --- |
 | Agent Sandbox v1.0.8 | `gitops/infrastructure/agent-sandbox` | Sandbox, SandboxTemplate, SandboxWarmPool, SandboxClaim; the controller runs with `--extensions` |
 | RuntimeClass `gvisor` | same | Pods that ask for it run under gVisor, on the gvisor nodes only |
-| Node pool `gvisor` | `gitops/infrastructure/configs/nodepools.yaml` | Tainted on-demand nodes that install runsc at boot (checked against gVisor's SHA-512) |
+| Node pool `gvisor` | `gitops/infrastructure/configs/nodepools.yaml` | Tainted on-demand nodes that install a pinned gVisor release tarball at boot (`gvisor_release`, checked against `gvisor_sha512` or gVisor's published SHA-512) |
 | Template and warm pool `agent-session` | `gitops/apps/agent-sessions` | The tool's image as `valxel session-runner`: no service account token, read-only root, restricted pod security |
 | Network | same, `sessions-network.yaml` | In: only the tool, on 8081. Out: DNS, package registries, GitHub, the LLM gateway, the trace collector. Denied whatever any policy allows: other sandboxes, the API server, the nodes, instance metadata |
 | RBAC | same, `rbac.yaml` | The tool may create, read and delete sandbox claims there, nothing else |
@@ -20,6 +20,12 @@ The tool keeps running sessions in its own container (`VALXEL_SESSION_EXECUTOR=l
 
 1. `kubectl -n agent-sandbox-system rollout status deploy/agent-sandbox-controller`
 2. A gvisor node joins when the warm pool asks for one: `kubectl get nodes -l valxel.io/runtime=gvisor`.
+   It installs gVisor release `gvisor_release` (cluster var, default 20261102) from its tarball, which
+   holds `runsc`, the containerd shim and the `gvisor-bin/` sidecars `runsc` needs. If the node never
+   becomes ready, check the boot log for the download: the release folder is
+   `storage.googleapis.com/gvisor/releases/release/<release>/x86_64/`. Then record the tarball's
+   SHA-512 as the cluster var `gvisor_sha512`, so later nodes check against the hash recorded here
+   rather than the one published beside the tarball; move both vars together.
    On it, a pod reports gVisor's kernel: `kubectl -n valxel-sessions exec <pod> -- dmesg | head -1`
    says "Starting gVisor".
 3. `kubectl -n valxel-sessions get sandboxwarmpool agent-session` shows ready sandboxes.
@@ -35,6 +41,5 @@ Strict mode (`VALXEL_STRICT=1`) refuses to start the tool in live mode until ste
 ## Not yet
 
 - Codex sessions can't run in a sandbox yet: with sandboxes on, the tool skips its Codex roles.
-- gVisor installs from its `latest` release; pin a release once one has been checked here.
 - Product clusters (nonprod, prod) don't install Agent Sandbox yet: template-code-sandbox needs it,
   and a `code-runner` template, there.
