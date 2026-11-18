@@ -8,6 +8,10 @@ data:
   VALXEL_MODE: "live"
   VALXEL_GOVERNANCE_SOURCE: "github"
   VALXEL_PUBLIC_URL: "https://sdlc.${domain}"
+  # The GitHub App signs through KMS once its key is imported there; until then the PEM below.
+  # Remove the PEM (setting, mount, ExternalSecret, secret) after the switch:
+  # docs/runbooks/github-app-key-in-kms.md.
+  VALXEL_GITHUB_APP_KMS_KEY_ID: "${github_app_kms_key_id:=}"
   VALXEL_GITHUB_APP_PRIVATE_KEY_FILE: "/var/run/github-app/private-key.pem"
   VALXEL_AWS_COST_EXPLORER: "true"
   VALXEL_AWS_INVENTORY_ROLE: "valxel-sdlc-inventory"
