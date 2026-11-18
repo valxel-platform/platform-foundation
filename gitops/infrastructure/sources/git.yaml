@@ -72,6 +72,8 @@ spec:
     !/apis/*/definition.yaml
     !/aws/*-composition.yaml
     !/aws/provider-config.yaml
+    !/k8s/*-composition.yaml
+    !/k8s/crossplane-rbac.yaml
     !/cluster-agent-rbac.yaml
 ---
 # The catalog: ClusterResourceTypes (control plane)

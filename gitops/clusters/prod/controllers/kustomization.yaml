@@ -9,3 +9,6 @@ resources:
   - ../../../infrastructure/istio
   - ../../../infrastructure/kgateway
   - ../../../infrastructure/crossplane
+  # Agent Sandbox 1.0 and the gvisor RuntimeClass, for code-sandbox components' sandboxes
+  # (platform-resources: code-runner); the gvisor nodes come from infrastructure/configs.
+  - ../../../infrastructure/agent-sandbox

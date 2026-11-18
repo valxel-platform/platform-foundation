@@ -41,5 +41,6 @@ Strict mode (`VALXEL_STRICT=1`) refuses to start the tool in live mode until ste
 ## Not yet
 
 - Codex sessions can't run in a sandbox yet: with sandboxes on, the tool skips its Codex roles.
-- Product clusters (nonprod, prod) don't install Agent Sandbox yet: template-code-sandbox needs it,
-  and a `code-runner` template, there.
+- Product clusters (nonprod, prod) install Agent Sandbox too, for code-sandbox components'
+  sandboxes (platform-resources: code-runner). Set `code_runner_image` in their cluster vars to a
+  digest of `ghcr.io/valxel-platform/code-runner` (template-code-sandbox's runner-image workflow).
