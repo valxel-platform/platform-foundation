@@ -42,6 +42,21 @@ the tool skips Codex roles.
 Sessions in sandboxes (`docs/agent-sessions.md`) can reach only the gateway, not the provider, so
 turn the gateway on before `VALXEL_SESSION_EXECUTOR=kubernetes`.
 
+## Codex
+
+Codex sessions go through the gateway too: each gets a session token capped at its role's budget,
+and calls the gateway's Responses API (ss-llm-gateway `POST /v1/responses`). The gateway refuses a
+session's next call once its budget is spent: Codex's only live dollar cap. To turn it on:
+
+1. Add `OPENAI_API_KEY` to `valxel/<cluster>/llm-gateway/env`. The gateway's policy then has an
+   OpenAI provider for `gpt-*`, Responses API only, never PHI (no BAA).
+2. Add each Codex model's price under `pricing` in `gitops/apps/llm-gateway/secrets.yaml`, from
+   OpenAI's price list (`"gpt-5.4": { input: ..., output: ..., cache_read: ... }`, dollars per
+   million tokens), and the same price under `prices` in the tool's models.yaml. The gateway refuses
+   sessions on a model with no price, since a budget couldn't hold it.
+3. Set `VALXEL_LLM_GATEWAY_CODEX: "on"` in `gitops/apps/sdlc-tool/settings.yaml`: the tool then
+   counts its Codex roles (the coder's fallback, the reviewer's second opinion) as available.
+
 ## Limits
 
 - One replica: tokens and the spend ledger are in memory. A restart ends open sessions; their next

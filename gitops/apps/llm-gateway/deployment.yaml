@@ -50,6 +50,12 @@ spec:
                 secretKeyRef:
                   name: llm-gateway
                   key: ANTHROPIC_API_KEY
+            - name: OPENAI_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: llm-gateway
+                  key: OPENAI_API_KEY
+                  optional: true
           volumeMounts:
             - name: policy
               mountPath: /etc/llm-gateway
