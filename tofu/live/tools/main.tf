@@ -72,7 +72,27 @@ module "env" {
   # The SDLC tool's artifacts, shared by its API and worker pods (gitops/apps/sdlc-tool).
   shared_files    = true
   extra_pod_roles = merge(local.extra_pod_roles, module.trace_store.pod_roles)
-  cluster_vars    = merge(var.cluster_vars, module.trace_store.cluster_vars)
+  cluster_vars    = merge(var.cluster_vars, module.trace_store.cluster_vars, local.github_app_vars)
+}
+
+# The delivery GitHub App's private key, as a sign-only KMS key the tool asks to sign its App JWTs:
+# no process holds the key itself (docs/runbooks/github-app-key-in-kms.md). Created empty; the key
+# material is imported by hand from GitHub's PEM, so it never passes through OpenTofu or its state.
+resource "aws_kms_external_key" "github_app" {
+  description             = "valxel-sdlc delivery GitHub App private key (sign only)"
+  key_spec                = "RSA_2048"
+  key_usage               = "SIGN_VERIFY"
+  deletion_window_in_days = 30
+  tags                    = { purpose = "github-app-signing", app = "sdlc-tool" }
+}
+
+resource "aws_kms_alias" "github_app" {
+  name          = "alias/valxel-sdlc-github-app"
+  target_key_id = aws_kms_external_key.github_app.id
+}
+
+output "github_app_kms_key_arn" {
+  value = aws_kms_external_key.github_app.arn
 }
 
 # Traces of agents' work: Langfuse's bucket, the agent-events log group and the pod roles of

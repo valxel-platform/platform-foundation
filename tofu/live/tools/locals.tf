@@ -9,7 +9,13 @@ locals {
       inline = jsonencode({ Version = "2012-10-17", Statement = [
         { Effect = "Allow", Action = ["sts:AssumeRole", "sts:TagSession"], Resource = "arn:aws:iam::*:role/valxel-sdlc-inventory" },
         { Effect = "Allow", Action = ["ce:GetCostAndUsage", "ce:GetCostForecast"], Resource = "*" },
+        # Sign the GitHub App's JWTs; the key itself never leaves KMS.
+        { Effect = "Allow", Action = ["kms:Sign", "kms:GetPublicKey"], Resource = aws_kms_external_key.github_app.arn },
       ] })
     }
   }
+
+  # The tool signs with the KMS key only once its key material is imported: until then it keeps
+  # the PEM it has (docs/runbooks/github-app-key-in-kms.md).
+  github_app_vars = var.github_app_key_imported ? { github_app_kms_key_id = aws_kms_external_key.github_app.arn } : {}
 }

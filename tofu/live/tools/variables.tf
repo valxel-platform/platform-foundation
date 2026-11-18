@@ -92,3 +92,9 @@ variable "cluster_vars" {
   type    = map(string)
   default = {}
 }
+
+variable "github_app_key_imported" {
+  description = "Set once the GitHub App's key material is imported into its KMS key (docs/runbooks/github-app-key-in-kms.md)."
+  type        = bool
+  default     = false
+}
