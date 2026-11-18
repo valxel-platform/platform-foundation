@@ -1,0 +1,101 @@
+# One replica: session tokens and the spend ledger are kept in memory (ss-llm-gateway README).
+# A changed key or policy takes effect at the next restart: kubectl -n valxel-llm-gateway
+# rollout restart deploy/llm-gateway (which also ends open sessions).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: llm-gateway
+  namespace: valxel-llm-gateway
+  labels:
+    app: llm-gateway
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: llm-gateway
+  template:
+    metadata:
+      labels:
+        app: llm-gateway
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: gateway
+          image: ghcr.io/valxel-shared-services/ss-llm-gateway:${llm_gateway_version:=main}
+          ports:
+            - name: http
+              containerPort: 8080
+          env:
+            - name: GATEWAY_POLICY
+              value: /etc/llm-gateway/policy.yaml
+            - name: GATEWAY_ENVIRONMENT
+              value: ${cluster_name}
+            # Audit records go to the gateway's log, collected with the cluster's logs; the tools
+            # cluster has no audit sink of its own yet.
+            - name: GATEWAY_AUDIT_SINK
+              value: log
+            - name: OTEL_SERVICE_NAME
+              value: llm-gateway
+            - name: OTEL_EXPORTER_OTLP_ENDPOINT
+              value: http://otel-collector.agent-observability.svc.cluster.local:4318
+            - name: ANTHROPIC_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: llm-gateway
+                  key: ANTHROPIC_API_KEY
+          volumeMounts:
+            - name: policy
+              mountPath: /etc/llm-gateway
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: http
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 20
+          resources:
+            requests:
+              cpu: 250m
+              memory: 256Mi
+            limits:
+              memory: 1Gi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+      volumes:
+        - name: policy
+          secret:
+            secretName: llm-gateway
+            items:
+              - key: policy.yaml
+                path: policy.yaml
+        - name: tmp
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: llm-gateway
+  namespace: valxel-llm-gateway
+spec:
+  selector:
+    app: llm-gateway
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
