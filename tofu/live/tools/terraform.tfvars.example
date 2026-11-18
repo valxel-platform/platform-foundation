@@ -9,6 +9,7 @@ admin_role_arns = {
 databases = {
   sdlc     = { database = "valxel_sdlc", instance_class = "db.t4g.small" }
   langfuse = { database = "langfuse", instance_class = "db.t4g.small" } # projects, users, datasets, scores
+  audit    = { database = "valxel_audit", instance_class = "db.t4g.small" } # the platform's audit records (gitops/apps/audit)
 }
 monthly_budget_usd = 400
 

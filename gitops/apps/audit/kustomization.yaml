@@ -1,0 +1,10 @@
+# The platform's audit records (docs/audit.md): the LLM gateway publishes them to a Kafka topic
+# here, and ss-audit-sink keeps a hash-chained copy in the `audit` database and a locked copy in
+# the audit archive bucket.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - kafka.yaml
+  - access.yaml
+  - namespace.yaml
+  - sink.yaml

@@ -10,3 +10,4 @@ resources:
   - ../../../infrastructure/kgateway
   - ../../../infrastructure/clickhouse-operator   # Langfuse's trace storage (tools only)
   - ../../../infrastructure/agent-sandbox         # sandboxes for the SDLC tool's agent sessions
+  - ../../../infrastructure/strimzi               # the audit Kafka (gitops/apps/audit)

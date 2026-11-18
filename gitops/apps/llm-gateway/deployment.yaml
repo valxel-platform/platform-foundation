@@ -37,10 +37,22 @@ spec:
               value: /etc/llm-gateway/policy.yaml
             - name: GATEWAY_ENVIRONMENT
               value: ${cluster_name}
-            # Audit records go to the gateway's log, collected with the cluster's logs; the tools
-            # cluster has no audit sink of its own yet.
+            # Audit records go to the tools cluster's audit Kafka, where ss-audit-sink keeps them
+            # (gitops/apps/audit, docs/audit.md). A record Kafka doesn't acknowledge refuses the
+            # request (GATEWAY_AUDIT_REQUIRED, default true).
             - name: GATEWAY_AUDIT_SINK
-              value: log
+              value: kafka
+            - name: GATEWAY_AUDIT_KAFKA_BOOTSTRAP
+              value: audit-kafka-bootstrap.kafka.svc:9094
+            - name: GATEWAY_AUDIT_TOPIC
+              value: audit.v1
+            - name: AUDIT_KAFKA_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: audit-kafka
+                  key: password
+            - name: GATEWAY_AUDIT_KAFKA_CONFIG
+              value: '{"security.protocol": "SASL_SSL", "sasl.mechanisms": "SCRAM-SHA-512", "sasl.username": "llm-gateway", "sasl.password": "$(AUDIT_KAFKA_PASSWORD)", "ssl.ca.location": "/etc/audit-kafka/ca.crt"}'
             - name: OTEL_SERVICE_NAME
               value: llm-gateway
             - name: OTEL_EXPORTER_OTLP_ENDPOINT
@@ -59,6 +71,9 @@ spec:
           volumeMounts:
             - name: policy
               mountPath: /etc/llm-gateway
+              readOnly: true
+            - name: audit-kafka
+              mountPath: /etc/audit-kafka
               readOnly: true
             - name: tmp
               mountPath: /tmp
@@ -90,6 +105,12 @@ spec:
             items:
               - key: policy.yaml
                 path: policy.yaml
+        - name: audit-kafka
+          secret:
+            secretName: audit-kafka
+            items:
+              - key: ca.crt
+                path: ca.crt
         - name: tmp
           emptyDir: {}
 ---
