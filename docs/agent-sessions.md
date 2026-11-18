@@ -10,7 +10,7 @@ reading the code) in a sandbox of its own, not in its own container (agentic-sdl
 | RuntimeClass `gvisor` | same | Pods that ask for it run under gVisor, on the gvisor nodes only |
 | Node pool `gvisor` | `gitops/infrastructure/configs/nodepools.yaml` | Tainted on-demand nodes that install runsc at boot (checked against gVisor's SHA-512) |
 | Template and warm pool `agent-session` | `gitops/apps/agent-sessions` | The tool's image as `valxel session-runner`: no service account token, read-only root, restricted pod security |
-| Network | same, `sessions-network.yaml` | In: only the tool, on 8081. Out: DNS, package registries, GitHub, the model provider, the trace collector |
+| Network | same, `sessions-network.yaml` | In: only the tool, on 8081. Out: DNS, package registries, GitHub, the LLM gateway, the trace collector. Denied whatever any policy allows: other sandboxes, the API server, the nodes, instance metadata |
 | RBAC | same, `rbac.yaml` | The tool may create, read and delete sandbox claims there, nothing else |
 
 ## Turning it on
@@ -23,8 +23,9 @@ The tool keeps running sessions in its own container (`VALXEL_SESSION_EXECUTOR=l
    On it, a pod reports gVisor's kernel: `kubectl -n valxel-sessions exec <pod> -- dmesg | head -1`
    says "Starting gVisor".
 3. `kubectl -n valxel-sessions get sandboxwarmpool agent-session` shows ready sandboxes.
-4. From a ready sandbox: `github.com` answers, `example.com` and `kubernetes.default` don't, and
-   `/var/run/secrets/kubernetes.io/serviceaccount` doesn't exist.
+4. From a ready sandbox: `github.com` answers; `example.com`, `kubernetes.default`,
+   `169.254.169.254` and another sandbox's pod IP don't; and `/var/run/secrets/kubernetes.io/serviceaccount`
+   doesn't exist.
 5. Set `VALXEL_SESSION_EXECUTOR=kubernetes` in `gitops/apps/sdlc-tool/deployment.yaml`, run a feature
    through build, and watch one session's claim come and go:
    `kubectl -n valxel-sessions get sandboxclaims -w`.

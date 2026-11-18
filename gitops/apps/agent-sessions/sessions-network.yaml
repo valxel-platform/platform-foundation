@@ -12,6 +12,25 @@ spec:
   endpointSelector:
     matchLabels:
       app: agent-session
+  # No sandbox reaches another, whoever's work it holds: deny rules win over every allow, here or in
+  # any policy added later, so loosening what a sandbox may reach can't open one to another.
+  ingressDeny:
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: valxel-sessions
+  egressDeny:
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: valxel-sessions
+    # Nor the cluster's API server or the nodes, whatever an allow says.
+    - toEntities:
+        - kube-apiserver
+        - host
+        - remote-node
+    # Nor the instance metadata service (the node's credentials).
+    - toCIDR:
+        - 169.254.169.254/32
+        - fd00:ec2::254/128
   ingress:
     - fromEndpoints:
         - matchLabels:
