@@ -1,5 +1,6 @@
 # What a session may reach: the package registries and GitHub (as config/egress.yaml in agentic-sdlc
-# lets its shell), the model provider, the trace collector, and DNS. Only the SDLC tool may reach it.
+# lets its shell), the LLM gateway (sessions hold a gateway token, not a model key), the trace
+# collector, and DNS. Only the SDLC tool may reach it.
 # Nothing else: not the cluster's API, not the tool, not another workspace's sandbox, not the
 # instance metadata endpoint.
 apiVersion: cilium.io/v2
@@ -43,10 +44,17 @@ spec:
         - matchName: github.com
         - matchName: codeload.github.com
         - matchName: objects.githubusercontent.com
-        - matchName: api.anthropic.com
       toPorts:
         - ports:
             - port: "443"
+              protocol: TCP
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: valxel-llm-gateway
+            app: llm-gateway
+      toPorts:
+        - ports:
+            - port: "8080"
               protocol: TCP
     - toEndpoints:
         - matchLabels:

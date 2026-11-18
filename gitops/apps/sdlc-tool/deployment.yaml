@@ -81,6 +81,12 @@ spec:
               value: valxel-sessions
             - name: VALXEL_SESSION_POOL
               value: agent-session
+            # Model calls through the LLM gateway (gitops/apps/llm-gateway, docs/llm-gateway.md):
+            # the tool's own, and its sessions' with a token each. Empty until the gateway has been
+            # checked; then http://llm-gateway.valxel-llm-gateway.svc.cluster.local:8080, and
+            # ANTHROPIC_API_KEY comes out of the tool's secret.
+            - name: VALXEL_LLM_GATEWAY_URL
+              value: ""
           envFrom:
             - secretRef:
                 name: sdlc-env
@@ -88,6 +94,9 @@ spec:
                 name: sdlc-langfuse
             - secretRef:
                 name: sdlc-database
+            - secretRef:
+                name: sdlc-llm-gateway
+                optional: true
           volumeMounts:
             - name: github-app
               mountPath: /var/run/github-app
