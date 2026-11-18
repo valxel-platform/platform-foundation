@@ -14,6 +14,11 @@ data:
   permissionsBoundaryArn: ${workload_boundary_arn}
   alarmTopicArn: "${alarm_topic_arn:=}"
   accessLogBucket: ""
+  # The platform's code runner for code-sandbox components' sandboxes (platform-resources:
+  # code-runner), a digest from template-code-sandbox's runner-image workflow. Empty: CodeRunners
+  # fail to build, saying so, until it's set.
+  codeRunner:
+    image: "${code_runner_image:=}"
   tags:
     valxel:managed-by: crossplane
     valxel:env: ${env}
