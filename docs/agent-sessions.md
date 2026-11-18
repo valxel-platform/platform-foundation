@@ -38,9 +38,10 @@ The tool keeps running sessions in its own container (`VALXEL_SESSION_EXECUTOR=l
 
 Strict mode (`VALXEL_STRICT=1`) refuses to start the tool in live mode until step 5 is done.
 
-## Not yet
+## Codex and product clusters
 
-- Codex sessions can't run in a sandbox yet: with sandboxes on, the tool skips its Codex roles.
+- Codex sessions run in sandboxes too, with a gateway session token as their only key, so they need
+  the LLM gateway on (docs/llm-gateway.md); without it the tool skips its Codex roles.
 - Product clusters (nonprod, prod) install Agent Sandbox too, for code-sandbox components'
   sandboxes (platform-resources: code-runner). Set `code_runner_image` in their cluster vars to a
   digest of `ghcr.io/valxel-platform/code-runner` (template-code-sandbox's runner-image workflow).
