@@ -57,14 +57,15 @@ module "cluster" {
   domain                = var.domain
   crossplane            = var.data_plane
   extra_pod_roles       = var.extra_pod_roles
+  efs_csi_driver        = var.shared_files
   gitops_cluster_dir    = var.env
   cluster_vars = merge({
     # Karpenter: production stays on-demand; the other clusters run spot first.
-    capacity_types     = var.production ? "[\"on-demand\"]" : "[\"spot\", \"on-demand\"]"
-    node_cpu_limit     = tostring(var.node_cpu_limit)
-    cache_subnet_group = module.network.cache_subnet_group
-    keycloak_instances = var.production ? "3" : "1"
-    }, var.cluster_vars, {
+    capacity_types                          = var.production ? "[\"on-demand\"]" : "[\"spot\", \"on-demand\"]"
+    node_cpu_limit                          = tostring(var.node_cpu_limit)
+    cache_subnet_group                      = module.network.cache_subnet_group
+    keycloak_instances                      = var.production ? "3" : "1"
+    }, var.shared_files ? { shared_files_id = aws_efs_file_system.shared[0].id } : {}, var.cluster_vars, {
     for name, db in module.database : "db_${replace(name, "-", "_")}_host" => db.endpoint
     }, {
     for name, db in module.database : "db_${replace(name, "-", "_")}_secret" => db.master_secret_arn
@@ -91,4 +92,75 @@ module "database" {
   kms_key_arn               = module.baseline.platform_kms_key_arn
   dr_kms_key_arn            = var.dr_kms_key_arn
   tags                      = local.tags
+}
+
+# ---------------------------------------------------------------- shared files (shared_files)
+
+# A file system the cluster's pods mount read-write from any node (gitops/platform/storage: the
+# efs StorageClass): the SDLC tool's artifacts, which its API and worker pods share. Encrypted with
+# the platform key, backed up daily by AWS Backup, reachable over NFS from the cluster's nodes only.
+resource "aws_efs_file_system" "shared" {
+  count            = var.shared_files ? 1 : 0
+  creation_token   = "${local.cluster}-shared"
+  encrypted        = true
+  kms_key_id       = module.baseline.platform_kms_key_arn
+  performance_mode = "generalPurpose"
+  throughput_mode  = "elastic"
+  lifecycle_policy {
+    transition_to_ia = "AFTER_30_DAYS"
+  }
+  lifecycle_policy {
+    transition_to_primary_storage_class = "AFTER_1_ACCESS"
+  }
+  tags = merge(local.tags, { Name = "${local.cluster}-shared" })
+}
+
+resource "aws_efs_backup_policy" "shared" {
+  count          = var.shared_files ? 1 : 0
+  file_system_id = aws_efs_file_system.shared[0].id
+  backup_policy {
+    status = "ENABLED"
+  }
+}
+
+# Only TLS, and only through an access point: nobody mounts the root of the file system.
+resource "aws_efs_file_system_policy" "shared" {
+  count          = var.shared_files ? 1 : 0
+  file_system_id = aws_efs_file_system.shared[0].id
+  policy = jsonencode({ Version = "2012-10-17", Statement = [
+    { Sid = "TlsOnly", Effect = "Deny", Principal = { AWS = "*" }, Action = "*",
+    Resource = aws_efs_file_system.shared[0].arn, Condition = { Bool = { "aws:SecureTransport" = "false" } } },
+    { Sid      = "AccessPointsOnly", Effect = "Deny", Principal = { AWS = "*" }, Action = "elasticfilesystem:ClientMount",
+      Resource = aws_efs_file_system.shared[0].arn,
+    Condition = { Bool = { "elasticfilesystem:AccessedViaMountTarget" = "true" }, Null = { "elasticfilesystem:AccessPointArn" = "true" } } },
+    { Sid      = "ClusterNodes", Effect = "Allow", Principal = { AWS = "*" },
+      Action   = ["elasticfilesystem:ClientMount", "elasticfilesystem:ClientWrite", "elasticfilesystem:ClientRootAccess"],
+      Resource = aws_efs_file_system.shared[0].arn,
+    Condition = { Bool = { "elasticfilesystem:AccessedViaMountTarget" = "true" } } },
+  ] })
+}
+
+resource "aws_security_group" "shared_files" {
+  count       = var.shared_files ? 1 : 0
+  name        = "${local.cluster}-shared-files"
+  description = "The shared file system: NFS from the cluster's nodes only"
+  vpc_id      = module.network.vpc_id
+  tags        = merge(local.tags, { Name = "${local.cluster}-shared-files" })
+}
+
+resource "aws_vpc_security_group_ingress_rule" "shared_files" {
+  count                        = var.shared_files ? 1 : 0
+  security_group_id            = aws_security_group.shared_files[0].id
+  referenced_security_group_id = module.cluster.node_security_group_id
+  from_port                    = 2049
+  to_port                      = 2049
+  ip_protocol                  = "tcp"
+  description                  = "NFS from the cluster"
+}
+
+resource "aws_efs_mount_target" "shared" {
+  count           = var.shared_files ? length(module.network.private_subnets) : 0
+  file_system_id  = aws_efs_file_system.shared[0].id
+  subnet_id       = module.network.private_subnets[count.index]
+  security_groups = [aws_security_group.shared_files[0].id]
 }

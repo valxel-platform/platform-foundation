@@ -1,5 +1,7 @@
-# The SDLC tool: two replicas behind one Service. Runs and intake are coordinated through
-# Postgres (advisory locks and the event bus), so any replica can take any request.
+# The SDLC tool: two API replicas behind one Service, and workers that run what the API queues
+# (valxel worker; agentic-sdlc run_queue.py). Runs, intake and live updates are coordinated through
+# Postgres (the run queue, advisory locks and the event bus), so any replica can take any request,
+# and artifacts are on a file system they all mount (artifacts.yaml).
 apiVersion: v1
 kind: ServiceAccount
 metadata:
@@ -45,58 +47,12 @@ spec:
           ports:
             - name: http
               containerPort: 8080
+          envFrom:
+            - configMapRef:
+                name: sdlc-settings
           env:
-            - name: VALXEL_MODE
-              value: live
-            - name: VALXEL_GOVERNANCE_SOURCE
-              value: github
-            - name: VALXEL_PUBLIC_URL
-              value: https://sdlc.${domain}
-            - name: VALXEL_GITHUB_APP_PRIVATE_KEY_FILE
-              value: /var/run/github-app/private-key.pem
-            - name: VALXEL_AWS_COST_EXPLORER
-              value: "true"
-            - name: VALXEL_AWS_INVENTORY_ROLE
-              value: valxel-sdlc-inventory
-            - name: VALXEL_OPENCHOREO_TOKEN_URL
-              value: https://thunder.${domain}/oauth2/token
-            - name: AWS_REGION
-              value: ${region}
-            # Each agent session as a trace (gitops/apps/agent-observability), linked from the
-            # feature page and G5/G6 to its view in Langfuse.
-            - name: VALXEL_OTEL_ENDPOINT
-              value: http://otel-collector.agent-observability.svc.cluster.local:4318
-            - name: VALXEL_TRACE_URL
-              value: https://langfuse.${domain}/project/valxel/traces/{trace_id}
-            # Pull requests to the tool's config are replayed against past work (valxel / evals);
-            # each run's datasets and scores go to Langfuse.
-            - name: VALXEL_CONFIG_REPO
-              value: valxel-platform/sdlc-config
-            - name: VALXEL_EVAL_APPROVERS
-              value: valxel-platform/platform
-            - name: VALXEL_LANGFUSE_URL
-              value: http://langfuse-web.langfuse.svc.cluster.local:3000
-            # Agent sessions in sandboxes of their own (gitops/apps/agent-sessions). Stays local
-            # until a session has been watched end to end in a sandbox; then set kubernetes.
-            - name: VALXEL_SESSION_EXECUTOR
-              value: local
-            - name: VALXEL_SESSION_NAMESPACE
-              value: valxel-sessions
-            - name: VALXEL_SESSION_POOL
-              value: agent-session
-            # Model calls through the LLM gateway (gitops/apps/llm-gateway, docs/llm-gateway.md):
-            # the tool's own, and its sessions' with a token each. Empty until the gateway has been
-            # checked; then http://llm-gateway.valxel-llm-gateway.svc.cluster.local:8080, and
-            # ANTHROPIC_API_KEY comes out of the tool's secret.
-            - name: VALXEL_LLM_GATEWAY_URL
-              value: ""
-            # Secrets are files, one per name, never environment variables (strict mode refuses
-            # those in live mode): what the tool starts (agent sessions, git, Codex) can't inherit
-            # them, and a changed secret is read without a restart.
-            - name: VALXEL_SECRET_STORE
-              value: files
-            - name: VALXEL_SECRETS_DIR
-              value: /var/run/valxel-secrets
+            - name: VALXEL_PROCESS
+              value: api
           volumeMounts:
             - name: secrets
               mountPath: /var/run/valxel-secrets
@@ -145,8 +101,109 @@ spec:
           secret:
             secretName: sdlc-github-app
         - name: artifacts
-          emptyDir:
-            sizeLimit: 5Gi
+          persistentVolumeClaim:
+            claimName: sdlc-artifacts
+---
+# Workers: run the queued work and the watcher. Sessions they start reach the session sandboxes and
+# the LLM gateway (their network policies admit app: valxel-sdlc-worker).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: valxel-sdlc-worker
+  namespace: valxel-sdlc
+spec:
+  replicas: ${sdlc_workers:=2}
+  selector:
+    matchLabels:
+      app: valxel-sdlc-worker
+  template:
+    metadata:
+      labels:
+        app: valxel-sdlc-worker
+    spec:
+      serviceAccountName: valxel-sdlc
+      # On SIGTERM a worker stops claiming, lets runs finish for 25s, then hands back the rest.
+      terminationGracePeriodSeconds: 40
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001    # the secrets folder's files are the tool's group's to read
+        seccompProfile:
+          type: RuntimeDefault
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: topology.kubernetes.io/zone
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app: valxel-sdlc-worker
+      containers:
+        - name: tool
+          image: ghcr.io/valxel-platform/agentic-sdlc:${sdlc_tool_version:=main}
+          command: ["valxel", "worker"]
+          ports:
+            - name: health
+              containerPort: 8082
+          envFrom:
+            - configMapRef:
+                name: sdlc-settings
+          env:
+            - name: VALXEL_PROCESS
+              value: worker
+            - name: VALXEL_WORKER_CONCURRENCY
+              value: "4"
+          volumeMounts:
+            - name: secrets
+              mountPath: /var/run/valxel-secrets
+              readOnly: true
+            - name: github-app
+              mountPath: /var/run/github-app
+              readOnly: true
+            - name: artifacts
+              mountPath: /app/.artifacts
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: health
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: health
+            periodSeconds: 20
+            failureThreshold: 6
+          # Agent sessions run here (locally until VALXEL_SESSION_EXECUTOR=kubernetes).
+          resources:
+            requests:
+              cpu: "1"
+              memory: 2Gi
+            limits:
+              memory: 6Gi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+      volumes:
+        - name: secrets
+          projected:
+            defaultMode: 0440
+            sources:
+              - secret:
+                  name: sdlc-env
+              - secret:
+                  name: sdlc-langfuse
+              - secret:
+                  name: sdlc-database
+              - secret:
+                  name: sdlc-llm-gateway
+                  optional: true
+        - name: github-app
+          secret:
+            secretName: sdlc-github-app
+        - name: artifacts
+          persistentVolumeClaim:
+            claimName: sdlc-artifacts
 ---
 apiVersion: v1
 kind: Service

@@ -134,3 +134,9 @@ variable "tags" {
   type    = map(string)
   default = {}
 }
+
+variable "efs_csi_driver" {
+  description = "Install the EFS CSI driver, for a cluster with a shared file system (the environment module's shared_files)."
+  type        = bool
+  default     = false
+}

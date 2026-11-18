@@ -17,6 +17,9 @@ spec:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: valxel-sdlc
             app: valxel-sdlc
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: valxel-sdlc
+            app: valxel-sdlc-worker
       toPorts:
         - ports:
             - port: "8081"
