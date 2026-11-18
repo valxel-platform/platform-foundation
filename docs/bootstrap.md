@@ -57,6 +57,7 @@ Store the SDLC tool's own secrets in the tools account:
 | --- | --- |
 | `valxel/valxel-platform/sdlc/env` | JSON: `ANTHROPIC_API_KEY`, `VALXEL_SESSION_SECRET`, `VALXEL_SIGNALS_TOKEN`, `VALXEL_GITHUB_APP_ID`, `VALXEL_GITHUB_WEBHOOK_SECRET`, `VALXEL_GITHUB_OAUTH_CLIENT_ID`, `VALXEL_GITHUB_OAUTH_CLIENT_SECRET`, `VALXEL_OPENCHOREO_CLIENT_ID`, `VALXEL_OPENCHOREO_CLIENT_SECRET`, and the integration tokens you use |
 | `valxel/valxel-platform/sdlc/github-app-key` | the GitHub App's private key (PEM), only until it is imported into KMS (runbooks/github-app-key-in-kms.md) |
+| `valxel/valxel-platform/audit/db-writer` | JSON: `password` of the audit sink's writer role ([audit.md](audit.md)) |
 | `valxel/valxel-platform/langfuse/env` | Langfuse's keys and first admin ([agent-observability.md](agent-observability.md)) |
 
 Turn on X-Ray's Transaction Search once in the tools account, so the agent traces' collector can

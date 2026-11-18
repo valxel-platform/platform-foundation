@@ -1,0 +1,128 @@
+# The tools cluster's audit Kafka, run by Strimzi (gitops/infrastructure/strimzi, which watches the
+# kafka namespace): three small KRaft nodes, SCRAM over TLS, no auto-created topics. It carries
+# only audit records, which the gateway must get acknowledged before it calls a model
+# (GATEWAY_AUDIT_REQUIRED), so it has three nodes: one can go without stopping the agents.
+apiVersion: kafka.strimzi.io/v1
+kind: KafkaNodePool
+metadata:
+  name: dual
+  namespace: kafka
+  labels:
+    strimzi.io/cluster: audit
+spec:
+  replicas: 3
+  roles:
+    - controller
+    - broker
+  storage:
+    type: persistent-claim
+    size: 10Gi
+    class: gp3
+    deleteClaim: false
+  resources:
+    requests:
+      cpu: 100m
+      memory: 768Mi
+    limits:
+      memory: 768Mi
+---
+apiVersion: kafka.strimzi.io/v1
+kind: Kafka
+metadata:
+  name: audit
+  namespace: kafka
+spec:
+  kafka:
+    listeners:
+      - name: scram
+        port: 9094
+        type: internal
+        tls: true
+        authentication:
+          type: scram-sha-512
+        # Only the gateway (publishes) and the sink (reads) reach the brokers.
+        networkPolicyPeers:
+          - namespaceSelector:
+              matchLabels:
+                kubernetes.io/metadata.name: valxel-llm-gateway
+            podSelector:
+              matchLabels:
+                app: llm-gateway
+          - namespaceSelector:
+              matchLabels:
+                kubernetes.io/metadata.name: valxel-audit
+            podSelector:
+              matchLabels:
+                app: audit-sink
+    authorization:
+      type: simple
+    config:
+      offsets.topic.replication.factor: 3
+      transaction.state.log.replication.factor: 3
+      transaction.state.log.min.isr: 2
+      default.replication.factor: 3
+      min.insync.replicas: 2
+      auto.create.topics.enable: false
+  entityOperator:
+    topicOperator: {}
+    userOperator: {}
+---
+# Seven days, longer than either of the sink's destinations should ever be down (ss-audit-sink).
+apiVersion: kafka.strimzi.io/v1
+kind: KafkaTopic
+metadata:
+  name: audit.v1
+  namespace: kafka
+  labels:
+    strimzi.io/cluster: audit
+spec:
+  partitions: 3
+  replicas: 3
+  config:
+    retention.ms: "604800000"
+    min.insync.replicas: "2"
+---
+# The gateway may only publish audit records.
+apiVersion: kafka.strimzi.io/v1
+kind: KafkaUser
+metadata:
+  name: llm-gateway
+  namespace: kafka
+  labels:
+    strimzi.io/cluster: audit
+spec:
+  authentication:
+    type: scram-sha-512
+  authorization:
+    type: simple
+    acls:
+      - resource:
+          type: topic
+          name: audit.v1
+          patternType: literal
+        operations: [Write, Describe]
+---
+# The sink may only read them, in its own consumer groups.
+apiVersion: kafka.strimzi.io/v1
+kind: KafkaUser
+metadata:
+  name: audit-sink
+  namespace: kafka
+  labels:
+    strimzi.io/cluster: audit
+spec:
+  authentication:
+    type: scram-sha-512
+  authorization:
+    type: simple
+    acls:
+      - resource:
+          type: topic
+          name: audit.v1
+          patternType: literal
+        operations: [Read, Describe]
+      - resource:
+          type: group
+          name: audit-sink-
+          patternType: prefix
+        operations: [Read]

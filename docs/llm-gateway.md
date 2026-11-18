@@ -61,5 +61,5 @@ session's next call once its budget is spent: Codex's only live dollar cap. To t
 
 - One replica: tokens and the spend ledger are in memory. A restart ends open sessions; their next
   call fails and the tool's fallbacks apply.
-- Audit records go to the gateway's log: the tools cluster has no audit sink yet.
+- Audit records go to the tools cluster's audit Kafka and ss-audit-sink ([audit.md](audit.md)).
 - A changed key or policy takes effect at the next restart.

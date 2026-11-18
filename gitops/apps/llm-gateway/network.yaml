@@ -1,5 +1,5 @@
 # In: the SDLC tool, and its agent sessions (with their session tokens). Out: the model providers,
-# the trace collector, DNS. Nothing else.
+# the trace collector, the audit Kafka, DNS. Nothing else.
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
@@ -53,4 +53,13 @@ spec:
       toPorts:
         - ports:
             - port: "4318"
+              protocol: TCP
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kafka
+            strimzi.io/cluster: audit
+            strimzi.io/kind: Kafka
+      toPorts:
+        - ports:
+            - port: "9094"
               protocol: TCP

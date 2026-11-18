@@ -254,6 +254,30 @@ spec:
       - kind: ConfigMap
         name: cluster-vars
 ---
+# The platform's audit records: the audit Kafka and ss-audit-sink (docs/audit.md).
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: audit
+  namespace: flux-system
+spec:
+  interval: 30m
+  retryInterval: 2m
+  timeout: 15m
+  prune: true
+  wait: true
+  sourceRef:
+    kind: GitRepository
+    name: platform
+  path: ./gitops/apps/audit
+  dependsOn:
+    - name: configs
+    - name: controllers
+  postBuild:
+    substituteFrom:
+      - kind: ConfigMap
+        name: cluster-vars
+---
 # The LLM gateway the SDLC tool and its agent sessions call models through (docs/llm-gateway.md).
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
@@ -272,6 +296,7 @@ spec:
   path: ./gitops/apps/llm-gateway
   dependsOn:
     - name: configs
+    - name: audit
   postBuild:
     substituteFrom:
       - kind: ConfigMap

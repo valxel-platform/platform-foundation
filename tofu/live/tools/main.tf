@@ -71,8 +71,8 @@ module "env" {
   tool_role_arn         = var.tool_role_arn
   # The SDLC tool's artifacts, shared by its API and worker pods (gitops/apps/sdlc-tool).
   shared_files    = true
-  extra_pod_roles = merge(local.extra_pod_roles, module.trace_store.pod_roles)
-  cluster_vars    = merge(var.cluster_vars, module.trace_store.cluster_vars, local.github_app_vars)
+  extra_pod_roles = merge(local.extra_pod_roles, module.trace_store.pod_roles, module.audit_archive.pod_roles)
+  cluster_vars    = merge(var.cluster_vars, module.trace_store.cluster_vars, module.audit_archive.cluster_vars, local.github_app_vars)
 }
 
 # The delivery GitHub App's private key, as a sign-only KMS key the tool asks to sign its App JWTs:
@@ -99,6 +99,13 @@ output "github_app_kms_key_arn" {
 # Langfuse and the OTel collector (gitops/apps/agent-observability).
 module "trace_store" {
   source      = "../../modules/trace-store"
+  name        = "valxel-platform"
+  kms_key_arn = module.env.platform_kms_key_arn
+}
+
+# The archive of the platform's audit records (ss-audit-sink, gitops/apps/audit).
+module "audit_archive" {
+  source      = "../../modules/audit-archive"
   name        = "valxel-platform"
   kms_key_arn = module.env.platform_kms_key_arn
 }
