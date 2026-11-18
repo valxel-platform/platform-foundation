@@ -1,4 +1,4 @@
-# In: the SDLC tool, and its agent sessions (with their session tokens). Out: the model provider,
+# In: the SDLC tool, and its agent sessions (with their session tokens). Out: the model providers,
 # the trace collector, DNS. Nothing else.
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
@@ -41,6 +41,7 @@ spec:
               - matchPattern: "*"
     - toFQDNs:
         - matchName: api.anthropic.com
+        - matchName: api.openai.com
       toPorts:
         - ports:
             - port: "443"
