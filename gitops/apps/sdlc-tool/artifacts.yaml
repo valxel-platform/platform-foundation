@@ -1,0 +1,34 @@
+# The tool's artifacts (feature documents, transcripts, attachments) on the tools cluster's shared
+# file system (tofu: the environment module's shared_files): every API and worker pod mounts it
+# read-write. The driver makes an EFS access point for the claim, rooted in a folder of its own and
+# owned by the tool's user, so pods never see the file system's root. Which workspace may read
+# which file is the tool's to enforce (agentic-sdlc: artifacts are kept and checked per workspace).
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: efs-shared
+provisioner: efs.csi.aws.com
+reclaimPolicy: Retain          # artifacts outlive the claim: deleting it never deletes them
+volumeBindingMode: Immediate
+mountOptions:
+  - tls
+  - iam
+parameters:
+  provisioningMode: efs-ap
+  fileSystemId: ${shared_files_id}
+  directoryPerms: "700"
+  uid: "10001"
+  gid: "10001"
+  basePath: /sdlc
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: sdlc-artifacts
+  namespace: valxel-sdlc
+spec:
+  accessModes: ["ReadWriteMany"]
+  storageClassName: efs-shared
+  resources:
+    requests:
+      storage: 100Gi     # EFS has no size: this is only what Kubernetes asks for

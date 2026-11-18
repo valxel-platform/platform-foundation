@@ -62,7 +62,7 @@ module "eks" {
     }
   } }
 
-  addons = {
+  addons = merge({
     vpc-cni = {
       before_compute = true
       configuration_values = jsonencode({
@@ -78,7 +78,15 @@ module "eks" {
         service_account = "ebs-csi-controller-sa"
       }]
     }
-  }
+    }, var.efs_csi_driver ? {
+    # Shared file systems (a cluster with shared_files: the environment module's EFS).
+    aws-efs-csi-driver = {
+      pod_identity_association = [{
+        role_arn        = try(aws_iam_role.pod["efs-csi"].arn, "")
+        service_account = "efs-csi-controller-sa"
+      }]
+    }
+  } : {})
 
   # A small, steady pool for the platform's own controllers; Karpenter adds nodes for workloads.
   eks_managed_node_groups = {
@@ -182,6 +190,10 @@ locals {
         ], Resource = "*" }] })
       }
     },
+    var.efs_csi_driver ? { "efs-csi" = {
+      namespace = "kube-system", service_account = "efs-csi-controller-sa"
+      managed   = ["arn:aws:iam::aws:policy/service-role/AmazonEFSCSIDriverPolicy"], inline = ""
+    } } : {},
     var.crossplane ? local.crossplane_roles : {},
     var.extra_pod_roles,
   )
@@ -275,7 +287,7 @@ resource "aws_eks_pod_identity_association" "observability" {
 }
 
 resource "aws_eks_pod_identity_association" "pod" {
-  for_each        = { for r, v in local.pod_roles : r => v if r != "ebs-csi" } # the add-on makes its own
+  for_each        = { for r, v in local.pod_roles : r => v if !contains(["ebs-csi", "efs-csi"], r) } # the add-ons make their own
   cluster_name    = module.eks.cluster_name
   namespace       = each.value.namespace
   service_account = each.value.service_account

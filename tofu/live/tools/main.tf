@@ -69,8 +69,10 @@ module "env" {
   monthly_budget_usd    = var.monthly_budget_usd
   tool_signals_url      = var.tool_signals_url
   tool_role_arn         = var.tool_role_arn
-  extra_pod_roles       = merge(local.extra_pod_roles, module.trace_store.pod_roles)
-  cluster_vars          = merge(var.cluster_vars, module.trace_store.cluster_vars)
+  # The SDLC tool's artifacts, shared by its API and worker pods (gitops/apps/sdlc-tool).
+  shared_files    = true
+  extra_pod_roles = merge(local.extra_pod_roles, module.trace_store.pod_roles)
+  cluster_vars    = merge(var.cluster_vars, module.trace_store.cluster_vars)
 }
 
 # Traces of agents' work: Langfuse's bucket, the agent-events log group and the pod roles of

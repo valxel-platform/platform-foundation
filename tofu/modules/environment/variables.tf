@@ -110,3 +110,9 @@ variable "node_cpu_limit" {
   type        = number
   default     = 64
 }
+
+variable "shared_files" {
+  description = "A shared, encrypted, backed-up EFS file system and the EFS CSI driver (the tools cluster: the SDLC tool's artifacts)."
+  type        = bool
+  default     = false
+}

@@ -1,0 +1,45 @@
+# The tool's settings, shared by its API and worker deployments (nothing secret: secrets.yaml).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: sdlc-settings
+  namespace: valxel-sdlc
+data:
+  VALXEL_MODE: "live"
+  VALXEL_GOVERNANCE_SOURCE: "github"
+  VALXEL_PUBLIC_URL: "https://sdlc.${domain}"
+  VALXEL_GITHUB_APP_PRIVATE_KEY_FILE: "/var/run/github-app/private-key.pem"
+  VALXEL_AWS_COST_EXPLORER: "true"
+  VALXEL_AWS_INVENTORY_ROLE: "valxel-sdlc-inventory"
+  VALXEL_OPENCHOREO_TOKEN_URL: "https://thunder.${domain}/oauth2/token"
+  AWS_REGION: "${region}"
+  # Each agent session as a trace (gitops/apps/agent-observability), linked from the
+  # feature page and G5/G6 to its view in Langfuse.
+  VALXEL_OTEL_ENDPOINT: "http://otel-collector.agent-observability.svc.cluster.local:4318"
+  VALXEL_TRACE_URL: "https://langfuse.${domain}/project/valxel/traces/{trace_id}"
+  # Pull requests to the tool's config are replayed against past work (valxel / evals);
+  # each run's datasets and scores go to Langfuse.
+  VALXEL_CONFIG_REPO: "valxel-platform/sdlc-config"
+  VALXEL_EVAL_APPROVERS: "valxel-platform/platform"
+  VALXEL_LANGFUSE_URL: "http://langfuse-web.langfuse.svc.cluster.local:3000"
+  # Agent sessions in sandboxes of their own (gitops/apps/agent-sessions). Stays local
+  # until a session has been watched end to end in a sandbox; then set kubernetes.
+  VALXEL_SESSION_EXECUTOR: "local"
+  VALXEL_SESSION_NAMESPACE: "valxel-sessions"
+  VALXEL_SESSION_POOL: "agent-session"
+  # Model calls through the LLM gateway (gitops/apps/llm-gateway, docs/llm-gateway.md):
+  # the tool's own, and its sessions' with a token each. Empty until the gateway has been
+  # checked; then http://llm-gateway.valxel-llm-gateway.svc.cluster.local:8080, and
+  # ANTHROPIC_API_KEY comes out of the tool's secret.
+  VALXEL_LLM_GATEWAY_URL: ""
+  # Secrets are files, one per name, never environment variables (strict mode refuses
+  # those in live mode): what the tool starts (agent sessions, git, Codex) can't inherit
+  # them, and a changed secret is read without a restart.
+  VALXEL_SECRET_STORE: "files"
+  VALXEL_SECRETS_DIR: "/var/run/valxel-secrets"
+  # Work is queued and run by the workers (deployment.yaml: valxel-sdlc-worker); the API
+  # processes run no agents and no watcher (agentic-sdlc: run_queue.py).
+  VALXEL_RUN_QUEUE: "postgres"
+  # Artifacts (feature documents, transcripts, attachments) on the shared file system, which every
+  # API and worker pod mounts (artifacts.yaml).
+  VALXEL_ARTIFACT_DIR: "/app/.artifacts"

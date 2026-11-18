@@ -34,3 +34,7 @@ output "ci_role_arns" {
 output "platform_kms_key_arn" {
   value = module.baseline.platform_kms_key_arn
 }
+
+output "shared_files_id" {
+  value = var.shared_files ? aws_efs_file_system.shared[0].id : ""
+}
