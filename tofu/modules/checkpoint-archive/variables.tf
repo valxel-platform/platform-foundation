@@ -9,7 +9,7 @@ variable "kms_key_arn" {
 }
 
 variable "retention_days" {
-  description = "Days each file is locked; the tool's VALXEL_CHECKPOINT_ARCHIVE_RETENTION_DAYS (gitops/apps/sdlc-tool) must match."
+  description = "Days each file is locked. The tool sets each file's lock from VALXEL_CHECKPOINT_ARCHIVE_RETENTION_DAYS (default 2190, gitops/apps/sdlc-tool): change both together."
   type        = number
   default     = 2190
 }

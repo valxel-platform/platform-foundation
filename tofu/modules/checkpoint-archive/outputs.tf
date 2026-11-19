@@ -13,7 +13,6 @@ output "tool_statements" {
 output "cluster_vars" {
   description = "What the gitops manifests substitute."
   value = {
-    checkpoint_archive_bucket         = aws_s3_bucket.checkpoints.bucket
-    checkpoint_archive_retention_days = tostring(var.retention_days)
+    checkpoint_archive_bucket = aws_s3_bucket.checkpoints.bucket
   }
 }

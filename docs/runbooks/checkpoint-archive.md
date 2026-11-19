@@ -9,8 +9,8 @@ feature, kept for audits and investigations.
   run: every checkpoint the thread held, with its metadata and pending writes, as the checkpointer
   serialized them. The object's metadata holds the file's SHA-256 and how many checkpoints it has.
 - **Who can change it:** no one. Each file is under Object Lock in compliance mode for
-  `retention_days` (2190, six years; the tool's `VALXEL_CHECKPOINT_ARCHIVE_RETENTION_DAYS` matches it
-  through the cluster var). The tool may only write; the bucket refuses anything not encrypted with
+  `retention_days` (2190, six years; the tool's `VALXEL_CHECKPOINT_ARCHIVE_RETENTION_DAYS` defaults to
+  the same, and the two change together). The tool may only write; the bucket refuses anything not encrypted with
   the platform key, and anything not over TLS.
 - **If the tool can't write:** it doesn't prune that lane (its history stays in Postgres) and logs
   `checkpoints not archived, so not pruned`. Fix the cause; the next run archives and prunes. Strict
