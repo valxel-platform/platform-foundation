@@ -5,7 +5,7 @@ history to `valxel-platform-checkpoints-<account>` (`tofu/modules/checkpoint-arc
 `valxel_sdlc/checkpoint_archive.py`). It is the record of what each agent saw at each step of a
 feature, kept for audits and investigations.
 
-- **What's there:** `checkpoints/<product>/<thread>/<UTC time>-<sha256 prefix>.jsonl.gz`, one file per
+- **What's there:** `checkpoints/<workspace>/<product>/<thread>/<UTC time>-<sha256 prefix>.jsonl.gz`, one file per
   run: every checkpoint the thread held, with its metadata and pending writes, as the checkpointer
   serialized them. The object's metadata holds the file's SHA-256 and how many checkpoints it has.
 - **Who can change it:** no one. Each file is under Object Lock in compliance mode for
@@ -16,9 +16,16 @@ feature, kept for audits and investigations.
   `checkpoints not archived, so not pruned`. Fix the cause; the next run archives and prunes. Strict
   mode refuses to start the tool without the bucket while any lane is regulated.
 
+- **Whose it is:** each file is tagged `workspace` and `product` and carries both in its KMS
+  encryption context. The bucket refuses a read unless the reader's `valxel-workspace` tag equals
+  the file's workspace, admins included, and refuses files without the tag; the tool can only
+  write tagged files with both in the context.
+
 ## Reading a file
 
-With a role that may read the bucket (an admin role; not the tool):
+Use a role or SSO permission set tagged `valxel-workspace=<the workspace>` with the
+`valxel-platform-checkpoint-reader` policy (module output `reader_policy_arn`). It lists, reads and
+decrypts that workspace's files only; another workspace's are refused by the bucket and the key.
 
 ```bash
 aws s3 cp s3://valxel-platform-checkpoints-<account>/checkpoints/CLN/CLN-FEAT-12/<file> .

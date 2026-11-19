@@ -3,6 +3,12 @@
 # one gzipped JSON Lines file per run, under S3 Object Lock in compliance mode: no one can delete or
 # change a file before its retention date, the tool included. It is the forensic record of what an
 # agent saw at each step. The tool may only write; reading is for whoever investigates, by hand.
+#
+# Each file belongs to a workspace and a product: checkpoints/<workspace>/<product>/..., tagged
+# workspace and product, with both in its KMS encryption context. Readers are scoped by workspace:
+# a principal tagged valxel-workspace=<workspace> (an SSO permission set's or a role's tag) with the
+# reader policy below opens that workspace's files only, and the bucket refuses anyone else's read
+# of a file, whatever their other permissions.
 
 terraform {
   required_version = ">= 1.10"
@@ -83,6 +89,45 @@ resource "aws_s3_bucket_policy" "checkpoints" {
         Condition = { Bool = { "aws:SecureTransport" = "false" } }
       },
       {
+        # A file is read only by a principal tagged with the file's own workspace. Admins included:
+        # an investigation of one workspace's agents doesn't open another's.
+        Sid       = "ReadOwnWorkspaceOnly"
+        Effect    = "Deny"
+        Principal = "*"
+        Action    = ["s3:GetObject", "s3:GetObjectVersion", "s3:GetObjectAttributes", "s3:GetObjectTagging"]
+        Resource  = "${aws_s3_bucket.checkpoints.arn}/*"
+        Condition = {
+          StringNotEqualsIfExists = { "s3:ExistingObjectTag/workspace" = "$${aws:PrincipalTag/valxel-workspace}" }
+        }
+      },
+      {
+        # A principal without a workspace tag reads nothing here (the rule above can't match it).
+        Sid       = "NoReadsWithoutWorkspace"
+        Effect    = "Deny"
+        Principal = "*"
+        Action    = ["s3:GetObject", "s3:GetObjectVersion", "s3:GetObjectAttributes", "s3:GetObjectTagging"]
+        Resource  = "${aws_s3_bucket.checkpoints.arn}/*"
+        Condition = { Null = { "aws:PrincipalTag/valxel-workspace" = "true" } }
+      },
+      {
+        # And files without a workspace tag aren't read at all.
+        Sid       = "NoUntaggedReads"
+        Effect    = "Deny"
+        Principal = "*"
+        Action    = ["s3:GetObject", "s3:GetObjectVersion"]
+        Resource  = "${aws_s3_bucket.checkpoints.arn}/*"
+        Condition = { Null = { "s3:ExistingObjectTag/workspace" = "true" } }
+      },
+      {
+        # Every file is written with its workspace and product tags.
+        Sid       = "TaggedWritesOnly"
+        Effect    = "Deny"
+        Principal = "*"
+        Action    = "s3:PutObject"
+        Resource  = "${aws_s3_bucket.checkpoints.arn}/*"
+        Condition = { Null = { "s3:RequestObjectTag/workspace" = "true" } }
+      },
+      {
         # Every file is encrypted with the platform's key, whatever a writer asks for.
         Sid       = "KmsOnly"
         Effect    = "Deny"
@@ -94,4 +139,35 @@ resource "aws_s3_bucket_policy" "checkpoints" {
     ]
   })
   depends_on = [aws_s3_bucket_public_access_block.checkpoints]
+}
+
+# What an investigator's role or permission set attaches to read one workspace's files: the bucket
+# and the key both check the principal's valxel-workspace tag against the file's.
+resource "aws_iam_policy" "reader" {
+  name        = "${var.name}-checkpoint-reader"
+  description = "Read the checkpoint archive's files of the workspace in the principal's valxel-workspace tag"
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Effect    = "Allow"
+        Action    = "s3:ListBucket"
+        Resource  = aws_s3_bucket.checkpoints.arn
+        Condition = { StringLike = { "s3:prefix" = "checkpoints/$${aws:PrincipalTag/valxel-workspace}/*" } }
+      },
+      {
+        Effect    = "Allow"
+        Action    = ["s3:GetObject", "s3:GetObjectVersion", "s3:GetObjectTagging"]
+        Resource  = "${aws_s3_bucket.checkpoints.arn}/checkpoints/$${aws:PrincipalTag/valxel-workspace}/*"
+        Condition = { StringEquals = { "s3:ExistingObjectTag/workspace" = "$${aws:PrincipalTag/valxel-workspace}" } }
+      },
+      {
+        Effect    = "Allow"
+        Action    = "kms:Decrypt"
+        Resource  = var.kms_key_arn
+        Condition = { StringEquals = { "kms:EncryptionContext:valxel:workspace" = "$${aws:PrincipalTag/valxel-workspace}" } }
+      },
+    ]
+  })
+  tags = var.tags
 }
