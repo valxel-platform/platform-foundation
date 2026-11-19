@@ -1,6 +1,6 @@
 # The LLM gateway (ss-llm-gateway) for the SDLC tool: every model call the tool and its agent
-# sessions make goes through it (docs/llm-gateway.md). Outside the mesh, like the sessions:
-# network.yaml says who may reach it.
+# sessions make goes through it (docs/llm-gateway.md). In the ambient mesh: only the tool's and the
+# sessions' identities may call it (mesh.yaml), and network.yaml says who may reach it.
 apiVersion: v1
 kind: Namespace
 metadata:
@@ -8,3 +8,4 @@ metadata:
   labels:
     pod-security.kubernetes.io/enforce: restricted
     pod-security.kubernetes.io/enforce-version: latest
+    istio.io/dataplane-mode: ambient

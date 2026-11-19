@@ -20,6 +20,7 @@ spec:
       labels:
         app: llm-gateway
     spec:
+      serviceAccountName: llm-gateway  # its mesh identity (mesh.yaml)
       automountServiceAccountToken: false
       securityContext:
         runAsNonRoot: true

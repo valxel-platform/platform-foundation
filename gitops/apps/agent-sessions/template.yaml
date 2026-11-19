@@ -16,6 +16,8 @@ spec:
         app: agent-session
     spec:
       runtimeClassName: gvisor
+      # The mesh identity (spiffe://cluster.local/ns/valxel-sessions/sa/agent-session); no token in the pod.
+      serviceAccountName: agent-session
       automountServiceAccountToken: false
       enableServiceLinks: false
       securityContext:
