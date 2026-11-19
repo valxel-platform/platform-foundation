@@ -12,6 +12,7 @@ reading the code) in a sandbox of its own, not in its own container (agentic-sdl
 | Template and warm pool `agent-session` | `gitops/apps/agent-sessions` | The tool's image as `valxel session-runner`: no service account token, read-only root, restricted pod security |
 | Network | same, `sessions-network.yaml` | In: only the tool, on 8081. Out: DNS, package registries, GitHub, the LLM gateway, the trace collector. Denied whatever any policy allows: other sandboxes, the API server, the nodes, instance metadata |
 | RBAC | same, `rbac.yaml` | The tool may create, read and delete sandbox claims there, nothing else |
+| Workload identity | same, `mesh.yaml`; `gitops/apps/llm-gateway/mesh.yaml` | The namespace is in the ambient mesh: each sandbox is `agent-session` (spiffe://cluster.local/ns/valxel-sessions/sa/agent-session, no token mounted). Mutual TLS is required; only the tool's identity (`valxel-sdlc`) may open the runner's port, so the session's spec (a repository token, a gateway session token) crosses the network encrypted to the sandbox it was meant for. The gateway admits only the tool and `agent-session` |
 
 ## Turning it on
 
@@ -32,6 +33,13 @@ The tool keeps running sessions in its own container (`VALXEL_SESSION_EXECUTOR=l
 4. From a ready sandbox: `github.com` answers; `example.com`, `kubernetes.default`,
    `169.254.169.254` and another sandbox's pod IP don't; and `/var/run/secrets/kubernetes.io/serviceaccount`
    doesn't exist.
+4a. The mesh holds a gVisor sandbox too (its redirection is set up in the pod's network namespace,
+   which gVisor's traffic still crosses; confirm it here before relying on it):
+   `istioctl ztunnel-config workloads | grep valxel-sessions` lists the sandbox with protocol HBONE;
+   from the tool's pod the runner answers (`curl -s http://<pod-ip>:8081/healthz`), and from any
+   other pod in the mesh it's refused (RBAC: access denied in ztunnel's log). If a sandbox shows
+   protocol TCP, or the tool can't reach it, take the `istio.io/dataplane-mode` label off the
+   namespace (sessions then work as before, on Cilium's rules alone) and record why.
 5. Set `VALXEL_SESSION_EXECUTOR=kubernetes` in `gitops/apps/sdlc-tool/deployment.yaml`, run a feature
    through build, and watch one session's claim come and go:
    `kubectl -n valxel-sessions get sandboxclaims -w`.

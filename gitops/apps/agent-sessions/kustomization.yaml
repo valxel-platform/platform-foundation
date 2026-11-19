@@ -7,3 +7,4 @@ resources:
   - template.yaml
   - sessions-network.yaml
   - rbac.yaml
+  - mesh.yaml

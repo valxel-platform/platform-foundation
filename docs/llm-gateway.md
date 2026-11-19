@@ -8,7 +8,9 @@ ss-llm-gateway in the tools cluster (`gitops/apps/llm-gateway`), not straight to
 | The tool's own calls (spec, design, plan, critic, ...) | The tool's gateway key | Applies the rule of the data class each call declares, audits it, meters it |
 | A Claude Code session (coder, reviewer, architect) | A token the tool mints for that session and revokes when it ends | The same, held to the session's budget, models, labels and data class |
 
-The model provider's key is only in the gateway. The tool keeps its roles, fallbacks, budgets and
+The model provider's key is only in the gateway. Only two workload identities may connect to it,
+over mutual TLS (`gitops/apps/llm-gateway/mesh.yaml`): the tool (`valxel-sdlc`) and its sessions
+(`agent-session`); the key or session token then decides what the call may do. The tool keeps its roles, fallbacks, budgets and
 ledger (agentic-sdlc: `gateway_sessions.py`). Codex can't go through the gateway yet, so with it on,
 the tool skips Codex roles.
 

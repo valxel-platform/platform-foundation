@@ -1,0 +1,38 @@
+# Who may call the gateway, by workload identity: the tool (its own model calls) and its agent
+# sessions (with their session tokens). The keys and session tokens still decide what a call may
+# do; this decides who may connect at all, over mutual TLS.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: llm-gateway
+  namespace: valxel-llm-gateway
+automountServiceAccountToken: false
+---
+apiVersion: security.istio.io/v1
+kind: PeerAuthentication
+metadata:
+  name: default
+  namespace: valxel-llm-gateway
+spec:
+  mtls:
+    mode: STRICT
+---
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+  name: llm-gateway
+  namespace: valxel-llm-gateway
+spec:
+  selector:
+    matchLabels:
+      app: llm-gateway
+  action: ALLOW
+  rules:
+    - from:
+        - source:
+            principals:
+              - cluster.local/ns/valxel-sdlc/sa/valxel-sdlc
+              - cluster.local/ns/valxel-sessions/sa/agent-session
+      to:
+        - operation:
+            ports: ["8080"]
