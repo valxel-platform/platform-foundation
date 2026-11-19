@@ -72,7 +72,7 @@ module "env" {
   # The SDLC tool's artifacts, shared by its API and worker pods (gitops/apps/sdlc-tool).
   shared_files    = true
   extra_pod_roles = merge(local.extra_pod_roles, module.trace_store.pod_roles, module.audit_archive.pod_roles)
-  cluster_vars    = merge(var.cluster_vars, module.trace_store.cluster_vars, module.audit_archive.cluster_vars, local.github_app_vars)
+  cluster_vars    = merge(var.cluster_vars, module.trace_store.cluster_vars, module.audit_archive.cluster_vars, module.checkpoint_archive.cluster_vars, local.github_app_vars)
 }
 
 # The delivery GitHub App's private key, as a sign-only KMS key the tool asks to sign its App JWTs:
@@ -106,6 +106,13 @@ module "trace_store" {
 # The archive of the platform's audit records (ss-audit-sink, gitops/apps/audit).
 module "audit_archive" {
   source      = "../../modules/audit-archive"
+  name        = "valxel-platform"
+  kms_key_arn = module.env.platform_kms_key_arn
+}
+
+# Regulated lanes' checkpoint history, archived by the SDLC tool before it prunes it.
+module "checkpoint_archive" {
+  source      = "../../modules/checkpoint-archive"
   name        = "valxel-platform"
   kms_key_arn = module.env.platform_kms_key_arn
 }

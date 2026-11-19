@@ -6,12 +6,15 @@ locals {
       namespace       = "valxel-sdlc"
       service_account = "valxel-sdlc"
       managed         = []
-      inline = jsonencode({ Version = "2012-10-17", Statement = [
+      inline = jsonencode({ Version = "2012-10-17", Statement = concat([
         { Effect = "Allow", Action = ["sts:AssumeRole", "sts:TagSession"], Resource = "arn:aws:iam::*:role/valxel-sdlc-inventory" },
         { Effect = "Allow", Action = ["ce:GetCostAndUsage", "ce:GetCostForecast"], Resource = "*" },
         # Sign the GitHub App's JWTs; the key itself never leaves KMS.
         { Effect = "Allow", Action = ["kms:Sign", "kms:GetPublicKey"], Resource = aws_kms_external_key.github_app.arn },
-      ] })
+        ],
+        # Write regulated lanes' checkpoint history to its archive, and nothing else there.
+        module.checkpoint_archive.tool_statements,
+      ) })
     }
   }
 
