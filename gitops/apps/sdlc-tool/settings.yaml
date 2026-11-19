@@ -44,6 +44,10 @@ data:
   # Work is queued and run by the workers (deployment.yaml: valxel-sdlc-worker); the API
   # processes run no agents and no watcher (agentic-sdlc: run_queue.py).
   VALXEL_RUN_QUEUE: "postgres"
+  # Regulated lanes' checkpoint history, archived before it's pruned (tofu: checkpoint-archive;
+  # agentic-sdlc: checkpoint_archive.py). Files are locked for the tool's default 2190 days, the
+  # module's default; change both together (VALXEL_CHECKPOINT_ARCHIVE_RETENTION_DAYS here).
+  VALXEL_CHECKPOINT_ARCHIVE_BUCKET: "${checkpoint_archive_bucket:=}"
   # Artifacts (feature documents, transcripts, attachments) on the shared file system, which every
   # API and worker pod mounts (artifacts.yaml).
   VALXEL_ARTIFACT_DIR: "/app/.artifacts"
