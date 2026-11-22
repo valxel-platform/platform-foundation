@@ -1,5 +1,5 @@
 # In: the SDLC tool, and its agent sessions (with their session tokens). Out: the model providers,
-# the trace collector, the audit Kafka, DNS. Nothing else.
+# its database, the trace collector, the audit Kafka, DNS. Nothing else.
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
@@ -48,6 +48,13 @@ spec:
       toPorts:
         - ports:
             - port: "443"
+              protocol: TCP
+    # Its database: spend, reservations and session tokens (secrets.yaml, llm-gateway-database).
+    - toFQDNs:
+        - matchName: ${db_llm_gateway_host}
+      toPorts:
+        - ports:
+            - port: "5432"
               protocol: TCP
     - toEndpoints:
         - matchLabels:

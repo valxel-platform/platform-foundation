@@ -61,7 +61,8 @@ session's next call once its budget is spent: Codex's only live dollar cap. To t
 
 ## Limits
 
-- One replica: tokens and the spend ledger are in memory. A restart ends open sessions; their next
-  call fails and the tool's fallbacks apply.
+- Two replicas share one budget through the gateway's database (the `llm-gateway` entry in the
+  tools stack's `databases`): each call reserves its worst-case cost before it's sent, so calls in
+  flight can't together pass a budget, and a restart loses neither spend nor open sessions.
 - Audit records go to the tools cluster's audit Kafka and ss-audit-sink ([audit.md](audit.md)).
 - A changed key or policy takes effect at the next restart.
