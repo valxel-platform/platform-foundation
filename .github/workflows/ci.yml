@@ -30,6 +30,10 @@ jobs:
           done
       - uses: terraform-linters/setup-tflint@v5
       - name: Lint
+        env:
+          # tflint --init reads the ruleset's releases from GitHub's API: unauthenticated, runners
+          # share a 60-an-hour limit and the job fails on it.
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
           tflint --init --config "$PWD/.tflint.hcl"
           tflint --recursive --config "$PWD/.tflint.hcl" --chdir tofu
@@ -56,6 +60,8 @@ jobs:
           echo "$HOME/bin" >> "$GITHUB_PATH"
       - name: Build, substitute and validate
         run: scripts/validate-gitops.sh
+      - name: Agent sessions' network policy matches egress.yaml
+        run: python3 scripts/egress-policy.py --check
       - name: Scripts
         run: shellcheck scripts/*.sh
 
