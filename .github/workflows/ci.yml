@@ -56,6 +56,8 @@ jobs:
           echo "$HOME/bin" >> "$GITHUB_PATH"
       - name: Build, substitute and validate
         run: scripts/validate-gitops.sh
+      - name: Agent sessions' network policy matches egress.yaml
+        run: python3 scripts/egress-policy.py --check
       - name: Scripts
         run: shellcheck scripts/*.sh
 

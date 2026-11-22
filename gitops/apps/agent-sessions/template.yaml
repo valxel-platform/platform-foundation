@@ -20,6 +20,13 @@ spec:
       serviceAccountName: agent-session
       automountServiceAccountToken: false
       enableServiceLinks: false
+      # Names with a dot are looked up as they are, not first with the cluster's search domains
+      # (github.com.valxel-sessions.svc.cluster.local...): the network policy lets a session look up
+      # only the names it may reach (sessions-network.yaml), and would refuse those.
+      dnsConfig:
+        options:
+          - name: ndots
+            value: "1"
       securityContext:
         runAsNonRoot: true
         runAsUser: 10001
