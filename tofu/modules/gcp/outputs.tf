@@ -15,6 +15,11 @@ output "database" {
   }
 }
 
+output "network" {
+  description = "The VPC network, with private services access: a product data plane's valxel-gcp EnvironmentConfig `network` (platform-resources), where Cloud SQL instances get their private IP."
+  value       = google_compute_network.plane.id
+}
+
 output "filestore" {
   description = "The artifacts share: address and share name."
   value = {

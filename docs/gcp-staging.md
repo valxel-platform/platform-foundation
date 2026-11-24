@@ -88,3 +88,10 @@ scripts/gke-egress-check.sh valxel valxel valxel-sessions
 ```
 
 Every line must say PASS (docs/gcp-egress.md says what each means).
+
+## 8. A product data plane's settings
+
+A product environment's resources (platform-resources `gcp/`) read the data plane's `valxel-gcp`
+EnvironmentConfig. Its `network` is this stack's `plane.network` output: the VPC already has
+private services access, so each `postgres` resource's Cloud SQL instance gets a private IP on it
+and no public address. The reserved range is a /20, which Cloud SQL shares across its instances.
