@@ -29,7 +29,8 @@ what runs is what that file says, and its history is the release history.
 - **Upgrade.** Each repository's publish workflow pushes a signed image on every merge to main.
   Renovate opens one PR a weekday ("valxel images") moving each digest it finds new. CI checks
   every pinned digest is signed by its own repository's publish workflow
-  (`scripts/check-releases.py`, the `signatures` job). Merge it, and Flux rolls it out within its
+  (`scripts/check-releases.py`, the `signatures` job; it needs the `GHCR_READ_TOKEN` secret and
+  `GHCR_READ_USER` variable, a user that can read the packages, and warns until they're set). Merge it, and Flux rolls it out within its
   interval (`flux reconcile kustomization platform --with-source` to go now).
 - **A bad image.** The tool's API and workers roll one pod at a time, and an old pod goes only
   once its replacement is ready (`maxUnavailable: 0`). An image that doesn't start leaves the old

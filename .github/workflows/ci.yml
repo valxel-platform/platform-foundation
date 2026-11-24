@@ -68,21 +68,26 @@ jobs:
         run: shellcheck scripts/*.sh
 
   # Each pinned image was built and signed by its own repository's publish workflow, from main or a
-  # v* tag (keyless cosign; agentic-sdlc .github/workflows/publish.yml).
+  # v* tag (keyless cosign; agentic-sdlc .github/workflows/publish.yml). The packages are private
+  # and in two organizations, which this repository's own token can't read: GHCR_READ_TOKEN is a
+  # token that can (read:packages), GHCR_READ_USER its user. Until they're set the job warns.
   signatures:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      packages: read
     steps:
       - uses: actions/checkout@v5
       - uses: sigstore/cosign-installer@756fe2d284c7292c4e9b62c8a28f1e5629c59532 # v4.1.3
       - name: Verify
         env:
-          TOKEN: ${{ github.token }}
-          ACTOR: ${{ github.actor }}
+          TOKEN: ${{ secrets.GHCR_READ_TOKEN }}
+          USER_NAME: ${{ vars.GHCR_READ_USER }}
         run: |
-          echo "$TOKEN" | docker login ghcr.io -u "$ACTOR" --password-stdin
+          if [ -z "$TOKEN" ] || [ -z "$USER_NAME" ]; then
+            echo "::warning::Signatures not checked: set the GHCR_READ_TOKEN secret and GHCR_READ_USER variable (ci.yml)"
+            exit 0
+          fi
+          echo "$TOKEN" | docker login ghcr.io -u "$USER_NAME" --password-stdin
           python3 scripts/check-releases.py --cosign | while read -r image repo; do
             echo "::group::$image"
             cosign verify "$image" \
