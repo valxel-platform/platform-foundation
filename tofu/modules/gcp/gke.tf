@@ -140,7 +140,7 @@ resource "google_container_node_pool" "sandbox" {
     image_type      = "COS_CONTAINERD"
     labels          = merge(local.labels, { "valxel-pool" = "sandbox" })
     sandbox_config {
-      sandbox_type = "gvisor"
+      type = "GVISOR"
     }
     taint {
       key    = "sandbox.gke.io/runtime"
