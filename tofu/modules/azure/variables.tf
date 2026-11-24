@@ -1,0 +1,124 @@
+variable "location" {
+  description = "Region for everything the plane holds, e.g. eastus."
+  type        = string
+}
+
+variable "name" {
+  description = "Prefix for what this creates (and the resource group's name), e.g. valxel-staging."
+  type        = string
+}
+
+variable "domain" {
+  description = "The tool's DNS name, e.g. sdlc.staging.valxel.dev. A public zone is made for it."
+  type        = string
+}
+
+variable "network_cidrs" {
+  description = "The VNet and its subnets, and the pod overlay range."
+  type = object({
+    vnet      = string
+    nodes     = string
+    endpoints = string
+    postgres  = string
+    pods      = string
+    services  = string
+    dns       = string
+  })
+  default = {
+    vnet      = "10.60.0.0/16"
+    nodes     = "10.60.0.0/20"
+    endpoints = "10.60.16.0/24"
+    postgres  = "10.60.17.0/24"
+    pods      = "10.244.0.0/16"
+    services  = "10.61.0.0/20"
+    dns       = "10.61.0.10"
+  }
+}
+
+variable "admin_cidrs" {
+  description = "Who may reach the cluster's API server and the Key Vaults (authorized IP ranges)."
+  type        = map(string)
+}
+
+variable "admin_group_object_id" {
+  description = "The Entra ID group whose members administer the cluster and the database (Entra RBAC; no local accounts)."
+  type        = string
+}
+
+variable "kubernetes_version" {
+  description = "AKS minor version; patches follow the stable channel."
+  type        = string
+  default     = "1.33"
+}
+
+variable "node_vm_size" {
+  description = "VM size of the system pool (the tool, gateway, sink, Kafka, egress proxy)."
+  type        = string
+  default     = "Standard_D4ds_v5"
+}
+
+variable "sandbox_vm_size" {
+  description = "VM size of the Pod Sandboxing pool that runs agent sessions: a Generation 2 size with nested virtualization."
+  type        = string
+  default     = "Standard_D8ds_v5"
+}
+
+variable "sandbox_max_nodes" {
+  description = "Most sandbox nodes: how many agent sessions can run at once."
+  type        = number
+  default     = 3
+}
+
+variable "acns" {
+  description = "Advanced Container Networking Services (a priced AKS feature): Cilium FQDN policy as defence in depth on the egress proxy. Off: the proxy's allowlist is the only FQDN control."
+  type        = bool
+  default     = false
+}
+
+variable "database_sku" {
+  description = "PostgreSQL flexible server SKU."
+  type        = string
+  default     = "GP_Standard_D2ds_v5"
+}
+
+variable "database_ha" {
+  description = "Zone-redundant high availability: on in production."
+  type        = bool
+  default     = false
+}
+
+variable "retention_days" {
+  description = "Days the archive and anchor blobs stay locked. The tool sets each blob's lock from VALXEL_CHECKPOINT_ARCHIVE_RETENTION_DAYS and VALXEL_AUDIT_ANCHOR_RETENTION_DAYS, and the sink from AUDIT_SINK_ARCHIVE_RETENTION_DAYS: change them together."
+  type        = number
+  default     = 2190
+}
+
+variable "namespace" {
+  description = "The Kubernetes namespace the chart installs into."
+  type        = string
+  default     = "valxel"
+}
+
+variable "release" {
+  description = "The Helm release name: the chart's service accounts are <release>, <release>-provisioner, <release>-audit-sink and <release>-llm-gateway."
+  type        = string
+  default     = "valxel"
+}
+
+variable "tags" {
+  description = "Tags on everything this creates."
+  type        = map(string)
+  default     = {}
+}
+
+variable "foundry_resource_id" {
+  description = "The Microsoft Foundry (AI Services) resource the gateway calls Claude through; empty: no grant (set when the deployment exists)."
+  type        = string
+  default     = ""
+}
+
+variable "github_app_key_versions" {
+  description = "The imported GitHub App keys' versions (32 hex characters each), set after the import: until then helm_values leaves the key IDs empty."
+  type        = object({ delivery = optional(string, ""), provisioner = optional(string, "") })
+  default     = {}
+}
