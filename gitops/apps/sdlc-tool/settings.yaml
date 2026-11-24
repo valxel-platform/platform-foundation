@@ -21,6 +21,8 @@ data:
   # feature page and G5/G6 to its view in Langfuse.
   VALXEL_OTEL_ENDPOINT: "http://otel-collector.agent-observability.svc.cluster.local:4318"
   VALXEL_TRACE_URL: "https://langfuse.${domain}/project/valxel/traces/{trace_id}"
+  # Real work: its traces go to Langfuse's valxel project. Eval replays set "test" themselves.
+  VALXEL_TRACE_ENVIRONMENT: "production"
   # Pull requests to the tool's config are replayed against past work (valxel / evals);
   # each run's datasets and scores go to Langfuse.
   VALXEL_CONFIG_REPO: "valxel-platform/sdlc-config"
