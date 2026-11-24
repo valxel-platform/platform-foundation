@@ -2,7 +2,9 @@
 # OTLP/HTTP here (VALXEL_OTEL_ENDPOINT); the collector routes by what each destination may hold:
 #
 #   traces  -> X-Ray (OTLP endpoint, SigV4)      structure only: content attributes and events removed
-#           -> Langfuse (its OTLP endpoint)      content kept only where valxel.data_class is general
+#           -> Langfuse (its OTLP endpoint)      content kept only where valxel.data_class is general;
+#                                                project by deployment.environment.name: "test" to
+#                                                valxel-test, anything else to valxel (ADR 0011)
 #   logs    -> CloudWatch Logs ${agent_events_log_group}   structure only (Claude Code's events)
 #   metrics -> dropped                           the tool's usage ledger already counts tokens and cost
 #
@@ -121,11 +123,25 @@ spec:
           endpoint: http://langfuse-web.langfuse.svc.cluster.local:3000/api/public/otel
           headers:
             Authorization: $${env:LANGFUSE_AUTH}
+        # The test project (valxel-test): eval replays, the platform staging cluster, dev installs.
+        otlphttp/langfuse_test:
+          endpoint: http://langfuse-web.langfuse.svc.cluster.local:3000/api/public/otel
+          headers:
+            Authorization: $${env:LANGFUSE_TEST_AUTH}
         awscloudwatchlogs:
           region: ${region}
           log_group_name: ${agent_events_log_group}
           log_stream_name: collector
         nop: {}
+      # Which Langfuse project a trace belongs to (ADR 0011 in agentic-sdlc). Only an explicit "test"
+      # goes to the test project: a span with any other value, or none, counts as real work.
+      connectors:
+        routing/langfuse:
+          default_pipelines: [traces/langfuse]
+          table:
+            - context: resource
+              condition: 'attributes["deployment.environment.name"] == "test"'
+              pipelines: [traces/langfuse_test]
       service:
         extensions: [health_check, sigv4auth/xray]
         pipelines:
@@ -136,10 +152,18 @@ spec:
             receivers: [otlp]
             processors: [memory_limiter, filter/content_events, transform/structure_only, batch]
             exporters: [otlphttp/xray]
-          traces/langfuse:
+          traces/langfuse_in:
             receivers: [otlp]
-            processors: [memory_limiter, filter/regulated_events, transform/regulated, batch]
+            processors: [memory_limiter, filter/regulated_events, transform/regulated]
+            exporters: [routing/langfuse]
+          traces/langfuse:
+            receivers: [routing/langfuse]
+            processors: [batch]
             exporters: [otlphttp/langfuse]
+          traces/langfuse_test:
+            receivers: [routing/langfuse]
+            processors: [batch]
+            exporters: [otlphttp/langfuse_test]
           logs/events:
             receivers: [otlp]
             processors: [memory_limiter, transform/structure_only, batch]

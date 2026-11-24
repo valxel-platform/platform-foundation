@@ -11,6 +11,8 @@ and turn them into eval datasets.
 SDLC tool + its sessions ──OTLP/HTTP──▶ otel-collector (agent-observability)
                                           ├─ traces, structure only ─▶ X-Ray (OTLP endpoint, SigV4)
                                           ├─ traces, content by class ─▶ Langfuse (langfuse.tools.valxel.com)
+                                          │                                 project valxel: real work
+                                          │                                 project valxel-test: trials
                                           ├─ events, structure only ─▶ CloudWatch Logs /valxel/valxel-platform/agent-events
                                           └─ metrics ─▶ dropped (the tool's usage ledger counts tokens and cost)
 ```
@@ -24,6 +26,24 @@ SDLC tool + its sessions ──OTLP/HTTP──▶ otel-collector (agent-observab
 | Langfuse's traces | ClickHouse on the cluster, ClickHouse's own operator | What Langfuse needs; one node in tools (see below) |
 | Langfuse's cache and queue | Valkey (bundled) | Rebuilt on restart; nothing to back up |
 | Structure for every lane | X-Ray and CloudWatch Logs | Managed, like the product clusters' traces (docs/strategy.md) |
+
+## Two projects: real work and trials
+
+One Langfuse serves the tool, with two projects (agentic-sdlc ADR 0011):
+
+| Project | Holds |
+| --- | --- |
+| `valxel` | Real work: every feature's agent sessions, canary features included (tagged with their config version), and people's labels |
+| `valxel-test` | Trials: eval replays of a config change, the platform staging cluster before an upgrade, dev installs; and the eval runs' datasets and scores |
+
+Every span carries `deployment.environment.name`. The tool sets `production` (its settings,
+`VALXEL_TRACE_ENVIRONMENT`); `valxel eval` and the config-PR eval runner set `test`. The collector's
+`routing/langfuse` sends only `test` to `valxel-test`, with that project's keys; anything else,
+including a span with no value, goes to `valxel`. A trial can be misfiled into real work and
+cleaned up; real work is never lost into the test project.
+
+Products' own agents, once a product ships one, get a Langfuse beside each environment's
+observability plane instead (non-production, production, and PHI and payments production apart).
 
 ## What may hold content
 
@@ -64,11 +84,18 @@ covered by your AWS BAA (it runs in your account, on your RDS, S3 and EBS) and t
 
    | Secret | Content |
    | --- | --- |
-   | `valxel/valxel-platform/langfuse/env` | JSON: `salt` (`openssl rand -base64 32`), `encryption_key` (`openssl rand -hex 32`), `nextauth_secret`, `clickhouse_password`, `redis_password`, `public_key` (`pk-lf-...`), `secret_key` (`sk-lf-...`), `admin_email`, `admin_password` |
+   | `valxel/valxel-platform/langfuse/env` | JSON: `salt` (`openssl rand -base64 32`), `encryption_key` (`openssl rand -hex 32`), `nextauth_secret`, `clickhouse_password`, `redis_password`, `public_key` (`pk-lf-...`), `secret_key` (`sk-lf-...`), `test_public_key`, `test_secret_key`, `admin_email`, `admin_password` |
 
    Langfuse creates the organization `valxel`, the project `valxel` with these API keys and the
-   first admin when it starts; the collector sends with the same keys. Sign-ups are off: invite
-   people from Langfuse's settings. (SSO through Thunder is a follow-up.)
+   first admin when it starts; the collector sends real work with the same keys. Sign-ups are off:
+   invite people from Langfuse's settings. (SSO through Thunder is a follow-up.)
+
+   Then create the test project, which headless initialization can't: in Langfuse, Settings >
+   Projects > New project, name `valxel-test`, then API keys > Create. Put them in the same secret
+   as `test_public_key` and `test_secret_key`, and set the project's data retention shorter than
+   `valxel`'s if your edition has it (14 days is plenty for trials). The collector and the tool's
+   eval runs read these keys, so add them before Flux applies a change that uses them: until they
+   exist, the ExternalSecrets for the collector and the tool can't render.
 4. Flux applies `agent-observability` after the controllers. The tool already points at the
    collector (`VALXEL_OTEL_ENDPOINT`) and links each session to
    `https://langfuse.tools.valxel.com/project/valxel/traces/<trace id>` (`VALXEL_TRACE_URL`).
