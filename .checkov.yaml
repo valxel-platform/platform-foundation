@@ -22,3 +22,15 @@ skip-check:
   - CKV_GCP_65      # GKE RBAC through Google Groups needs a Workspace security group; the plane's admins are IAM members
   - CKV_GCP_62      # the access-log bucket is the log bucket; logging it would log itself
   - CKV_AWS_394     # the network module takes the first three zones; new zones do not change slice(0,3) ordering in practice
+  - CKV_AZURE_117   # AKS disks: ephemeral OS disks and host encryption; no managed data disks to put in a disk encryption set
+  - CKV_AZURE_232   # one system pool runs the plane's few services; a separate user pool is cost without isolation (sessions have their own Kata pool)
+  - CKV_AZURE_172   # no Secrets Store CSI driver: the tool reads Key Vault itself with its workload identity
+  - CKV_AZURE_115   # AKS API server: public with authorized IP ranges (var.admin_cidrs), like GKE's master authorized networks
+  - CKV_AZURE_136   # PostgreSQL geo-redundant backup is var.database_ha: on in production, off elsewhere for cost
+  - CKV_AZURE_206   # storage is ZRS in one region by design; DR is in docs/runbooks
+  - CKV_AZURE_109   # the plane Key Vault (AKS's KMS key) allows Azure's network; RBAC decides who may use a key
+  - CKV_AZURE_33    # queue logging: the archive accounts have no queues
+  - CKV2_AZURE_32   # every Key Vault has a private endpoint (tofu/modules/azure storage.tf, for_each Checkov cannot follow)
+  - CKV2_AZURE_57   # PostgreSQL flexible server uses private access (a delegated subnet), not a private endpoint
+  - CKV2_AZURE_21   # blob logging is a diagnostic setting on the account's blob service (storage.tf), which Checkov does not follow
+  - CKV2_AZURE_38   # the artifacts account is FileStorage: share soft delete is on (share_properties); blob soft delete does not apply

@@ -1,0 +1,5 @@
+subscription          = "00000000-0000-0000-0000-000000000000"
+location              = "eastus2"
+domain                = "sdlc.azure-staging.valxel.dev"
+admin_cidrs           = { office = "203.0.113.0/24" }
+admin_group_object_id = "00000000-0000-0000-0000-000000000000"
