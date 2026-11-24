@@ -16,4 +16,9 @@ skip-check:
   - CKV_AWS_118     # enhanced monitoring: Performance Insights and CloudWatch alarms cover it
   - CKV_AWS_274     # valxel-foundation-apply is admin by design: OpenTofu creates IAM; only CI behind an environment reviewer can assume it
   - CKV_AWS_355     # Cost Explorer has no resource-level permissions; the tool's ce:Get* needs "*"
+  - CKV_GCP_6       # Cloud SQL: private IP only and ssl_mode ENCRYPTED_ONLY; client certificates are not used (the tool connects with a password over TLS)
+  - CKV_GCP_79      # Postgres major version is chosen and upgraded deliberately (tofu/modules/gcp database.tf), not by a linter
+  - CKV_GCP_12      # GKE Dataplane V2 always enforces NetworkPolicy; the legacy network_policy block is for Calico
+  - CKV_GCP_65      # GKE RBAC through Google Groups needs a Workspace security group; the plane's admins are IAM members
+  - CKV_GCP_62      # the access-log bucket is the log bucket; logging it would log itself
   - CKV_AWS_394     # the network module takes the first three zones; new zones do not change slice(0,3) ordering in practice

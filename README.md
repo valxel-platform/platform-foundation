@@ -33,8 +33,10 @@ account and cluster so that a broken product cluster never takes down the thing 
 ## Layout
 
 ```
-tofu/modules/   org, account-baseline, network, cluster, database, environment, trace-store
-tofu/live/      org, security, tools, nonprod, prod   (one state per stack)
+tofu/modules/   org, account-baseline, network, cluster, database, environment, trace-store;
+                gcp, gcp-billing-export (the tool's plane on Google Cloud, docs/gcp-staging.md)
+tofu/live/      org, security, tools, nonprod, prod   (one state per stack);
+                gcp-staging (applied by hand for now)
 gitops/clusters/<cluster>/   what Flux applies there, in order (platform.yaml)
 gitops/infrastructure/       controllers and their configuration, shared by every cluster
 gitops/openchoreo/           the control plane, the planes, environments and the pipeline
