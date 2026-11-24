@@ -132,7 +132,7 @@ spec:
       initContainers:
         # As the owner: tables, triggers, and the writer role with only what it needs.
         - name: setup
-          image: ghcr.io/valxel-shared-services/ss-audit-sink:${audit_sink_version:=main}
+          image: ${audit_sink_image}
           args: ["audit-sink", "setup", "--grant-to", "audit_writer"]
           env:
             - name: AUDIT_SINK_DATABASE_URL
@@ -152,7 +152,7 @@ spec:
               drop: ["ALL"]
       containers:
         - name: sink
-          image: ghcr.io/valxel-shared-services/ss-audit-sink:${audit_sink_version:=main}
+          image: ${audit_sink_image}
           ports:
             - name: http
               containerPort: 8080

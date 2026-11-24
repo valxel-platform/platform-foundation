@@ -29,7 +29,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: gateway
-          image: ghcr.io/valxel-shared-services/ss-llm-gateway:${llm_gateway_version:=main}
+          image: ${llm_gateway_image}
           ports:
             - name: http
               containerPort: 8080

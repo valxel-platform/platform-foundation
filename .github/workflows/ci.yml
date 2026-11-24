@@ -60,10 +60,36 @@ jobs:
           echo "$HOME/bin" >> "$GITHUB_PATH"
       - name: Build, substitute and validate
         run: scripts/validate-gitops.sh
+      - name: Our images are pinned by digest (releases.yaml)
+        run: python3 scripts/check-releases.py
       - name: Agent sessions' network policy matches egress.yaml
         run: python3 scripts/egress-policy.py --check
       - name: Scripts
         run: shellcheck scripts/*.sh
+
+  # Each pinned image was built and signed by its own repository's publish workflow, from main or a
+  # v* tag (keyless cosign; agentic-sdlc .github/workflows/publish.yml).
+  signatures:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/checkout@v5
+      - uses: sigstore/cosign-installer@756fe2d284c7292c4e9b62c8a28f1e5629c59532 # v4.1.3
+      - name: Verify
+        env:
+          TOKEN: ${{ github.token }}
+          ACTOR: ${{ github.actor }}
+        run: |
+          echo "$TOKEN" | docker login ghcr.io -u "$ACTOR" --password-stdin
+          python3 scripts/check-releases.py --cosign | while read -r image repo; do
+            echo "::group::$image"
+            cosign verify "$image" \
+              --certificate-identity-regexp "^${repo}/\.github/workflows/publish\.yml@refs/(heads/main|tags/v.+)$" \
+              --certificate-oidc-issuer https://token.actions.githubusercontent.com > /dev/null
+            echo "::endgroup::"
+          done
 
   # A plan of every workload stack on the PR, with the read-only role. The apply happens on merge
   # (apply.yml), behind the stack's environment reviewer.

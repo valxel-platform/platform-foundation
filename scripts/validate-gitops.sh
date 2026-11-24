@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Builds every kustomization under gitops/, makes Flux's substitutions with example values
-# (sample-cluster-vars.env) and checks the result against Kubernetes' and the CRDs' schemas.
+# (sample-cluster-vars.env) and the tools cluster's pinned images (releases.yaml), and checks the
+# result against Kubernetes' and the CRDs' schemas.
 # Needs kustomize, kubeconform and python3. Exits non-zero on any failure.
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
@@ -17,15 +18,20 @@ for line in open(sys.argv[1]):
     if line and not line.startswith("#"):
         k, v = line.split("=", 1)
         vals[k] = v
+# The pinned images: the key: value lines of the data in releases.yaml.
+for line in open(sys.argv[2]):
+    if line.startswith("  ") and not line.lstrip().startswith("#") and ": " in line:
+        k, v = line.strip().split(": ", 1)
+        vals.setdefault(k, v)
 def sub(m):
     name, default = m.group(1), m.group(3)
     if name in vals:
         return vals[name]
     if default is not None:
         return default
-    sys.exit("no value for ${%s}: add it to cluster-vars (tofu/modules) and sample-cluster-vars.env" % name)
+    sys.exit("no value for ${%s}: add it to cluster-vars (tofu/modules) and sample-cluster-vars.env, or an image to releases.yaml" % name)
 sys.stdout.write(re.sub(r"\$\{([a-z_][a-z0-9_]*)(:=([^}]*))?\}", sub, sys.stdin.read()))
-' "$here/sample-cluster-vars.env"
+' "$here/sample-cluster-vars.env" "$root/gitops/clusters/tools/releases.yaml"
 }
 
 status=0

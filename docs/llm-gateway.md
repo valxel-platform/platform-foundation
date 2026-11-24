@@ -27,7 +27,9 @@ the tool skips Codex roles.
 - `anthropic_baa` (default `false`): whether a BAA covers the Anthropic account. Until it's `true`,
   the gateway refuses work on PHI products.
 - `sdlc_llm_budget_usd` (default 500): the tool's daily spend limit at the gateway, sessions included.
-- `llm_gateway_version` (default `main`): the gateway image's tag.
+
+The gateway's image is pinned by digest in `gitops/clusters/tools/releases.yaml` (`llm_gateway_image`);
+see [upgrades](runbooks/upgrades.md#the-tool-and-the-shared-services).
 
 ## Turning it on
 
