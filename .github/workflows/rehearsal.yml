@@ -1,4 +1,4 @@
-# A release Renovate proposes passes its rehearsal before it merges (docs/runbooks/upgrades.md#the-release-rehearsal).
+# A release the SDLC tool proposes passes its rehearsal before it merges (docs/runbooks/upgrades.md#the-release-rehearsal).
 # The rehearsal runs in the tools cluster, against a copy of the tool's database; this check waits
 # for its report and shows it. Reports are named after the images running (main's releases.yaml)
 # and the images proposed (this PR's), so a rehearsal of the same pair is read again, not rerun.
@@ -27,10 +27,10 @@ jobs:
           BRANCH: ${{ github.head_ref }}
           ACCOUNT: ${{ vars.AWS_ACCOUNT_TOOLS }}
         run: |
-          # The cluster rehearses Renovate's release branch. A revert is a rollback to images that
+          # The cluster rehearses the release branch (the tool's, or one made by hand). A revert is a rollback to images that
           # ran before: it isn't rehearsed, and shouldn't wait.
-          if [ "$BRANCH" != "renovate/valxel-images" ]; then
-            echo "::notice::Not rehearsed: only Renovate's release branch is (a revert goes back to images that already ran)"
+          if [ "$BRANCH" != "release/valxel-images" ]; then
+            echo "::notice::Not rehearsed: only the release branch, release/valxel-images, is (a revert goes back to images that already ran)"
             echo "run=false" >> "$GITHUB_OUTPUT"
           elif [ -z "$ACCOUNT" ]; then
             echo "::warning::Not rehearsed: set the AWS_ACCOUNT_TOOLS variable"

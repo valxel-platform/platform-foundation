@@ -1,6 +1,7 @@
 # Upgrades
 
-Renovate opens a PR for every new version of a module, provider, chart or image this repo pins.
+Renovate opens a PR for every new version of a module, provider or chart this repo pins; the SDLC
+tool opens one for each new image of its own (below).
 Merge in this order, one cluster at a time: **nonprod, then tools, then prod**, a few days apart,
 watching `flux get helmreleases -A` and the products' error rates between each.
 
@@ -26,12 +27,18 @@ The SDLC tool (its API, workers and agent sessions), the LLM gateway and the aud
 images. Each runs pinned by digest from `gitops/clusters/tools/releases.yaml`, never by a tag, so
 what runs is what that file says, and its history is the release history.
 
-- **Upgrade.** Each repository's publish workflow pushes a signed image on every merge to main.
-  Renovate opens one PR a weekday ("valxel images") moving each digest it finds new. CI checks
-  every pinned digest is signed by its own repository's publish workflow
-  (`scripts/check-releases.py`, the `signatures` job; it needs the `GHCR_READ_TOKEN` secret and
-  `GHCR_READ_USER` variable, a user that can read the packages, and warns until they're set). Merge it, and Flux rolls it out within its
-  interval (`flux reconcile kustomization platform --with-source` to go now).
+- **Upgrade.** Each repository's publish workflow pushes a signed image on every merge to main,
+  then posts a `valxel/image` status with its digest. The SDLC tool sees it (webhook) and opens the
+  release PR on `release/valxel-images`, or adds the image to the open one (agentic-sdlc
+  `release_proposals`, `VALXEL_RELEASE_REPO`). The tool only proposes. CI checks every pinned digest
+  is signed by its own repository's publish workflow (`scripts/check-releases.py`, the `signatures`
+  job; it needs the `GHCR_READ_TOKEN` secret and `GHCR_READ_USER` variable, a user that can read
+  the packages, and warns until they're set), and the release rehearsal runs it against a copy of
+  the tool's database. Merge it, and Flux rolls it out within its interval (`flux reconcile
+  kustomization platform --with-source` to go now).
+- **When the tool can't propose** (it's down, or a release broke this): make the PR by hand. Push a
+  branch named `release/valxel-images` that changes the digests in `releases.yaml`, and open the PR:
+  it's rehearsed and checked the same way. The digest is in each publish run's summary.
 - **A bad image.** The tool's API and workers roll one pod at a time, and an old pod goes only
   once its replacement is ready (`maxUnavailable: 0`). An image that doesn't start leaves the old
   pods serving; after five minutes the rollout reports `ProgressDeadlineExceeded` and the
@@ -46,7 +53,7 @@ what runs is what that file says, and its history is the release history.
 
 ## The release rehearsal
 
-Before Renovate's "valxel images" PR merges, the tools cluster rehearses it against a copy of the
+Before the release PR (`release/valxel-images`) merges, the tools cluster rehearses it against a copy of the
 tool's database, and the PR's `rehearsal` check shows the result. Production's database is never
 touched: the rehearsal has its own copy, and nothing it runs can reach production's services.
 
@@ -67,7 +74,7 @@ What keeps it contained:
   network reaches only DNS, the copy, the RDS and S3 APIs and the Pod Identity agent
   (`gitops/apps/release-rehearsal/setup/network.yaml`). It can't comment on a pull request, call a
   model or page anyone.
-- Flux reads only `releases.yaml` from Renovate's branch. Every manifest comes from main, applied
+- Flux reads only `releases.yaml` from the release branch. Every manifest comes from main, applied
   by an account that can only make the rehearsal's ConfigMaps and Job in `valxel-rehearsal`.
 - The pod's role restores, changes and deletes `valxel-rehearsal-*` databases and writes reports,
   nothing else. The report holds step results and the SQL that changed, no data from the copy.
@@ -80,7 +87,7 @@ error. The pod's logs have the rest:
 ```sh
 kubectl -n valxel-rehearsal logs job/release-rehearsal --all-containers
 flux get kustomizations release-rehearsal        # applied?
-flux get sources git release-candidate           # Renovate's branch found? (not ready when there's no PR)
+flux get sources git release-candidate           # the release branch found? (not ready when there's no PR)
 ```
 
 **Rehearse again** (for example after a flaky run): `kubectl -n valxel-rehearsal delete job

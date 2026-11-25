@@ -206,7 +206,7 @@ spec:
       - kind: ConfigMap
         name: releases   # the pinned images (releases.yaml)
 ---
-# The release rehearsal: each release Renovate proposes, run against a copy of the tool's database
+# The release rehearsal: each release the tool proposes, run against a copy of the tool's database
 # before it merges (docs/runbooks/upgrades.md#the-release-rehearsal). This applies its fixed parts
 # from main; they run each rehearsal as a Kustomization of their own.
 apiVersion: kustomize.toolkit.fluxcd.io/v1

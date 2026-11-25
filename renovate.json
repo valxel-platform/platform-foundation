@@ -4,15 +4,6 @@
   "labels": ["dependencies"],
   "flux": { "fileMatch": ["^gitops/.+\\.ya?ml$"] },
   "terraform": { "fileMatch": ["^tofu/.+\\.tf$"] },
-  "customManagers": [
-    {
-      "customType": "regex",
-      "description": "Our images, pinned by digest in each cluster's releases.yaml (docs/runbooks/upgrades.md)",
-      "fileMatch": ["^gitops/clusters/[^/]+/releases\\.yaml$"],
-      "matchStrings": ["_image: (?<depName>ghcr\\.io/[^:@\\s]+):(?<currentValue>[^@\\s]+)@(?<currentDigest>sha256:[a-f0-9]{64})"],
-      "datasourceTemplate": "docker"
-    }
-  ],
   "packageRules": [
     {
       "description": "One PR a week for the controllers that are safe to batch",
@@ -33,13 +24,6 @@
       "matchPackageNames": ["terraform-aws-modules/eks/aws", "/terraform-aws-eks/"],
       "matchUpdateTypes": ["major"],
       "dependencyDashboardApproval": true
-    },
-    {
-      "description": "Our images: one PR a weekday with every new digest, reviewed like any release (nothing automerges)",
-      "matchPackageNames": ["/^ghcr\\.io/valxel-/"],
-      "groupName": "valxel images",
-      "schedule": ["before 6am on monday through friday"],
-      "automerge": false
     }
   ]
 }

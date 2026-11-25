@@ -34,7 +34,7 @@ sys.stdout.write(re.sub(r"\$\{([a-z_][a-z0-9_]*)(:=([^}]*))?\}", sub, sys.stdin.
 ' "$here/sample-cluster-vars.env" "$root/gitops/clusters/tools/releases.yaml"
 }
 
-# In the cluster, the release rehearsal's candidate is Renovate's branch's releases.yaml, which Flux
+# In the cluster, the release rehearsal's candidate is the release branch's releases.yaml, which Flux
 # puts at release-candidate/ (gitops/apps/release-rehearsal); here main's stands in.
 if [ ! -e "$root/release-candidate" ]; then
   mkdir "$root/release-candidate"

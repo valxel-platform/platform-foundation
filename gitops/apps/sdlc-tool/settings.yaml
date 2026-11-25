@@ -26,6 +26,9 @@ data:
   # Pull requests to the tool's config are replayed against past work (valxel / evals);
   # each run's datasets and scores go to Langfuse.
   VALXEL_CONFIG_REPO: "valxel-platform/sdlc-config"
+  # When an image from main is signed (its publish workflow's valxel/image status), the tool opens
+  # or updates the release PR here (docs/runbooks/upgrades.md). It only proposes.
+  VALXEL_RELEASE_REPO: "valxel-platform/platform-foundation"
   VALXEL_EVAL_APPROVERS: "valxel-platform/platform"
   VALXEL_LANGFUSE_URL: "http://langfuse-web.langfuse.svc.cluster.local:3000"
   # Agent sessions in sandboxes of their own (gitops/apps/agent-sessions). Stays local

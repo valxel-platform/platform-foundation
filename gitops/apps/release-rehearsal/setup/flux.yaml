@@ -1,5 +1,6 @@
-# Renovate's release branch, only its releases.yaml: the images it proposes. Until Renovate opens a
-# "valxel images" PR the branch doesn't exist, and this source says so (not ready); that's expected.
+# The release branch, only its releases.yaml: the images the SDLC tool proposes (agentic-sdlc
+# release_proposals). Until it opens a release PR the branch doesn't exist, and this source says so
+# (not ready); that's expected.
 apiVersion: source.toolkit.fluxcd.io/v1
 kind: GitRepository
 metadata:
@@ -9,7 +10,7 @@ spec:
   interval: 5m
   url: https://github.com/valxel-platform/platform-foundation
   ref:
-    branch: renovate/valxel-images
+    branch: release/valxel-images
   ignore: |
     /*
     !/gitops/clusters/tools/releases.yaml

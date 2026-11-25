@@ -1,5 +1,5 @@
 # The release rehearsal's fixed parts, from main: its namespace, who may change it, what its pods
-# may reach, and the Flux objects that run a rehearsal of Renovate's release branch (run/).
+# may reach, and the Flux objects that run a rehearsal of the release branch (run/).
 # docs/runbooks/upgrades.md#the-release-rehearsal
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
