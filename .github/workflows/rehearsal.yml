@@ -25,42 +25,75 @@ jobs:
         id: which
         env:
           BRANCH: ${{ github.head_ref }}
-          ACCOUNT: ${{ vars.AWS_ACCOUNT_TOOLS }}
+          CLOUD: ${{ vars.CLOUD_PROVIDER || 'aws' }}
+          AWS_ACCOUNT: ${{ vars.AWS_ACCOUNT_TOOLS }}
+          GCP_PROVIDER: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          AZURE_CLIENT: ${{ vars.AZURE_CLIENT_ID }}
+          BUCKET: ${{ vars.REHEARSAL_BUCKET }}
         run: |
-          # The cluster rehearses the release branch (the tool's, or one made by hand). A revert is a rollback to images that
-          # ran before: it isn't rehearsed, and shouldn't wait.
+          # The cluster rehearses the release branch (the tool's, or one made by hand). A revert is a
+          # rollback to images that already ran: it isn't rehearsed, and shouldn't wait.
+          set_up=""
+          case "$CLOUD" in
+            aws) [ -n "$AWS_ACCOUNT" ] && set_up=yes && BUCKET="${BUCKET:-valxel-platform-rehearsals-$AWS_ACCOUNT}" ;;
+            gcp) [ -n "$GCP_PROVIDER" ] && [ -n "$BUCKET" ] && set_up=yes ;;
+            azure) [ -n "$AZURE_CLIENT" ] && [ -n "$BUCKET" ] && set_up=yes ;;
+          esac
           if [ "$BRANCH" != "release/valxel-images" ]; then
             echo "::notice::Not rehearsed: only the release branch, release/valxel-images, is (a revert goes back to images that already ran)"
             echo "run=false" >> "$GITHUB_OUTPUT"
-          elif [ -z "$ACCOUNT" ]; then
-            echo "::warning::Not rehearsed: set the AWS_ACCOUNT_TOOLS variable"
+          elif [ -z "$set_up" ]; then
+            echo "::warning::Not rehearsed: the $CLOUD settings for reading reports aren't set (docs/runbooks/upgrades.md#the-release-rehearsal)"
             echo "run=false" >> "$GITHUB_OUTPUT"
           else
-            echo "run=true" >> "$GITHUB_OUTPUT"
+            { echo "run=true"; echo "cloud=$CLOUD"; echo "bucket=$BUCKET"; } >> "$GITHUB_OUTPUT"
           fi
-      - if: steps.which.outputs.run == 'true'
+      # Sign in to the tools cluster's cloud, read-only (OIDC; no stored keys).
+      - if: steps.which.outputs.run == 'true' && steps.which.outputs.cloud == 'aws'
         uses: aws-actions/configure-aws-credentials@v5
         with:
           role-to-assume: arn:aws:iam::${{ vars.AWS_ACCOUNT_TOOLS }}:role/valxel-foundation-plan
           aws-region: us-east-1
           role-duration-seconds: 3600
+      - if: steps.which.outputs.run == 'true' && steps.which.outputs.cloud == 'gcp'
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_REHEARSAL_READER }}
+      - if: steps.which.outputs.run == 'true' && steps.which.outputs.cloud == 'azure'
+        uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
       - name: Wait for the report
         if: steps.which.outputs.run == 'true'
         env:
-          BUCKET: valxel-platform-rehearsals-${{ vars.AWS_ACCOUNT_TOOLS }}
+          CLOUD: ${{ steps.which.outputs.cloud }}
+          BUCKET: ${{ steps.which.outputs.bucket }}
         run: |
+          fetch() {  # rehearsals/<key>.json from the cloud's storage to /tmp/report.json
+            case "$CLOUD" in
+              aws) aws s3 cp --quiet "s3://$BUCKET/rehearsals/$1.json" /tmp/report.json ;;
+              gcp) gcloud storage cp --quiet "gs://${BUCKET#gs://}/rehearsals/$1.json" /tmp/report.json ;;
+              azure)  # https://<account>.blob.core.windows.net/<container>
+                account=$(echo "$BUCKET" | sed -E 's#https://([^.]+)\..*#\1#'); container=${BUCKET##*/}
+                az storage blob download --auth-mode login --only-show-errors --account-name "$account" \
+                  --container-name "$container" --name "rehearsals/$1.json" --file /tmp/report.json >/dev/null ;;
+            esac
+          }
           # Main's images are read again each time: if main moves, the cluster rehearses the new pair.
           for i in $(seq 1 110); do
             git fetch -q origin main
             git show origin/main:gitops/clusters/tools/releases.yaml > /tmp/current.yaml
             key=$(python3 scripts/check-releases.py --rehearsal-key /tmp/current.yaml gitops/clusters/tools/releases.yaml)
-            if aws s3 cp --quiet "s3://$BUCKET/rehearsals/$key.json" /tmp/report.json 2>/dev/null; then
+            if fetch "$key" 2>/dev/null; then
               python3 scripts/check-releases.py --rehearsal-summary /tmp/report.json >> "$GITHUB_STEP_SUMMARY"
               python3 scripts/check-releases.py --rehearsal-summary /tmp/report.json
               python3 -c 'import json,sys; sys.exit(0 if json.load(open("/tmp/report.json"))["passed"] else 1)'
               exit $?
             fi
-            [ "$i" = 1 ] && echo "Waiting for rehearsal $key (a copy takes 10 to 30 minutes; the run about 10 more)"
+            [ "$i" = 1 ] && echo "Waiting for rehearsal $key (on $CLOUD: a copy takes 10 to 30 minutes; the run about 10 more)"
             sleep 60
           done
           echo "::error::No report for rehearsal $key after 110 minutes: kubectl -n valxel-rehearsal logs job/release-rehearsal --all-containers"

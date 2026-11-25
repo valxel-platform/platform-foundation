@@ -1,0 +1,20 @@
+# Azure: a Flexible Server point-in-time restore beside the tool's, the report in Blob Storage. The
+# pods sign in as the ${rehearsal_identity} managed identity through AKS Workload Identity (the
+# Job's pods carry azure.workload.identity/use): on the server's resource group, rights to read the
+# tool's server and to create, change and delete valxel-rehearsal-* servers; Storage Blob Data
+# Contributor on the report container.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../base
+  - network.yaml
+patches:
+  - target:
+      kind: ServiceAccount
+      name: release-rehearsal
+      namespace: valxel-rehearsal
+    patch: |
+      - op: add
+        path: /metadata/annotations
+        value:
+          azure.workload.identity/client-id: ${rehearsal_identity}

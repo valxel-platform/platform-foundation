@@ -6,9 +6,8 @@ metadata:
     pod-security.kubernetes.io/enforce: restricted
     pod-security.kubernetes.io/enforce-version: latest
 ---
-# The rehearsal's pods: Pod Identity gives them the release-rehearsal role (tofu/live/tools
-# rehearsal.tf), which restores, changes and deletes valxel-rehearsal-* databases and writes the
-# reports, and nothing else.
+# The rehearsal's pods. Their cloud identity (each cloud's directory): one that copies the tool's
+# database, changes and deletes valxel-rehearsal-* copies, and writes reports, and nothing else.
 apiVersion: v1
 kind: ServiceAccount
 metadata:

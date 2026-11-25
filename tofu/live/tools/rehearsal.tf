@@ -6,6 +6,7 @@ data "aws_caller_identity" "current" {}
 
 locals {
   rehearsal_bucket = "valxel-platform-rehearsals-${data.aws_caller_identity.current.account_id}"
+  rehearsal_source = "valxel-tools-sdlc" # the tool's database (module database, valxel-<env>-sdlc)
   rehearsal_rds    = "arn:aws:rds:${var.region}:${data.aws_caller_identity.current.account_id}"
 
   rehearsal_pod_role = {
@@ -18,7 +19,7 @@ locals {
         # A point-in-time copy of the tool's database (valxel-tools-sdlc), named valxel-rehearsal-*,
         # in its subnet group, security group and parameter group.
         { Effect = "Allow", Action = ["rds:RestoreDBInstanceToPointInTime"], Resource = [
-          "${local.rehearsal_rds}:db:valxel-tools-sdlc", "${local.rehearsal_rds}:db:valxel-rehearsal-*",
+          "${local.rehearsal_rds}:db:${local.rehearsal_source}", "${local.rehearsal_rds}:db:valxel-rehearsal-*",
           "${local.rehearsal_rds}:subgrp:*", "${local.rehearsal_rds}:pg:*", "${local.rehearsal_rds}:og:*",
           "${local.rehearsal_rds}:secgrp:*",
         ] },

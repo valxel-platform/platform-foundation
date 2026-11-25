@@ -320,6 +320,7 @@ resource "kubernetes_config_map_v1" "cluster_vars" {
     namespace = "flux-system"
   }
   data = merge({
+    cloud_provider         = "aws" # EKS; manifests that differ by cloud choose by it (release-rehearsal)
     cluster_name           = module.eks.cluster_name
     cluster_endpoint       = module.eks.cluster_endpoint
     region                 = local.region

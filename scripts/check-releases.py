@@ -30,8 +30,12 @@ PINNED = re.compile(
 
 def releases(path: Path) -> dict[str, str]:
     """The data of a releases.yaml ConfigMap: `  key: value` lines under `data:`."""
+    return releases_text(path.read_text())
+
+
+def releases_text(text: str) -> dict[str, str]:
     values, in_data = {}, False
-    for line in path.read_text().splitlines():
+    for line in text.splitlines():
         if line.startswith("data:"):
             in_data = True
         elif in_data and re.match(r"^  [a-z_]+:", line):
@@ -42,15 +46,16 @@ def releases(path: Path) -> dict[str, str]:
     return values
 
 
-def rehearsal():
-    """The rehearsal's own module, so the check and the rehearsal name a report the same way."""
-    import importlib.util
+def rehearsal_key(current: str, candidate: str) -> str:
+    """A rehearsal report's name: the images running and the images proposed. The same as
+    agentic-sdlc's valxel_sdlc.rehearsal.key, which names the report it writes; both repos' tests
+    hold the same value for the same pins."""
+    import hashlib
 
-    spec = importlib.util.spec_from_file_location(
-        "rehearsal", ROOT / "gitops" / "apps" / "release-rehearsal" / "run" / "rehearsal.py")
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    return mod
+    def canon(text: str) -> str:
+        return "\n".join(f"{k}={v}" for k, v in sorted(releases_text(text).items()))
+
+    return hashlib.sha256(f"{canon(current)}\n--\n{canon(candidate)}".encode()).hexdigest()[:32]
 
 
 def summary(report: dict) -> str:
@@ -81,7 +86,7 @@ def summary(report: dict) -> str:
 def main() -> int:
     if sys.argv[1:2] == ["--rehearsal-key"]:
         current, candidate = (Path(a).read_text() for a in sys.argv[2:4])
-        print(rehearsal().key(current, candidate))
+        print(rehearsal_key(current, candidate))
         return 0
     if sys.argv[1:2] == ["--rehearsal-summary"]:
         print(summary(json.loads(Path(sys.argv[2]).read_text())))

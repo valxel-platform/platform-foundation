@@ -1,5 +1,5 @@
-# Nothing comes in. Out: DNS, the copy of the tool's database (valxel-rehearsal-sdlc), the RDS API
-# that makes and deletes it, S3 for the report, and the Pod Identity agent. The tool's images run
+# AWS. Nothing comes in. Out: DNS, the copy of the tool's database (valxel-rehearsal-sdlc), the RDS
+# API that makes and deletes it, S3 for the report, and the Pod Identity agent. The tool's images run
 # here with their integrations offline; this is what keeps a copy of production's data from going
 # anywhere else, and keeps a rehearsal from acting on GitHub, a model provider or anyone's pager.
 apiVersion: cilium.io/v2

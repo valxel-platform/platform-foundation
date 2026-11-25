@@ -1,0 +1,38 @@
+# Azure. Nothing comes in. Out: DNS, the restored server (valxel-rehearsal-sdlc, in the tool's
+# server's delegated subnet), the Resource Manager API that makes and deletes it, Blob Storage for
+# the report, and Entra ID for Workload Identity's tokens.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: release-rehearsal
+  namespace: valxel-rehearsal
+spec:
+  endpointSelector: {}
+  ingress: []
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: ANY
+          rules:
+            dns:
+              - matchPattern: "*"
+    - toFQDNs:
+        - matchPattern: "valxel-rehearsal-sdlc.*.postgres.database.azure.com"
+        - matchName: valxel-rehearsal-sdlc.postgres.database.azure.com
+      toPorts:
+        - ports:
+            - port: "5432"
+              protocol: TCP
+    - toFQDNs:
+        - matchName: management.azure.com
+        - matchName: login.microsoftonline.com
+        - matchPattern: "*.blob.core.windows.net"
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP

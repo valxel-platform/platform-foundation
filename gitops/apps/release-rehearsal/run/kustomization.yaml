@@ -12,7 +12,6 @@ resources:
 configMapGenerator:
   - name: release-rehearsal
     files:
-      - rehearsal.py
       - current.yaml=../../../clusters/tools/releases.yaml
       - candidate.yaml=../../../../release-candidate/releases.yaml
     options:
@@ -28,7 +27,8 @@ replacements:
           kind: Job
           name: release-rehearsal
         fieldPaths:
-          - spec.template.spec.initContainers.[name=keep].image
+          - spec.template.spec.initContainers.[name=serve].image
+          - spec.template.spec.initContainers.[name=install].image
           - spec.template.spec.initContainers.[name=sql-candidate].image
           - spec.template.spec.initContainers.[name=copy].image
           - spec.template.spec.initContainers.[name=smoke-candidate].image

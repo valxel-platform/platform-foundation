@@ -53,31 +53,51 @@ what runs is what that file says, and its history is the release history.
 
 ## The release rehearsal
 
-Before the release PR (`release/valxel-images`) merges, the tools cluster rehearses it against a copy of the
-tool's database, and the PR's `rehearsal` check shows the result. Production's database is never
-touched: the rehearsal has its own copy, and nothing it runs can reach production's services.
+Before the release PR (`release/valxel-images`) merges, the tools cluster rehearses it against a
+copy of the tool's database, and the PR's `rehearsal` check shows the result. Production's database
+is never touched: the rehearsal has its own copy, and nothing it runs can reach production's
+services. The steps are the tool's own (`valxel rehearse`, agentic-sdlc
+`valxel_sdlc/rehearsal.py`); the copy is the cluster's cloud's, through the tool's cloud ports.
 
-1. **Copy.** `valxel-tools-sdlc` is restored to its latest restorable time (minutes old) as
-   `valxel-rehearsal-sdlc`, in the same subnets and security group, encrypted with the same key,
-   with a password of the rehearsal's own. It's a plain RDS restore, so it takes 10 to 30 minutes.
-2. **The running release** starts against the copy: the API, then the worker for two minutes.
+1. **Copy.** The tool's database (`${rehearsal_source}`) is copied as `valxel-rehearsal-sdlc`,
+   beside it, in its network, and given a password that only the rehearsal's pod holds, in memory.
+   On AWS that's an RDS point-in-time restore (10 to 30 minutes); see the table below for the others.
+2. **The running release** starts against the copy: the API, which reads every product and
+   feature, then the worker for two minutes.
 3. **The proposed release** starts against it. Its schema changes run here, on real data, and the
    report says how long the API took to start. Its worker runs the copy's queued work, writing
    state the next step has to read.
 4. **The running release again**, against what the new one left: the rollback.
-5. **Delete the copy** and write the report (`valxel-platform-rehearsals-<account>`, kept 30
-   days), whether the steps passed or not.
+5. **Delete the copy** and write the report (`rehearsals/<key>.json` in `${rehearsal_bucket}`),
+   whether the steps passed or not.
+
+The running image predates the step file, so the new image puts it in the pod's work directory and
+the running one runs it from there: it needs only the standard library and the image's own API.
+
+| | AWS (this repo) | Google Cloud | Azure |
+|---|---|---|---|
+| The copy | RDS point-in-time restore to the latest restorable time | Cloud SQL clone (deletion protection turned off on the copy) | Flexible Server point-in-time restore, 5 minutes back, beside the source |
+| `rehearsal_source` | the RDS identifier (`valxel-tools-sdlc`) | the Cloud SQL instance | the server's resource id |
+| Report bucket (`rehearsal_bucket`) | S3 bucket (`tofu/live/tools/rehearsal.tf`) | Cloud Storage bucket | `https://<account>.blob.core.windows.net/<container>` |
+| The pod's identity | EKS Pod Identity: the `release-rehearsal` role | GKE Workload Identity: `rehearsal_identity`, a service account with `roles/cloudsql.admin` and `roles/storage.objectCreator` on the bucket | AKS Workload Identity: `rehearsal_identity`, a managed identity's client id, allowed to read the tool's server and to create, change and delete `valxel-rehearsal-*` servers in its resource group, and Storage Blob Data Contributor on the container |
+| Its network (`setup/<cloud>/network.yaml`) | the copy's endpoint, the RDS and S3 APIs, the Pod Identity agent | the Cloud SQL private range (`rehearsal_database_cidr`), the Cloud SQL Admin and Storage APIs, the metadata server | the restored server, Resource Manager, Entra ID, Blob Storage |
+| The PR check reads the report as | `valxel-foundation-plan` (`AWS_ACCOUNT_TOOLS`) | `GCP_WORKLOAD_IDENTITY_PROVIDER` and `GCP_REHEARSAL_READER` (a reader on the bucket), `REHEARSAL_BUCKET` | `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID` (Storage Blob Data Reader), `REHEARSAL_BUCKET` |
+
+The cluster's `cloud_provider` (cluster-vars) picks the setup (`setup/aws`, `setup/gcp` or
+`setup/azure`); the check's `CLOUD_PROVIDER` repository variable says where to read reports
+(`aws` if unset). This repo builds AWS clusters only; a GKE or AKS tools cluster sets the
+variables above itself.
 
 What keeps it contained:
 
 - Every image runs offline (`VALXEL_MODE=stub`, `VALXEL_DELIVERY=stub`, no keys), and the pod's
-  network reaches only DNS, the copy, the RDS and S3 APIs and the Pod Identity agent
-  (`gitops/apps/release-rehearsal/setup/network.yaml`). It can't comment on a pull request, call a
-  model or page anyone.
+  network reaches only DNS, the copy, and the cloud's own APIs (`setup/<cloud>/network.yaml`). It
+  can't comment on a pull request, call a model or page anyone.
 - Flux reads only `releases.yaml` from the release branch. Every manifest comes from main, applied
   by an account that can only make the rehearsal's ConfigMaps and Job in `valxel-rehearsal`.
-- The pod's role restores, changes and deletes `valxel-rehearsal-*` databases and writes reports,
-  nothing else. The report holds step results and the SQL that changed, no data from the copy.
+- The pod's identity copies the tool's database, changes and deletes `valxel-rehearsal-*` copies and
+  writes reports, nothing else. No step writes the copy's password down, and the report holds step
+  results and the SQL that changed, no data from the copy.
 
 **Reading it.** The `rehearsal` check waits for the report (up to 110 minutes) and puts it in the
 run's summary. A rehearsal runs once per pair of releases: main's images and the PR's. If main moves,
@@ -96,9 +116,10 @@ release-rehearsal`, then `flux reconcile kustomization release-rehearsal --with-
 **A revert isn't rehearsed.** Rolling back goes to images that already ran, and shouldn't wait
 for a copy; the check says so and passes.
 
-**If a copy is left behind** (the pod was killed before its sidecar could clean up), the next
-rehearsal deletes it first. To delete it by hand: `aws rds delete-db-instance --db-instance-identifier
-valxel-rehearsal-sdlc --skip-final-snapshot --delete-automated-backups`.
+**If a copy is left behind** (the pod was killed before it could clean up), the next rehearsal
+deletes it first. By hand: `aws rds delete-db-instance --db-instance-identifier valxel-rehearsal-sdlc
+--skip-final-snapshot --delete-automated-backups`, `gcloud sql instances delete valxel-rehearsal-sdlc`,
+or `az postgres flexible-server delete --name valxel-rehearsal-sdlc --resource-group <the tool's>`.
 
 ## Controllers
 

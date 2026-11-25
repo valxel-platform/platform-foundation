@@ -1,0 +1,11 @@
+# The release rehearsal's parts every cloud shares, from main: its namespace and pods' account, who
+# may change it, and the Flux objects that run a rehearsal of the release branch (../../run). Each
+# cloud's directory (../aws, ../gcp, ../azure) adds what its cloud needs: the network the pods may
+# reach and how they get the cloud's credentials. The tools cluster applies the one its
+# ${cloud_provider} names. docs/runbooks/upgrades.md#the-release-rehearsal
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - namespace.yaml
+  - rbac.yaml
+  - flux.yaml
