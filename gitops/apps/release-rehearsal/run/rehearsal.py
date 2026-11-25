@@ -4,7 +4,8 @@ One pod, its steps in order, each in the image it tests:
 
   keep           (sidecar) deletes the copy and writes the report when the pod ends, however
   sql            current and candidate: the SQL each image runs, to report what changed
-  copy           restore the tool's database as of minutes ago into valxel-rehearsal-sdlc
+  copy           restore the tool's database as of minutes ago into valxel-rehearsal-sdlc; each
+                 step that connects then sets the copy's password itself, and keeps it in memory
   smoke current  the running release against the copy
   smoke candidate  the new one: its schema changes run here, on real data; its worker writes
   smoke current  the running release again, against what the new one left (the rollback)
@@ -133,9 +134,24 @@ def _delete_copy(rds, wait: bool) -> None:
                                                    WaiterConfig={"Delay": 30, "MaxAttempts": 60})
 
 
+def _set_password(rds) -> str:
+    """A new password for the copy's master user, kept in memory: no step writes one down. Each
+    step that connects sets its own (a minute or two)."""
+    password = secrets.token_urlsafe(24)
+    rds.modify_db_instance(DBInstanceIdentifier=COPY_ID, MasterUserPassword=password,
+                           ManageMasterUserPassword=False, ApplyImmediately=True)
+    time.sleep(20)
+    for _ in range(60):
+        db = rds.describe_db_instances(DBInstanceIdentifier=COPY_ID)["DBInstances"][0]
+        if db["DBInstanceStatus"] == "available" and not db.get("PendingModifiedValues"):
+            return password
+        time.sleep(15)
+    raise TimeoutError("the copy's new password didn't take within 15 minutes")
+
+
 def copy() -> int:
-    """Restore the tool's database as of the latest restorable time, beside it, with a password of
-    our own; write DATABASE_URL for the smoke steps."""
+    """Restore the tool's database as of the latest restorable time, beside it. Records where it
+    is (db.json); no password."""
     started = time.time()
     try:
         rds = _rds()
@@ -155,34 +171,36 @@ def copy() -> int:
             DeletionProtection=False,
             Tags=[{"Key": "purpose", "Value": "release-rehearsal"}],
         )
-        waiter = rds.get_waiter("db_instance_available")
-        waiter.wait(DBInstanceIdentifier=COPY_ID, WaiterConfig={"Delay": 30, "MaxAttempts": 120})
-        restored = time.time()
-        password = secrets.token_urlsafe(24)
-        rds.modify_db_instance(DBInstanceIdentifier=COPY_ID, MasterUserPassword=password,
-                               ManageMasterUserPassword=False, ApplyImmediately=True)
-        for _ in range(60):  # the new password takes a minute or two
-            time.sleep(20)
-            db = rds.describe_db_instances(DBInstanceIdentifier=COPY_ID)["DBInstances"][0]
-            if db["DBInstanceStatus"] == "available" and not db.get("PendingModifiedValues"):
-                break
-        host = db["Endpoint"]["Address"]
-        name = os.environ.get("REHEARSAL_DATABASE", "valxel_sdlc")
-        url = f"postgresql://{db['MasterUsername']}:{password}@{host}:5432/{name}?sslmode=require"
-        (WORK / "db.env").write_text(url)
-        (WORK / "db.env").chmod(0o600)
-        record("copy", True, started, source=source, restore_s=round(restored - started),
-               restored_to=str(src.get("LatestRestorableTime", "")))
+        rds.get_waiter("db_instance_available").wait(DBInstanceIdentifier=COPY_ID,
+                                                     WaiterConfig={"Delay": 30, "MaxAttempts": 120})
+        db = rds.describe_db_instances(DBInstanceIdentifier=COPY_ID)["DBInstances"][0]
+        where = {"host": db["Endpoint"]["Address"], "user": db["MasterUsername"],
+                 "database": os.environ.get("REHEARSAL_DATABASE", "valxel_sdlc")}
+        (WORK / "db.json").write_text(json.dumps(where))
+        record("copy", True, started, source=source, restored_to=str(src.get("LatestRestorableTime", "")))
         return 0
     except Exception as e:  # noqa: BLE001 - the step's result is the record
         record("copy", False, started, error=str(e)[:500])
         return 1
 
 
+def _database_url() -> str:
+    """The copy's URL, with a password this step just set. REHEARSAL_DATABASE_URL instead, to try
+    the steps against a local database."""
+    if os.environ.get("REHEARSAL_DATABASE_URL"):
+        return os.environ["REHEARSAL_DATABASE_URL"]
+    from urllib.parse import quote
+
+    where = json.loads((WORK / "db.json").read_text())
+    password = _set_password(_rds())
+    return (f"postgresql://{where['user']}:{quote(password, safe='')}@{where['host']}:5432/"
+            f"{where['database']}?sslmode=require")
+
+
 def _env() -> dict[str, str]:
     env = {k: v for k, v in os.environ.items() if not k.startswith("VALXEL_")}
     env.update({
-        "DATABASE_URL": (WORK / "db.env").read_text().strip(),
+        "DATABASE_URL": _database_url(),
         # Offline: stand-ins for every integration, no keys, dev sign-in (ADR 0004).
         "VALXEL_MODE": "stub", "VALXEL_DELIVERY": "stub", "VALXEL_STRICT": "0", "VALXEL_AUTH": "dev",
         "VALXEL_RUN_QUEUE": "postgres", "VALXEL_GOVERNANCE_SOURCE": "local",
