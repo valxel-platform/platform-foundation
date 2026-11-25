@@ -1,0 +1,67 @@
+# A release Renovate proposes passes its rehearsal before it merges (docs/runbooks/upgrades.md#the-release-rehearsal).
+# The rehearsal runs in the tools cluster, against a copy of the tool's database; this check waits
+# for its report and shows it. Reports are named after the images running (main's releases.yaml)
+# and the images proposed (this PR's), so a rehearsal of the same pair is read again, not rerun.
+name: rehearsal
+
+on:
+  pull_request:
+    paths:
+      - gitops/clusters/tools/releases.yaml
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  rehearsal:
+    runs-on: ubuntu-latest
+    timeout-minutes: 130
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - name: Is there a rehearsal
+        id: which
+        env:
+          BRANCH: ${{ github.head_ref }}
+          ACCOUNT: ${{ vars.AWS_ACCOUNT_TOOLS }}
+        run: |
+          # The cluster rehearses Renovate's release branch. A revert is a rollback to images that
+          # ran before: it isn't rehearsed, and shouldn't wait.
+          if [ "$BRANCH" != "renovate/valxel-images" ]; then
+            echo "::notice::Not rehearsed: only Renovate's release branch is (a revert goes back to images that already ran)"
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          elif [ -z "$ACCOUNT" ]; then
+            echo "::warning::Not rehearsed: set the AWS_ACCOUNT_TOOLS variable"
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.which.outputs.run == 'true'
+        uses: aws-actions/configure-aws-credentials@v5
+        with:
+          role-to-assume: arn:aws:iam::${{ vars.AWS_ACCOUNT_TOOLS }}:role/valxel-foundation-plan
+          aws-region: us-east-1
+          role-duration-seconds: 3600
+      - name: Wait for the report
+        if: steps.which.outputs.run == 'true'
+        env:
+          BUCKET: valxel-platform-rehearsals-${{ vars.AWS_ACCOUNT_TOOLS }}
+        run: |
+          # Main's images are read again each time: if main moves, the cluster rehearses the new pair.
+          for i in $(seq 1 110); do
+            git fetch -q origin main
+            git show origin/main:gitops/clusters/tools/releases.yaml > /tmp/current.yaml
+            key=$(python3 scripts/check-releases.py --rehearsal-key /tmp/current.yaml gitops/clusters/tools/releases.yaml)
+            if aws s3 cp --quiet "s3://$BUCKET/rehearsals/$key.json" /tmp/report.json 2>/dev/null; then
+              python3 scripts/check-releases.py --rehearsal-summary /tmp/report.json >> "$GITHUB_STEP_SUMMARY"
+              python3 scripts/check-releases.py --rehearsal-summary /tmp/report.json
+              python3 -c 'import json,sys; sys.exit(0 if json.load(open("/tmp/report.json"))["passed"] else 1)'
+              exit $?
+            fi
+            [ "$i" = 1 ] && echo "Waiting for rehearsal $key (a copy takes 10 to 30 minutes; the run about 10 more)"
+            sleep 60
+          done
+          echo "::error::No report for rehearsal $key after 110 minutes: kubectl -n valxel-rehearsal logs job/release-rehearsal --all-containers"
+          exit 1

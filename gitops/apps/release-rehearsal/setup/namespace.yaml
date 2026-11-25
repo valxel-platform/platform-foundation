@@ -1,0 +1,16 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: valxel-rehearsal
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/enforce-version: latest
+---
+# The rehearsal's pods: Pod Identity gives them the release-rehearsal role (tofu/live/tools
+# rehearsal.tf), which restores, changes and deletes valxel-rehearsal-* databases and writes the
+# reports, and nothing else.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: release-rehearsal
+  namespace: valxel-rehearsal

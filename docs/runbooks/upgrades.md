@@ -42,7 +42,56 @@ what runs is what that file says, and its history is the release history.
   outage until the revert; watch `kubectl -n valxel-llm-gateway rollout status deploy/llm-gateway`
   and the audit sink's after merging.
 - A release that changes the tool's database schema has to keep working with the previous image,
-  or the revert can't roll it back.
+  or the revert can't roll it back (agentic-sdlc ADR 0012). The release rehearsal checks it.
+
+## The release rehearsal
+
+Before Renovate's "valxel images" PR merges, the tools cluster rehearses it against a copy of the
+tool's database, and the PR's `rehearsal` check shows the result. Production's database is never
+touched: the rehearsal has its own copy, and nothing it runs can reach production's services.
+
+1. **Copy.** `valxel-tools-sdlc` is restored to its latest restorable time (minutes old) as
+   `valxel-rehearsal-sdlc`, in the same subnets and security group, encrypted with the same key,
+   with a password of the rehearsal's own. It's a plain RDS restore, so it takes 10 to 30 minutes.
+2. **The running release** starts against the copy: the API, then the worker for two minutes.
+3. **The proposed release** starts against it. Its schema changes run here, on real data, and the
+   report says how long the API took to start. Its worker runs the copy's queued work, writing
+   state the next step has to read.
+4. **The running release again**, against what the new one left: the rollback.
+5. **Delete the copy** and write the report (`valxel-platform-rehearsals-<account>`, kept 30
+   days), whether the steps passed or not.
+
+What keeps it contained:
+
+- Every image runs offline (`VALXEL_MODE=stub`, `VALXEL_DELIVERY=stub`, no keys), and the pod's
+  network reaches only DNS, the copy, the RDS and S3 APIs and the Pod Identity agent
+  (`gitops/apps/release-rehearsal/setup/network.yaml`). It can't comment on a pull request, call a
+  model or page anyone.
+- Flux reads only `releases.yaml` from Renovate's branch. Every manifest comes from main, applied
+  by an account that can only make the rehearsal's ConfigMaps and Job in `valxel-rehearsal`.
+- The pod's role restores, changes and deletes `valxel-rehearsal-*` databases and writes reports,
+  nothing else. The report holds step results and the SQL that changed, no data from the copy.
+
+**Reading it.** The `rehearsal` check waits for the report (up to 110 minutes) and puts it in the
+run's summary. A rehearsal runs once per pair of releases: main's images and the PR's. If main moves,
+the cluster rehearses the new pair and the check follows it. A failing check names the step and its
+error. The pod's logs have the rest:
+
+```sh
+kubectl -n valxel-rehearsal logs job/release-rehearsal --all-containers
+flux get kustomizations release-rehearsal        # applied?
+flux get sources git release-candidate           # Renovate's branch found? (not ready when there's no PR)
+```
+
+**Rehearse again** (for example after a flaky run): `kubectl -n valxel-rehearsal delete job
+release-rehearsal`, then `flux reconcile kustomization release-rehearsal --with-source`.
+
+**A revert isn't rehearsed.** Rolling back goes to images that already ran, and shouldn't wait
+for a copy; the check says so and passes.
+
+**If a copy is left behind** (the pod was killed before its sidecar could clean up), the next
+rehearsal deletes it first. To delete it by hand: `aws rds delete-db-instance --db-instance-identifier
+valxel-rehearsal-sdlc --skip-final-snapshot --delete-automated-backups`.
 
 ## Controllers
 

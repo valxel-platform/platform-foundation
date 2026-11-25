@@ -7,10 +7,15 @@
 
 With --cosign it prints one line per pinned image, "<image@digest> <repository URL>", for CI to
 check each signature with cosign against the repository's publish workflow.
+
+For the release rehearsal's check (.github/workflows/rehearsal.yml):
+  --rehearsal-key CURRENT CANDIDATE   the report's name for two releases.yaml files
+  --rehearsal-summary REPORT          a report, as markdown
 """
 
 from __future__ import annotations
 
+import json
 import re
 import sys
 from pathlib import Path
@@ -37,7 +42,50 @@ def releases(path: Path) -> dict[str, str]:
     return values
 
 
+def rehearsal():
+    """The rehearsal's own module, so the check and the rehearsal name a report the same way."""
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location(
+        "rehearsal", ROOT / "gitops" / "apps" / "release-rehearsal" / "run" / "rehearsal.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def summary(report: dict) -> str:
+    def short(image: str) -> str:
+        return image.rsplit("/", 1)[-1][:40]
+
+    lines = [f"### Release rehearsal: {'passed' if report['passed'] else 'failed'}", ""]
+    for name, image in sorted(report.get("candidate", {}).items()):
+        was = report.get("current", {}).get(name, "")
+        if was != image:
+            lines.append(f"- `{name}`: `{short(was)}` to `{short(image)}`")
+    lines.append(f"- Schema changed: {'yes' if report.get('schema_changed') else 'no'}")
+    for stmt in report.get("sql_added", [])[:10]:
+        lines.append(f"  - added: `{stmt[:150]}`")
+    for stmt in report.get("sql_removed", [])[:10]:
+        lines.append(f"  - no longer run: `{stmt[:150]}`")
+    lines += ["", "| Step | Result | Seconds | Detail |", "| --- | --- | --- | --- |"]
+    for step in report.get("steps", []):
+        detail = {k: v for k, v in step.items() if k not in ("step", "ok", "seconds")}
+        lines.append(f"| {step['step']} | {'ok' if step['ok'] else 'FAILED'} | {step.get('seconds', '')} | "
+                     f"{json.dumps(detail)[:300]} |")
+    for step in report.get("missing", []):
+        lines.append(f"| {step} | didn't run | | |")
+    lines.append(f"\nCopy deleted: {report.get('copy_deleted')}. Finished {report.get('finished_at')}.")
+    return "\n".join(lines)
+
+
 def main() -> int:
+    if sys.argv[1:2] == ["--rehearsal-key"]:
+        current, candidate = (Path(a).read_text() for a in sys.argv[2:4])
+        print(rehearsal().key(current, candidate))
+        return 0
+    if sys.argv[1:2] == ["--rehearsal-summary"]:
+        print(summary(json.loads(Path(sys.argv[2]).read_text())))
+        return 0
     errors, pins = [], []
     for manifest in sorted((ROOT / "gitops").rglob("*.yaml")):
         if manifest.name == "releases.yaml":

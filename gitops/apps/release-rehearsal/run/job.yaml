@@ -1,0 +1,200 @@
+# One rehearsal of a release (rehearsal.py says what each step does). The steps are init containers,
+# so they run in order and the first failure ends the pod; keep, a sidecar, deletes the copy and
+# writes the report whichever way it ends. The PR's check reads that report (.github/workflows/rehearsal.yml).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: release-rehearsal-env
+data:
+  AWS_REGION: "${region}"
+  REHEARSAL_BUCKET: "${rehearsal_bucket}"
+  REHEARSAL_SOURCE_HOST: "${db_sdlc_host}"
+  REHEARSAL_DATABASE: valxel_sdlc
+  REHEARSAL_INSTANCE_CLASS: db.t4g.small
+  REHEARSAL_WORKER_S: "120"
+  HOME: /work
+  PYTHONDONTWRITEBYTECODE: "1"
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: release-rehearsal
+spec:
+  backoffLimit: 0
+  activeDeadlineSeconds: 7200   # two hours; past it the pod ends, and keep reports what ran
+  template:
+    metadata:
+      labels:
+        app: release-rehearsal
+    spec:
+      serviceAccountName: release-rehearsal
+      restartPolicy: Never
+      terminationGracePeriodSeconds: 180   # keep's time to delete the copy and write the report
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      volumes:
+        - name: work
+          emptyDir: {}
+        - name: files
+          configMap:
+            name: release-rehearsal
+      initContainers:
+        - name: keep
+          image: CANDIDATE
+          restartPolicy: Always   # a sidecar: it outlives the steps, and ends with the pod
+          command: ["python", "/rehearsal/rehearsal.py", "keep"]
+          envFrom:
+            - configMapRef:
+                name: release-rehearsal-env
+          resources:
+            requests: {cpu: 20m, memory: 128Mi}
+            limits: {memory: 256Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: work
+              mountPath: /work
+            - name: files
+              mountPath: /rehearsal
+              readOnly: true
+        - name: sql-current
+          image: ${sdlc_tool_image}
+          command: ["python", "/rehearsal/rehearsal.py", "sql", "current"]
+          envFrom:
+            - configMapRef:
+                name: release-rehearsal-env
+          resources:
+            requests: {cpu: 20m, memory: 128Mi}
+            limits: {memory: 256Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: work
+              mountPath: /work
+            - name: files
+              mountPath: /rehearsal
+              readOnly: true
+        - name: sql-candidate
+          image: CANDIDATE
+          command: ["python", "/rehearsal/rehearsal.py", "sql", "candidate"]
+          envFrom:
+            - configMapRef:
+                name: release-rehearsal-env
+          resources:
+            requests: {cpu: 20m, memory: 128Mi}
+            limits: {memory: 256Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: work
+              mountPath: /work
+            - name: files
+              mountPath: /rehearsal
+              readOnly: true
+        - name: copy
+          image: CANDIDATE
+          command: ["python", "/rehearsal/rehearsal.py", "copy"]
+          envFrom:
+            - configMapRef:
+                name: release-rehearsal-env
+          resources:
+            requests: {cpu: 500m, memory: 1Gi}
+            limits: {memory: 2Gi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: work
+              mountPath: /work
+            - name: files
+              mountPath: /rehearsal
+              readOnly: true
+        - name: smoke-current
+          image: ${sdlc_tool_image}
+          command: ["python", "/rehearsal/rehearsal.py", "smoke", "current"]
+          envFrom:
+            - configMapRef:
+                name: release-rehearsal-env
+          resources:
+            requests: {cpu: 500m, memory: 1Gi}
+            limits: {memory: 2Gi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: work
+              mountPath: /work
+            - name: files
+              mountPath: /rehearsal
+              readOnly: true
+        - name: smoke-candidate
+          image: CANDIDATE
+          command: ["python", "/rehearsal/rehearsal.py", "smoke", "candidate"]
+          envFrom:
+            - configMapRef:
+                name: release-rehearsal-env
+          resources:
+            requests: {cpu: 500m, memory: 1Gi}
+            limits: {memory: 2Gi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: work
+              mountPath: /work
+            - name: files
+              mountPath: /rehearsal
+              readOnly: true
+        - name: smoke-current-again
+          image: ${sdlc_tool_image}
+          command: ["python", "/rehearsal/rehearsal.py", "smoke", "current-again"]
+          envFrom:
+            - configMapRef:
+                name: release-rehearsal-env
+          resources:
+            requests: {cpu: 500m, memory: 1Gi}
+            limits: {memory: 2Gi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: work
+              mountPath: /work
+            - name: files
+              mountPath: /rehearsal
+              readOnly: true
+      containers:
+        - name: done
+          image: CANDIDATE
+          command: ["python", "/rehearsal/rehearsal.py", "done"]
+          envFrom:
+            - configMapRef:
+                name: release-rehearsal-env
+          resources:
+            requests: {cpu: 20m, memory: 128Mi}
+            limits: {memory: 256Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: work
+              mountPath: /work
+            - name: files
+              mountPath: /rehearsal
+              readOnly: true
