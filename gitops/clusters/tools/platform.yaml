@@ -191,7 +191,7 @@ spec:
   retryInterval: 2m
   timeout: 10m
   prune: true
-  wait: false
+  wait: true      # a rollout that doesn't become healthy marks this Kustomization failed
   sourceRef:
     kind: GitRepository
     name: platform
@@ -203,6 +203,8 @@ spec:
     substituteFrom:
       - kind: ConfigMap
         name: cluster-vars
+      - kind: ConfigMap
+        name: releases   # the pinned images (releases.yaml)
 ---
 # Traces of agents' work: the OTel collector and the self-hosted Langfuse (docs/agent-observability.md).
 apiVersion: kustomize.toolkit.fluxcd.io/v1
@@ -253,6 +255,8 @@ spec:
     substituteFrom:
       - kind: ConfigMap
         name: cluster-vars
+      - kind: ConfigMap
+        name: releases   # the pinned images (releases.yaml)
 ---
 # The platform's audit records: the audit Kafka and ss-audit-sink (docs/audit.md).
 apiVersion: kustomize.toolkit.fluxcd.io/v1
@@ -277,6 +281,8 @@ spec:
     substituteFrom:
       - kind: ConfigMap
         name: cluster-vars
+      - kind: ConfigMap
+        name: releases   # the pinned images (releases.yaml)
 ---
 # The LLM gateway the SDLC tool and its agent sessions call models through (docs/llm-gateway.md).
 apiVersion: kustomize.toolkit.fluxcd.io/v1
@@ -301,3 +307,5 @@ spec:
     substituteFrom:
       - kind: ConfigMap
         name: cluster-vars
+      - kind: ConfigMap
+        name: releases   # the pinned images (releases.yaml)

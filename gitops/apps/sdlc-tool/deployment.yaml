@@ -18,9 +18,14 @@ spec:
   selector:
     matchLabels:
       app: valxel-sdlc
+  # A new image replaces a replica only once its replacement is ready, so an image that doesn't
+  # start never takes the old ones down. Past the deadline the rollout reports failed, and so does
+  # the sdlc-tool Kustomization (wait: true); revert the release to roll back.
   strategy:
     rollingUpdate:
       maxUnavailable: 0
+      maxSurge: 1
+  progressDeadlineSeconds: 300
   template:
     metadata:
       labels:
@@ -43,7 +48,7 @@ spec:
               app: valxel-sdlc
       containers:
         - name: tool
-          image: ghcr.io/valxel-platform/agentic-sdlc:${sdlc_tool_version:=main}
+          image: ${sdlc_tool_image}
           ports:
             - name: http
               containerPort: 8080
@@ -116,6 +121,11 @@ spec:
   selector:
     matchLabels:
       app: valxel-sdlc-worker
+  strategy:                   # as the API's: the old workers stay until the new ones are ready
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  progressDeadlineSeconds: 300
   template:
     metadata:
       labels:
@@ -140,7 +150,7 @@ spec:
               app: valxel-sdlc-worker
       containers:
         - name: tool
-          image: ghcr.io/valxel-platform/agentic-sdlc:${sdlc_tool_version:=main}
+          image: ${sdlc_tool_image}
           command: ["valxel", "worker"]
           ports:
             - name: health

@@ -1,0 +1,21 @@
+# The images this cluster runs, each pinned by digest (docs/runbooks/upgrades.md). The
+# Kustomizations that run them substitute these values (${sdlc_tool_image}, ...), so the image can't
+# change under the cluster: what runs is what this file says, and git's history is the release
+# history.
+#
+# Upgrade: Renovate opens a PR when an image's tag (main) publishes a new digest; merge it and Flux
+# rolls the new digest out within its interval. Roll back: revert that PR.
+# scripts/check-releases.py (CI) rejects an image without a digest, and checks each digest is
+# signed by its repository's publish workflow.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: releases
+  namespace: flux-system
+data:
+  # agentic-sdlc b28348d (2026-11-24): the tool, its workers and its agent sessions
+  sdlc_tool_image: ghcr.io/valxel-platform/agentic-sdlc:main@sha256:c79b4b15a29be914f18823515fc27d806a91720be57d30cb6117c8aa3b5dd5df
+  # ss-llm-gateway b7a0c00 (2026-11-24)
+  llm_gateway_image: ghcr.io/valxel-shared-services/ss-llm-gateway:main@sha256:13050891d104bd23b8754d18ddc9dbb3abf693e405a2edb8df47d25892ddec64
+  # ss-audit-sink 0011cdf (2026-11-24)
+  audit_sink_image: ghcr.io/valxel-shared-services/ss-audit-sink:main@sha256:9a9bbe1b3f8e65cdd20b2c779a386aee5a3a5d9b6e6fae0ed2f54be43c5f62d9

@@ -15,8 +15,8 @@ databases = {
 }
 monthly_budget_usd = 400
 
-# Extra values the gitops/ manifests substitute; sdlc_tool_version pins the tool's image tag.
+# Extra values the gitops/ manifests substitute. Images aren't here: gitops/clusters/tools/releases.yaml
+# pins them by digest.
 cluster_vars = {
   control_plane_domain = "tools.valxel.com"
-  sdlc_tool_version    = "main"
 }
