@@ -1,0 +1,8 @@
+# After a release is deployed and its rollout is healthy: is it working? agentic-sdlc's post-deploy
+# check (valxel_sdlc/post_deploy.py) as a Job, run by the sdlc-tool-post-deploy Kustomization once
+# sdlc-tool, llm-gateway and audit are ready (gitops/clusters/tools/platform.yaml).
+# docs/runbooks/upgrades.md#after-deploying
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - job.yaml

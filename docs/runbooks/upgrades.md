@@ -121,7 +121,35 @@ deletes it first. By hand: `aws rds delete-db-instance --db-instance-identifier 
 --skip-final-snapshot --delete-automated-backups`, `gcloud sql instances delete valxel-rehearsal-sdlc`,
 or `az postgres flexible-server delete --name valxel-rehearsal-sdlc --resource-group <the tool's>`.
 
-## Controllers
+## After deploying
+
+Once a release's rollout is healthy (the `sdlc-tool`, `llm-gateway` and `audit` Kustomizations are
+ready), the `sdlc-tool-post-deploy` Kustomization runs agentic-sdlc's post-deploy check
+(`valxel post-deploy`) as a Job in `valxel-sdlc`, as the tool. For 15 minutes it:
+
+- probes, every minute, changing nothing: `/api/healthz` answers from the release's image
+  (`VALXEL_IMAGE`) in the configured strict mode, the watcher's housekeeping isn't stale, the web
+  app loads, and every worker pod (`valxel-sdlc-worker`, a headless Service) is healthy on the new
+  image. A probe failing twice in a row ends it early.
+- judges the window on the tool's own alert thresholds: the API's 5xx ratio, failed agent sessions,
+  the oldest queued run's wait, the audit backlog. They count only with enough traffic; a quiet
+  window passes on the probes.
+
+It marks the commit on main that deployed the release with a `valxel/post-deploy` status. If the
+check fails, the status says why, the Kustomization turns not ready, and the tool opens a revert PR
+on `release/revert` putting back the pins from before. Nothing is rolled back until a person merges
+it; if the failure isn't the release's, close it.
+
+The upgrade isn't canaried: there isn't enough traffic for a canary's numbers to mean much, the
+rehearsal has already run the release against a copy of production's data, and the gateway and the
+audit sink run one replica each. Revisit when the tool serves enough traffic to judge a slice of it.
+
+```sh
+kubectl -n valxel-sdlc logs job/post-deploy          # what it found
+flux get kustomizations sdlc-tool-post-deploy
+# check again (it runs once per release): delete the Job, then reconcile
+kubectl -n valxel-sdlc delete job post-deploy && flux reconcile kustomization sdlc-tool-post-deploy
+```
 
 cert-manager, External Secrets, Karpenter, Istio, Cilium, kgateway, Crossplane and Strimzi are
 HelmReleases with `crds: CreateReplace` and three retries; a failed upgrade rolls back. So are
