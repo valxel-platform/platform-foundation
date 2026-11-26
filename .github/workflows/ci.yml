@@ -62,6 +62,8 @@ jobs:
         run: scripts/validate-gitops.sh
       - name: Our images are pinned by digest (releases.yaml)
         run: python3 scripts/check-releases.py
+      - name: The release rehearsal's script
+        run: python3 scripts/test-rehearsal.py
       - name: Agent sessions' network policy matches egress.yaml
         run: python3 scripts/egress-policy.py --check
       - name: Scripts

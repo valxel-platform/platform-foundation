@@ -1,0 +1,19 @@
+# Google Cloud: a Cloud SQL clone, the report in Cloud Storage. The pods act as the
+# ${rehearsal_identity} service account through GKE Workload Identity: roles/cloudsql.admin on the
+# project (clone, set the copy's password, delete it) and roles/storage.objectCreator on the
+# report bucket.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../base
+  - network.yaml
+patches:
+  - target:
+      kind: ServiceAccount
+      name: release-rehearsal
+      namespace: valxel-rehearsal
+    patch: |
+      - op: add
+        path: /metadata/annotations
+        value:
+          iam.gke.io/gcp-service-account: ${rehearsal_identity}

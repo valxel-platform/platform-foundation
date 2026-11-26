@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: valxel-rehearsal
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/enforce-version: latest
+---
+# The rehearsal's pods. Their cloud identity (each cloud's directory): one that copies the tool's
+# database, changes and deletes valxel-rehearsal-* copies, and writes reports, and nothing else.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: release-rehearsal
+  namespace: valxel-rehearsal

@@ -7,10 +7,15 @@
 
 With --cosign it prints one line per pinned image, "<image@digest> <repository URL>", for CI to
 check each signature with cosign against the repository's publish workflow.
+
+For the release rehearsal's check (.github/workflows/rehearsal.yml):
+  --rehearsal-key CURRENT CANDIDATE   the report's name for two releases.yaml files
+  --rehearsal-summary REPORT          a report, as markdown
 """
 
 from __future__ import annotations
 
+import json
 import re
 import sys
 from pathlib import Path
@@ -25,8 +30,12 @@ PINNED = re.compile(
 
 def releases(path: Path) -> dict[str, str]:
     """The data of a releases.yaml ConfigMap: `  key: value` lines under `data:`."""
+    return releases_text(path.read_text())
+
+
+def releases_text(text: str) -> dict[str, str]:
     values, in_data = {}, False
-    for line in path.read_text().splitlines():
+    for line in text.splitlines():
         if line.startswith("data:"):
             in_data = True
         elif in_data and re.match(r"^  [a-z_]+:", line):
@@ -37,7 +46,51 @@ def releases(path: Path) -> dict[str, str]:
     return values
 
 
+def rehearsal_key(current: str, candidate: str) -> str:
+    """A rehearsal report's name: the images running and the images proposed. The same as
+    agentic-sdlc's valxel_sdlc.rehearsal.key, which names the report it writes; both repos' tests
+    hold the same value for the same pins."""
+    import hashlib
+
+    def canon(text: str) -> str:
+        return "\n".join(f"{k}={v}" for k, v in sorted(releases_text(text).items()))
+
+    return hashlib.sha256(f"{canon(current)}\n--\n{canon(candidate)}".encode()).hexdigest()[:32]
+
+
+def summary(report: dict) -> str:
+    def short(image: str) -> str:
+        return image.rsplit("/", 1)[-1][:40]
+
+    lines = [f"### Release rehearsal: {'passed' if report['passed'] else 'failed'}", ""]
+    for name, image in sorted(report.get("candidate", {}).items()):
+        was = report.get("current", {}).get(name, "")
+        if was != image:
+            lines.append(f"- `{name}`: `{short(was)}` to `{short(image)}`")
+    lines.append(f"- Schema changed: {'yes' if report.get('schema_changed') else 'no'}")
+    for stmt in report.get("sql_added", [])[:10]:
+        lines.append(f"  - added: `{stmt[:150]}`")
+    for stmt in report.get("sql_removed", [])[:10]:
+        lines.append(f"  - no longer run: `{stmt[:150]}`")
+    lines += ["", "| Step | Result | Seconds | Detail |", "| --- | --- | --- | --- |"]
+    for step in report.get("steps", []):
+        detail = {k: v for k, v in step.items() if k not in ("step", "ok", "seconds")}
+        lines.append(f"| {step['step']} | {'ok' if step['ok'] else 'FAILED'} | {step.get('seconds', '')} | "
+                     f"{json.dumps(detail)[:300]} |")
+    for step in report.get("missing", []):
+        lines.append(f"| {step} | didn't run | | |")
+    lines.append(f"\nCopy deleted: {report.get('copy_deleted')}. Finished {report.get('finished_at')}.")
+    return "\n".join(lines)
+
+
 def main() -> int:
+    if sys.argv[1:2] == ["--rehearsal-key"]:
+        current, candidate = (Path(a).read_text() for a in sys.argv[2:4])
+        print(rehearsal_key(current, candidate))
+        return 0
+    if sys.argv[1:2] == ["--rehearsal-summary"]:
+        print(summary(json.loads(Path(sys.argv[2]).read_text())))
+        return 0
     errors, pins = [], []
     for manifest in sorted((ROOT / "gitops").rglob("*.yaml")):
         if manifest.name == "releases.yaml":

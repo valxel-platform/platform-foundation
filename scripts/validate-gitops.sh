@@ -34,9 +34,17 @@ sys.stdout.write(re.sub(r"\$\{([a-z_][a-z0-9_]*)(:=([^}]*))?\}", sub, sys.stdin.
 ' "$here/sample-cluster-vars.env" "$root/gitops/clusters/tools/releases.yaml"
 }
 
+# In the cluster, the release rehearsal's candidate is the release branch's releases.yaml, which Flux
+# puts at release-candidate/ (gitops/apps/release-rehearsal); here main's stands in.
+if [ ! -e "$root/release-candidate" ]; then
+  mkdir "$root/release-candidate"
+  cp "$root/gitops/clusters/tools/releases.yaml" "$root/release-candidate/"
+  trap 'rm -rf "$root/release-candidate"' EXIT
+fi
+
 status=0
 while read -r dir; do
-  if ! rendered=$(kustomize build "$dir" | substitute); then
+  if ! rendered=$(kustomize build --load-restrictor LoadRestrictionsNone "$dir" | substitute); then
     echo "FAIL build: $dir"; status=1; continue
   fi
   if ! printf '%s\n' "$rendered" | kubeconform -strict -summary -ignore-missing-schemas \

@@ -1,0 +1,35 @@
+# One rehearsal: main's images (${sdlc_tool_image}, Flux's substitution of main's releases.yaml)
+# against the candidate's (the releases ConfigMap below, from the release branch, copied into the
+# Job with replacements). Flux applies this as release-rehearsal-applier (../setup/rbac.yaml).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: valxel-rehearsal
+resources:
+  - job.yaml
+  # The candidate's pins. In the cluster, release-candidate/ is the release branch's copy
+  # (../setup/flux.yaml); scripts/validate-gitops.sh puts main's there to check this builds.
+  - ../../../../release-candidate/releases.yaml
+configMapGenerator:
+  - name: release-rehearsal
+    files:
+      - current.yaml=../../../clusters/tools/releases.yaml
+      - candidate.yaml=../../../../release-candidate/releases.yaml
+    options:
+      annotations:
+        kustomize.toolkit.fluxcd.io/substitute: disabled
+replacements:
+  - source:
+      kind: ConfigMap
+      name: releases
+      fieldPath: data.sdlc_tool_image
+    targets:
+      - select:
+          kind: Job
+          name: release-rehearsal
+        fieldPaths:
+          - spec.template.spec.initContainers.[name=serve].image
+          - spec.template.spec.initContainers.[name=install].image
+          - spec.template.spec.initContainers.[name=sql-candidate].image
+          - spec.template.spec.initContainers.[name=copy].image
+          - spec.template.spec.initContainers.[name=smoke-candidate].image
+          - spec.template.spec.containers.[name=done].image

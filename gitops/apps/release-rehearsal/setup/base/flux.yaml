@@ -1,0 +1,61 @@
+# The release branch, only its releases.yaml: the images the SDLC tool proposes (agentic-sdlc
+# release_proposals). Until it opens a release PR the branch doesn't exist, and this source says so
+# (not ready); that's expected.
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: GitRepository
+metadata:
+  name: release-candidate
+  namespace: flux-system
+spec:
+  interval: 5m
+  url: https://github.com/valxel-platform/platform-foundation
+  ref:
+    branch: release/valxel-images
+  ignore: |
+    /*
+    !/gitops/clusters/tools/releases.yaml
+---
+# main, with the candidate's releases.yaml beside it at release-candidate/: every manifest a
+# rehearsal applies comes from main, and the branch only says which images to run.
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: GitRepository
+metadata:
+  name: release-rehearsal
+  namespace: flux-system
+spec:
+  interval: 5m
+  url: https://github.com/valxel-platform/platform-foundation
+  ref:
+    branch: main
+  include:
+    - repository:
+        name: release-candidate
+      fromPath: gitops/clusters/tools
+      toPath: release-candidate
+---
+# A rehearsal per pair of releases: when main's images or the candidate's change, the Job's spec
+# changes, and force recreates it, which starts a new one.
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: release-rehearsal
+  namespace: flux-system
+spec:
+  interval: 10m
+  retryInterval: 5m
+  timeout: 5m
+  prune: true
+  force: true
+  wait: false      # a rehearsal takes most of an hour; its result is its report (PR check)
+  serviceAccountName: release-rehearsal-applier
+  targetNamespace: valxel-rehearsal
+  sourceRef:
+    kind: GitRepository
+    name: release-rehearsal
+  path: ./gitops/apps/release-rehearsal/run
+  postBuild:
+    substituteFrom:
+      - kind: ConfigMap
+        name: cluster-vars
+      - kind: ConfigMap
+        name: releases   # main's pinned images: what's running

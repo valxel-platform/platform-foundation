@@ -1,0 +1,45 @@
+# AWS. Nothing comes in. Out: DNS, the copy of the tool's database (valxel-rehearsal-sdlc), the RDS
+# API that makes and deletes it, S3 for the report, and the Pod Identity agent. The tool's images run
+# here with their integrations offline; this is what keeps a copy of production's data from going
+# anywhere else, and keeps a rehearsal from acting on GitHub, a model provider or anyone's pager.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: release-rehearsal
+  namespace: valxel-rehearsal
+spec:
+  endpointSelector: {}
+  ingress: []
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: ANY
+          rules:
+            dns:
+              - matchPattern: "*"
+    - toFQDNs:
+        - matchPattern: "valxel-rehearsal-sdlc.*.${region}.rds.amazonaws.com"
+      toPorts:
+        - ports:
+            - port: "5432"
+              protocol: TCP
+    - toFQDNs:
+        - matchName: rds.${region}.amazonaws.com
+        - matchName: s3.${region}.amazonaws.com
+        - matchName: ${rehearsal_bucket}.s3.${region}.amazonaws.com
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
+    # The EKS Pod Identity agent, on each node.
+    - toCIDR:
+        - 169.254.170.23/32
+      toPorts:
+        - ports:
+            - port: "80"
+              protocol: TCP

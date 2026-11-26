@@ -1,0 +1,34 @@
+# Flux applies run/ as this account, which can only make the rehearsal's ConfigMaps and Job in its
+# namespace: whatever is on the release branch, it can't reach past them.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: release-rehearsal-applier
+  namespace: flux-system
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: release-rehearsal-applier
+  namespace: valxel-rehearsal
+rules:
+  - apiGroups: [""]
+    resources: ["configmaps"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+  - apiGroups: ["batch"]
+    resources: ["jobs"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: release-rehearsal-applier
+  namespace: valxel-rehearsal
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: release-rehearsal-applier
+subjects:
+  - kind: ServiceAccount
+    name: release-rehearsal-applier
+    namespace: flux-system

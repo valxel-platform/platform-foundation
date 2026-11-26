@@ -1,0 +1,43 @@
+# Google Cloud. Nothing comes in. Out: DNS, the clone's private IP in the Cloud SQL range
+# (${rehearsal_database_cidr}), the Cloud SQL Admin and Cloud Storage APIs, and the GKE metadata
+# server that hands out Workload Identity's tokens.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: release-rehearsal
+  namespace: valxel-rehearsal
+spec:
+  endpointSelector: {}
+  ingress: []
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: ANY
+          rules:
+            dns:
+              - matchPattern: "*"
+    - toCIDR:
+        - ${rehearsal_database_cidr}
+      toPorts:
+        - ports:
+            - port: "5432"
+              protocol: TCP
+    - toFQDNs:
+        - matchName: sqladmin.googleapis.com
+        - matchName: storage.googleapis.com
+        - matchName: oauth2.googleapis.com
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
+    - toCIDR:
+        - 169.254.169.254/32
+      toPorts:
+        - ports:
+            - port: "80"
+              protocol: TCP
