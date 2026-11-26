@@ -23,6 +23,10 @@ data:
   VALXEL_TRACE_URL: "https://langfuse.${domain}/project/valxel/traces/{trace_id}"
   # Real work: its traces go to Langfuse's valxel project. Eval replays set "test" themselves.
   VALXEL_TRACE_ENVIRONMENT: "production"
+  # The image this deployment runs (releases.yaml): /healthz says it, and the post-deploy check
+  # (gitops/apps/sdlc-tool-post-deploy) expects every replica to run it.
+  VALXEL_IMAGE: "${sdlc_tool_image}"
+  VALXEL_POST_DEPLOY_WORKERS: "valxel-sdlc-worker:8082"
   # Pull requests to the tool's config are replayed against past work (valxel / evals);
   # each run's datasets and scores go to Langfuse.
   VALXEL_CONFIG_REPO: "valxel-platform/sdlc-config"

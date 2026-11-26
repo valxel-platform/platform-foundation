@@ -231,6 +231,36 @@ spec:
       - kind: ConfigMap
         name: cluster-vars
 ---
+# After a release is deployed: once the tool, the gateway and the audit sink have rolled out healthy,
+# watch the release for 15 minutes and propose the revert if it fails (docs/runbooks/upgrades.md).
+# A new pin makes a new Job (force); wait marks this Kustomization failed when the check fails.
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: sdlc-tool-post-deploy
+  namespace: flux-system
+spec:
+  interval: 30m
+  retryInterval: 5m
+  timeout: 30m
+  prune: true
+  force: true
+  wait: true
+  sourceRef:
+    kind: GitRepository
+    name: platform
+  path: ./gitops/apps/sdlc-tool-post-deploy
+  dependsOn:
+    - name: sdlc-tool
+    - name: llm-gateway
+    - name: audit
+  postBuild:
+    substituteFrom:
+      - kind: ConfigMap
+        name: cluster-vars
+      - kind: ConfigMap
+        name: releases   # the pinned images (releases.yaml)
+---
 # Traces of agents' work: the OTel collector and the self-hosted Langfuse (docs/agent-observability.md).
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization

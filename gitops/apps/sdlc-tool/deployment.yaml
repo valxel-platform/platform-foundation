@@ -255,3 +255,19 @@ spec:
     - backendRefs:
         - name: valxel-sdlc
           port: 8080
+---
+# Every ready worker pod's address, for the post-deploy check to probe each one's /healthz
+# (gitops/apps/sdlc-tool-post-deploy). Nothing else uses it.
+apiVersion: v1
+kind: Service
+metadata:
+  name: valxel-sdlc-worker
+  namespace: valxel-sdlc
+spec:
+  clusterIP: None
+  selector:
+    app: valxel-sdlc-worker
+  ports:
+    - name: health
+      port: 8082
+

@@ -1,0 +1,81 @@
+# Watches the release for 15 minutes with probes that change nothing and the tool's own alert
+# thresholds; marks the commit that deployed it valxel/post-deploy; if it fails, opens a revert PR
+# (release/revert) for a person to merge. It runs as the tool (its account, settings and GitHub App)
+# because it reads the tool's counters and proposes through the tool's GitHub App.
+#
+# One Job per release: RELEASE names every pinned image, so a new pin changes the Job's spec and
+# Flux (force) makes a new one. A failed Job stays failed until the next release; to check again,
+# delete it and reconcile (docs/runbooks/upgrades.md#after-deploying).
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: post-deploy
+  namespace: valxel-sdlc
+spec:
+  backoffLimit: 0
+  activeDeadlineSeconds: 2400   # the 15-minute window, and the tool's start
+  template:
+    metadata:
+      labels:
+        app: valxel-sdlc-post-deploy
+    spec:
+      serviceAccountName: valxel-sdlc
+      restartPolicy: Never
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: check
+          image: ${sdlc_tool_image}
+          command: ["valxel", "post-deploy"]
+          envFrom:
+            - configMapRef:
+                name: sdlc-settings
+          env:
+            - name: VALXEL_PROCESS
+              value: post-deploy
+            - name: RELEASE
+              value: "${sdlc_tool_image} ${llm_gateway_image} ${audit_sink_image}"
+          volumeMounts:
+            - name: secrets
+              mountPath: /var/run/valxel-secrets
+              readOnly: true
+            - name: github-app
+              mountPath: /var/run/github-app
+              readOnly: true
+            - name: artifacts
+              mountPath: /app/.artifacts
+          resources:
+            requests:
+              cpu: 100m
+              memory: 512Mi
+            limits:
+              memory: 1Gi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+      volumes:
+        - name: secrets
+          projected:
+            defaultMode: 0440
+            sources:
+              - secret:
+                  name: sdlc-env
+              - secret:
+                  name: sdlc-langfuse
+              - secret:
+                  name: sdlc-database
+              - secret:
+                  name: sdlc-llm-gateway
+                  optional: true
+        - name: github-app
+          secret:
+            secretName: sdlc-github-app
+        - name: artifacts
+          persistentVolumeClaim:
+            claimName: sdlc-artifacts
