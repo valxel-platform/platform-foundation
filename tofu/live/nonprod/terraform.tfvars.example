@@ -8,6 +8,7 @@ admin_role_arns = {
 }
 databases = {
   keycloak = { database = "keycloak", instance_class = "db.t4g.micro" }
+  mlflow   = { database = "mlflow", instance_class = "db.t4g.micro" } # agent traces, experiments (gitops/apps/mlflow)
 }
 tool_role_arn      = "arn:aws:iam::<tools account>:role/valxel-valxel-platform-sdlc-tool"
 grafana_role_arn   = "arn:aws:iam::<tools account>:role/valxel-valxel-platform-grafana"
