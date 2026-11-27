@@ -1,0 +1,204 @@
+# Ordered: sources, CRDs, controllers, their configuration, then what runs on them. Each step waits
+# for the one before to be healthy, so a fresh cluster converges without hand-holding. Paths choose
+# the cloud by ${cloud_provider} (cluster-vars, written by OpenTofu).
+#
+# Where charts and the catalog come from: the shared chart repositories and this cloud's catalog files.
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: sources
+  namespace: flux-system
+spec:
+  interval: 30m
+  retryInterval: 2m
+  timeout: 15m
+  prune: true
+  wait: false
+  sourceRef:
+    kind: GitRepository
+    name: platform
+  path: ./gitops/product-plane/${cloud_provider}/sources
+  postBuild:
+    substituteFrom:
+      - kind: ConfigMap
+        name: cluster-vars
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: gateway-api
+  namespace: flux-system
+spec:
+  interval: 30m
+  retryInterval: 2m
+  timeout: 15m
+  prune: true
+  wait: true
+  sourceRef:
+    kind: GitRepository
+    name: gateway-api
+  path: ./config/crd/experimental
+  dependsOn:
+    - name: sources
+---
+# cert-manager, External Secrets, Crossplane, Istio ambient and kgateway, each bound to its cloud identity.
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: controllers
+  namespace: flux-system
+spec:
+  interval: 30m
+  retryInterval: 2m
+  timeout: 15m
+  prune: true
+  wait: true
+  sourceRef:
+    kind: GitRepository
+    name: platform
+  path: ./gitops/product-plane/${cloud_provider}/controllers
+  dependsOn:
+    - name: sources
+    - name: gateway-api
+  postBuild:
+    substituteFrom:
+      - kind: ConfigMap
+        name: cluster-vars
+---
+# Certificate issuers (DNS-01 in the plane's zone) and the secret store named `default`.
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: configs
+  namespace: flux-system
+spec:
+  interval: 30m
+  retryInterval: 2m
+  timeout: 15m
+  prune: true
+  wait: true
+  sourceRef:
+    kind: GitRepository
+    name: platform
+  path: ./gitops/product-plane/${cloud_provider}/configs
+  dependsOn:
+    - name: controllers
+  postBuild:
+    substituteFrom:
+      - kind: ConfigMap
+        name: cluster-vars
+---
+# The catalog: this cloud's Crossplane providers and the functions, then its APIs once their CRDs exist.
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: crossplane-packages
+  namespace: flux-system
+spec:
+  interval: 30m
+  retryInterval: 2m
+  timeout: 15m
+  prune: true
+  wait: true
+  sourceRef:
+    kind: GitRepository
+    name: platform
+  path: ./gitops/product-plane/${cloud_provider}/catalog/packages
+  dependsOn:
+    - name: controllers
+  postBuild:
+    substituteFrom:
+      - kind: ConfigMap
+        name: cluster-vars
+---
+# The providers' credentials (Workload Identity, no key) and what the Compositions read about this project or subscription.
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: crossplane-config
+  namespace: flux-system
+spec:
+  interval: 30m
+  retryInterval: 2m
+  timeout: 15m
+  prune: true
+  wait: true
+  sourceRef:
+    kind: GitRepository
+    name: platform
+  path: ./gitops/product-plane/${cloud_provider}/crossplane-config
+  dependsOn:
+    - name: crossplane-packages
+  postBuild:
+    substituteFrom:
+      - kind: ConfigMap
+        name: cluster-vars
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: crossplane-apis
+  namespace: flux-system
+spec:
+  interval: 30m
+  retryInterval: 2m
+  timeout: 15m
+  prune: true
+  wait: true
+  sourceRef:
+    kind: GitRepository
+    name: platform
+  path: ./gitops/product-plane/${cloud_provider}/catalog/apis
+  dependsOn:
+    - name: crossplane-packages
+    - name: crossplane-config
+  postBuild:
+    substituteFrom:
+      - kind: ConfigMap
+        name: cluster-vars
+---
+# The db-logins controller (VX-20): each product database's IAM or Entra admin, with no password.
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: db-logins
+  namespace: flux-system
+spec:
+  interval: 30m
+  retryInterval: 2m
+  timeout: 15m
+  prune: true
+  wait: true
+  sourceRef:
+    kind: GitRepository
+    name: platform
+  path: ./gitops/product-plane/${cloud_provider}/catalog/db-logins
+  dependsOn:
+    - name: crossplane-apis
+  postBuild:
+    substituteFrom:
+      - kind: ConfigMap
+        name: cluster-vars
+---
+# OpenChoreo's data plane: its agent dials the control plane; the SDLC tool registers it.
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: openchoreo-data-plane
+  namespace: flux-system
+spec:
+  interval: 30m
+  retryInterval: 2m
+  timeout: 15m
+  prune: true
+  wait: true
+  sourceRef:
+    kind: GitRepository
+    name: platform
+  path: ./gitops/product-plane/${cloud_provider}/data-plane
+  dependsOn:
+    - name: configs
+  postBuild:
+    substituteFrom:
+      - kind: ConfigMap
+        name: cluster-vars

@@ -1,0 +1,11 @@
+# The Google providers sign in as the connect template's valxel-crossplane service account through
+# Workload Identity (the provider-gcp Kubernetes service account is bound to it): no key anywhere.
+# Namespaced resources use the ClusterProviderConfig named default.
+apiVersion: gcp.m.upbound.io/v1beta1
+kind: ClusterProviderConfig
+metadata:
+  name: default
+spec:
+  projectID: ${project}
+  credentials:
+    source: InjectedIdentity

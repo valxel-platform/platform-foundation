@@ -1,0 +1,10 @@
+# Providers come from the image's mirror only: a run never reaches a registry.
+provider_installation {
+  filesystem_mirror {
+    path    = "/providers"
+    include = ["registry.opentofu.org/*/*"]
+  }
+  direct {
+    exclude = ["registry.opentofu.org/*/*"]
+  }
+}

@@ -1,0 +1,13 @@
+# The Azure providers sign in as the connect template's valxel-crossplane identity through Workload
+# Identity (the token AKS projects into their pods): no secret anywhere. Namespaced resources use the
+# ClusterProviderConfig named default.
+apiVersion: azure.m.upbound.io/v1beta1
+kind: ClusterProviderConfig
+metadata:
+  name: default
+spec:
+  clientID: ${crossplane_client_id}
+  tenantID: ${tenant_id}
+  subscriptionID: ${subscription}
+  credentials:
+    source: OIDCTokenFile

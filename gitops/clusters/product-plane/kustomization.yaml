@@ -1,0 +1,7 @@
+# A product's own data plane on Google Cloud or Azure (tofu/modules/gcp-data-plane,
+# azure-data-plane): what Flux's root Kustomization applies, in order (platform.yaml). The cloud's
+# own manifests are under gitops/product-plane/${cloud_provider}.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - platform.yaml

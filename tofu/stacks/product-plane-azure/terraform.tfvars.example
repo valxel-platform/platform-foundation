@@ -1,0 +1,11 @@
+# What the SDLC tool writes (as terraform.tfvars.json) for CLN's non-production plane.
+location             = "eastus2"
+zones                = ["1"]
+name                 = "cln-nonprod"
+product              = "cln"
+env                  = "nonprod"
+domain               = "cln-nonprod.example.com"
+control_plane_domain = "platform.valxel.example"
+acme_email           = "platform@example.com"
+nodes                = { min = 1, max = 10, spot = true }
+admin_cidrs          = { valxel = "203.0.113.10/32" }

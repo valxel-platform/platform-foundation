@@ -1,0 +1,15 @@
+# OpenChoreo's data plane (gitops/openchoreo/data-plane), with this plane's ID and the cloud's load
+# balancer for the gateway in place of AWS's NLB.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../../openchoreo/data-plane
+patches:
+  - target: { kind: HelmRelease, name: openchoreo-data-plane }
+    patch: |
+      - op: replace
+        path: /spec/values/clusterAgent/planeID
+        value: ${plane_id}
+      - op: replace
+        path: /spec/values/gateway/infrastructure/annotations
+        value: {}

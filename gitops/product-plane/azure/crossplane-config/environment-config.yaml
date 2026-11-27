@@ -1,0 +1,30 @@
+# What the catalog's azure/ Compositions read about this plane (platform-resources
+# azure/environment-config.yaml documents each field), filled from cluster-vars.
+apiVersion: apiextensions.crossplane.io/v1beta1
+kind: EnvironmentConfig
+metadata:
+  name: valxel-azure
+data:
+  subscription: ${subscription}
+  location: ${location}
+  resourceGroup: ${resource_group}
+  environment: ${env}
+  namePrefix: vx
+  keyVaultKeyId: ${key_vault_key_id}
+  cmkIdentityId: ${cmk_identity_id}
+  oidcIssuer: ${oidc_issuer}
+  tenantId: ${tenant_id}
+  dbLoginsIdentity:
+    name: ${db_logins_name}
+    principalId: ${db_logins_principal_id}
+  privateEndpointSubnetId: ${private_endpoint_subnet_id}
+  privateDnsZones:
+    cosmos: ${zone_cosmos}
+    blob: ${zone_blob}
+    eventhub: ${zone_eventhub}
+  postgresSubnetId: ${postgres_subnet_id}
+  postgresDnsZoneId: ${zone_postgres}
+  alarmActionGroup: "${alarm_action_group:=}"
+  tags:
+    valxel:managed-by: crossplane
+    valxel:product: ${product}

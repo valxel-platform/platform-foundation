@@ -1,0 +1,52 @@
+# The catalog (valxel-platform/platform-resources), narrowed to what a gcp data plane applies: the
+# functions and gcp providers; the XRDs and gcp Compositions (with postgres-login's and Crossplane's
+# RBAC); and the db-logins controller.
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: GitRepository
+metadata:
+  name: catalog-packages
+  namespace: flux-system
+spec:
+  interval: 30m
+  url: https://github.com/valxel-platform/platform-resources
+  ref:
+    branch: main
+  ignore: |
+    /**
+    !/**/
+    !/functions.yaml
+    !/gcp/provider.yaml
+---
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: GitRepository
+metadata:
+  name: catalog-apis
+  namespace: flux-system
+spec:
+  interval: 30m
+  url: https://github.com/valxel-platform/platform-resources
+  ref:
+    branch: main
+  ignore: |
+    /**
+    !/**/
+    !/apis/*/definition.yaml
+    !/gcp/*-composition.yaml
+    !/sql/*-composition.yaml
+    !/k8s/crossplane-rbac.yaml
+    !/cluster-agent-rbac.yaml
+---
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: GitRepository
+metadata:
+  name: db-logins
+  namespace: flux-system
+spec:
+  interval: 30m
+  url: https://github.com/valxel-platform/platform-resources
+  ref:
+    branch: main
+  ignore: |
+    /**
+    !/**/
+    !/controllers/db-logins/deploy/*.yaml

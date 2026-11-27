@@ -1,0 +1,17 @@
+# The catalog's XRDs, this cloud's Compositions, postgres-login's Composition, and the RBAC Crossplane
+# and OpenChoreo's agent need to compose and read them.
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: catalog-apis
+  namespace: flux-system
+spec:
+  interval: 30m
+  retryInterval: 2m
+  timeout: 15m
+  prune: true
+  wait: true
+  sourceRef:
+    kind: GitRepository
+    name: catalog-apis
+  path: ./

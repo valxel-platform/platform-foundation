@@ -1,0 +1,21 @@
+# What the catalog's gcp/ Compositions read about this plane (platform-resources
+# gcp/environment-config.yaml documents each field), filled from cluster-vars.
+apiVersion: apiextensions.crossplane.io/v1beta1
+kind: EnvironmentConfig
+metadata:
+  name: valxel-gcp
+data:
+  project: ${project}
+  projectNumber: "${project_number}"
+  region: ${region}
+  firestoreLocation: ${firestore_location}
+  environment: ${env}
+  namePrefix: vx-
+  kmsKeyName: ${kms_key_name}
+  network: ${network}
+  alarmChannel: "${alarm_channel:=}"
+  accessLogBucket: ""
+  dbLoginsServiceAccount: ${db_logins_sa}
+  labels:
+    valxel_managed-by: crossplane
+    valxel_product: ${product}
