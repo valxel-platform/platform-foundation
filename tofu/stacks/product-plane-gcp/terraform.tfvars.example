@@ -8,12 +8,5 @@ env                  = "nonprod"
 domain               = "cln-nonprod.example.com"
 control_plane_domain = "platform.valxel.example"
 acme_email           = "platform@example.com"
-service_accounts = {
-  nodes            = "valxel-nodes@acme-cln-nonprod.iam.gserviceaccount.com"
-  crossplane       = "valxel-crossplane@acme-cln-nonprod.iam.gserviceaccount.com"
-  db_logins        = "valxel-db-logins@acme-cln-nonprod.iam.gserviceaccount.com"
-  cert_manager     = "valxel-cert-manager@acme-cln-nonprod.iam.gserviceaccount.com"
-  external_secrets = "valxel-external-secrets@acme-cln-nonprod.iam.gserviceaccount.com"
-}
-nodes       = { min = 1, max = 10, spot = true }
-admin_cidrs = { valxel = "203.0.113.10/32" }
+nodes                = { min = 1, max = 10, spot = true }
+admin_cidrs          = { valxel = "203.0.113.10/32" }

@@ -57,7 +57,7 @@ To build a plane without the tool (a sandbox, or debugging):
 
 ```sh
 cd tofu/stacks/product-plane-gcp
-cp terraform.tfvars.example terraform.tfvars   # the connect template's `platform` output fills service_accounts
+cp terraform.tfvars.example terraform.tfvars   # the platform accounts are found by name
 export GOOGLE_IMPERSONATE_SERVICE_ACCOUNT=valxel-deploy@<project>.iam.gserviceaccount.com
 tofu init -backend-config="bucket=<state bucket>" -backend-config="prefix=<plane>"
 tofu apply -target=module.plane.google_container_node_pool.system && tofu apply

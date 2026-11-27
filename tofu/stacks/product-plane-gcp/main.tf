@@ -41,6 +41,12 @@ provider "helm" {
   }
 }
 
+# The connect template's accounts (deploy/gcp-connect, full mode), named the same in every project.
+locals {
+  service_accounts = { for k in ["nodes", "crossplane", "db-logins", "cert-manager", "external-secrets"] :
+  replace(k, "-", "_") => "valxel-${k}@${var.project}.iam.gserviceaccount.com" }
+}
+
 module "plane" {
   source               = "../../modules/gcp-data-plane"
   project              = var.project
@@ -51,7 +57,7 @@ module "plane" {
   env                  = var.env
   domain               = var.domain
   control_plane_domain = var.control_plane_domain
-  service_accounts     = var.service_accounts
+  service_accounts     = local.service_accounts
   nodes                = var.nodes
   admin_cidrs          = var.admin_cidrs
   acme_email           = var.acme_email

@@ -7,15 +7,6 @@ variable "domain" { type = string }
 variable "control_plane_domain" { type = string }
 variable "acme_email" { type = string }
 
-variable "identities" {
-  type = object({
-    aks              = object({ id = string })
-    crossplane       = object({ id = string, client_id = string })
-    db_logins        = object({ id = string, client_id = string, name = string, principal_id = string })
-    cert_manager     = object({ id = string, client_id = string })
-    external_secrets = object({ id = string, client_id = string })
-  })
-}
 
 variable "admin_group_object_ids" {
   type    = list(string)

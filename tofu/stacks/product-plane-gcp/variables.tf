@@ -8,15 +8,6 @@ variable "domain" { type = string }
 variable "control_plane_domain" { type = string }
 variable "acme_email" { type = string }
 
-variable "service_accounts" {
-  type = object({
-    nodes            = string
-    crossplane       = string
-    db_logins        = string
-    cert_manager     = string
-    external_secrets = string
-  })
-}
 
 variable "nodes" {
   type = object({

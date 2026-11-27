@@ -58,6 +58,24 @@ provider "helm" {
   }
 }
 
+# The connect template's identities (deploy/azure-connect, full mode), in its `valxel` resource group.
+data "azurerm_user_assigned_identity" "platform" {
+  for_each            = toset(["aks", "crossplane", "db-logins", "cert-manager", "external-secrets"])
+  name                = "valxel-${each.value}"
+  resource_group_name = "valxel"
+}
+
+locals {
+  id = { for k, v in data.azurerm_user_assigned_identity.platform : replace(k, "-", "_") => v }
+  identities = {
+    aks              = { id = local.id.aks.id }
+    crossplane       = { id = local.id.crossplane.id, client_id = local.id.crossplane.client_id }
+    db_logins        = { id = local.id.db_logins.id, client_id = local.id.db_logins.client_id, name = local.id.db_logins.name, principal_id = local.id.db_logins.principal_id }
+    cert_manager     = { id = local.id.cert_manager.id, client_id = local.id.cert_manager.client_id }
+    external_secrets = { id = local.id.external_secrets.id, client_id = local.id.external_secrets.client_id }
+  }
+}
+
 module "plane" {
   source                 = "../../modules/azure-data-plane"
   location               = var.location
@@ -67,7 +85,7 @@ module "plane" {
   env                    = var.env
   domain                 = var.domain
   control_plane_domain   = var.control_plane_domain
-  identities             = var.identities
+  identities             = local.identities
   admin_group_object_ids = var.admin_group_object_ids
   admin_cidrs            = var.admin_cidrs
   nodes                  = var.nodes
