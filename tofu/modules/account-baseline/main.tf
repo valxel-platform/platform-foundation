@@ -347,6 +347,10 @@ resource "aws_s3_bucket_policy" "trail" {
 }
 
 # ---------------------------------------------------------------- the SDLC tool reads inventory and costs here
+#
+# Metadata only, never data: the tool lists what is tagged for a product (tag:GetResources, all the
+# inventory calls: agentic-sdlc cloud/aws/inventory.py) and reads costs. AWS's ReadOnlyAccess would also
+# read S3 objects, DynamoDB items and log events, which the platform must never reach.
 
 resource "aws_iam_role" "tool_inventory" {
   count = var.tool_role_arn == "" ? 0 : 1
@@ -357,10 +361,13 @@ resource "aws_iam_role" "tool_inventory" {
   tags = local.tags
 }
 
-resource "aws_iam_role_policy_attachment" "tool_inventory" {
-  for_each   = length(aws_iam_role.tool_inventory) == 0 ? toset([]) : toset(["arn:aws:iam::aws:policy/ReadOnlyAccess"])
-  role       = aws_iam_role.tool_inventory[0].name
-  policy_arn = each.value
+resource "aws_iam_role_policy" "tool_inventory" {
+  count = length(aws_iam_role.tool_inventory)
+  name  = "inventory"
+  role  = aws_iam_role.tool_inventory[0].id
+  policy = jsonencode({ Version = "2012-10-17", Statement = [{
+    Effect = "Allow", Action = ["tag:GetResources"], Resource = "*"
+  }] })
 }
 
 resource "aws_iam_role_policy" "tool_costs" {
