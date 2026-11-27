@@ -1,0 +1,41 @@
+# Google Cloud: traces to Cloud Trace through OpenChoreo's tracing module (its collector,
+# otel-collector-gcp, in openchoreo-observability-plane), metrics to Managed Service for Prometheus.
+# The metrics collector acts as the ${telemetry_identity} service account through GKE Workload
+# Identity: roles/monitoring.metricWriter on the project.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../base
+patches:
+  - target:
+      kind: HelmRelease
+      name: otel-sampler
+    patch: |
+      - op: replace
+        path: /spec/values/config/exporters/otlp~1trace_store/endpoint
+        value: otel-collector-gcp.openchoreo-observability-plane.svc.cluster.local:4317
+  - target:
+      kind: HelmRelease
+      name: otel-metrics
+    patch: |
+      - op: add
+        path: /spec/values/serviceAccount
+        value:
+          create: true
+          annotations:
+            iam.gke.io/gcp-service-account: ${telemetry_identity}
+      - op: add
+        path: /spec/values/config/processors/resourcedetection
+        value:
+          detectors: [gcp]
+          timeout: 10s
+      - op: replace
+        path: /spec/values/config/exporters
+        value:
+          googlemanagedprometheus: {}
+      - op: replace
+        path: /spec/values/config/service/pipelines/metrics
+        value:
+          receivers: [prometheus]
+          processors: [memory_limiter, resourcedetection, batch]
+          exporters: [googlemanagedprometheus]

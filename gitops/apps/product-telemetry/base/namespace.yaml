@@ -1,0 +1,12 @@
+# Products' telemetry in each data plane (docs/product-telemetry.md). Every product container sends
+# OTLP here (the component types set OTEL_EXPORTER_OTLP_ENDPOINT to otel-collector.observability), and
+# the metrics collector scrapes their /metrics. The component types' network policies already allow
+# egress to this namespace (label valxel.io/plane), and in the mesh (Istio ambient) products allow it
+# to their metrics ports (platform-security mesh: monitoring_namespace).
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: observability
+  labels:
+    valxel.io/plane: observability
+    istio.io/dataplane-mode: ambient

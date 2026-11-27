@@ -1,0 +1,38 @@
+# AWS: traces to X-Ray through OpenChoreo's tracing module (its collector in
+# openchoreo-observability-plane), metrics to CloudWatch as EMF in the namespace Valxel/Apps, one
+# metric per project, environment and component. The metrics collector signs in through EKS Pod
+# Identity (tofu/modules/cluster: the product-metrics role, CloudWatch Logs on /valxel/*/app-metrics).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../base
+patches:
+  - target:
+      kind: HelmRelease
+      name: otel-sampler
+    patch: |
+      - op: replace
+        path: /spec/values/config/exporters/otlp~1trace_store/endpoint
+        value: opentelemetry-collector.openchoreo-observability-plane.svc.cluster.local:4317
+  - target:
+      kind: HelmRelease
+      name: otel-metrics
+    patch: |
+      - op: replace
+        path: /spec/values/config/exporters
+        value:
+          awsemf:
+            region: ${region}
+            namespace: Valxel/Apps
+            log_group_name: /valxel/${env}/app-metrics
+            log_stream_name: $${env:K8S_NODE_NAME}
+            log_retention: 30
+            dimension_rollup_option: NoDimensionRollup
+            # Dimensions: who the series is about. Its other labels (route, status, method) stay
+            # in the EMF record, queryable in Logs Insights, without multiplying metrics.
+            metric_declarations:
+              - dimensions: [[project, environment, component]]
+                metric_name_selectors: [".*"]
+      - op: replace
+        path: /spec/values/config/service/pipelines/metrics/exporters
+        value: [awsemf]

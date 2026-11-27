@@ -1,0 +1,121 @@
+# Keeps or drops each trace once, with all its spans in view (the collector routes every span of a
+# trace here, to the same pod), then sends what it keeps to the cloud's trace store through
+# OpenChoreo's tracing module (X-Ray, Cloud Trace or Application Insights; the overlay names its
+# collector). Kept: every trace with an error, every agent's trace, every slow one, and a share of
+# the rest. Before anything leaves, spans lose content: prompts, completions, tool arguments and
+# results never reach a cloud trace store, whatever the product's data class.
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: otel-sampler
+  namespace: observability
+spec:
+  interval: 1h
+  timeout: 10m
+  chart:
+    spec:
+      chart: opentelemetry-collector
+      version: "0.178.3"
+      sourceRef:
+        kind: HelmRepository
+        name: open-telemetry
+        namespace: flux-system
+  install:
+    remediation:
+      retries: 3
+  upgrade:
+    remediation:
+      retries: 3
+      remediateLastFailure: true
+  values:
+    mode: deployment
+    replicaCount: 2
+    fullnameOverride: otel-sampler
+    image:
+      repository: otel/opentelemetry-collector-contrib
+    resources:
+      requests:
+        cpu: 100m
+        memory: 512Mi
+      limits:
+        memory: 1Gi
+    # Headless: the collector's load balancer resolves each sampler pod's own address.
+    service:
+      clusterIP: None
+    ports:
+      otlp:
+        enabled: true
+      otlp-http:
+        enabled: false
+      jaeger-compact:
+        enabled: false
+      jaeger-thrift:
+        enabled: false
+      jaeger-grpc:
+        enabled: false
+      zipkin:
+        enabled: false
+    config:
+      receivers:
+        jaeger: null
+        zipkin: null
+        prometheus: null
+        otlp:
+          protocols:
+            grpc:
+              endpoint: $${env:MY_POD_IP}:4317
+            http: null
+      processors:
+        memory_limiter:
+          check_interval: 1s
+          limit_percentage: 80
+          spike_limit_percentage: 25
+        tail_sampling:
+          decision_wait: 10s
+          num_traces: 50000
+          expected_new_traces_per_sec: 200
+          policies:
+            - name: errors
+              type: status_code
+              status_code: { status_codes: [ERROR] }
+            - name: agents
+              type: ottl_condition
+              ottl_condition:
+                error_mode: ignore
+                span:
+                  - 'attributes["gen_ai.operation.name"] != nil'
+            - name: slow
+              type: latency
+              latency: { threshold_ms: 2000 }
+            - name: share
+              type: probabilistic
+              probabilistic:
+                sampling_percentage: ${trace_sample_percent:=10}
+        # The same rules as the tools cluster's agent collector (gitops/apps/agent-observability).
+        filter/content_events:
+          error_mode: ignore
+          traces:
+            spanevent:
+              - 'name == "tool.output" or name == "gen_ai.content"'
+        transform/structure_only:
+          error_mode: ignore
+          trace_statements:
+            - context: span
+              statements:
+                - delete_matching_keys(attributes, "^(gen_ai\\.(prompt|completion|input\\.messages|output\\.messages|system_instructions|tool\\.call\\.(arguments|result))|prompt|user_prompt|tool_input|tool_parameters|tool\\.(input|output|parameters|arguments|result|content).*|input\\.value|output\\.value)$")
+        batch: {}
+      exporters:
+        # The cloud's trace store, through OpenChoreo's tracing module in this cluster. The overlay
+        # for the cloud sets the address.
+        otlp/trace_store:
+          endpoint: TRACE_STORE
+          tls:
+            insecure: true
+      service:
+        pipelines:
+          traces:
+            receivers: [otlp]
+            processors: [memory_limiter, tail_sampling, filter/content_events, transform/structure_only, batch]
+            exporters: [otlp/trace_store]
+          metrics: null
+          logs: null

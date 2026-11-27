@@ -272,6 +272,31 @@ spec:
       - kind: ConfigMap
         name: cluster-vars
 ---
+# Products' traces and metrics: the collector every component sends OTLP to, the sampler that keeps
+# or drops each trace once, and the per-node metrics scraper, sending on to this cloud's stores
+# (gitops/apps/product-telemetry, docs/product-telemetry.md).
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: product-telemetry
+  namespace: flux-system
+spec:
+  interval: 30m
+  retryInterval: 2m
+  timeout: 10m
+  prune: true
+  wait: true
+  sourceRef:
+    kind: GitRepository
+    name: platform
+  path: ./gitops/apps/product-telemetry/${cloud_provider}
+  dependsOn:
+    - name: openchoreo-observability-plane
+  postBuild:
+    substituteFrom:
+      - kind: ConfigMap
+        name: cluster-vars
+---
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
 metadata:
