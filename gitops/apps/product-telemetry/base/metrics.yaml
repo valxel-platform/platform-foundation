@@ -1,0 +1,125 @@
+# Products' own metrics (their /metrics or Spring's /actuator/prometheus): one collector per node
+# scrapes that node's pods annotated prometheus.io/scrape (the component types annotate every
+# long-running pod, with the port and path the Valxel SDLC sets from repos.yaml). Each series is
+# labelled with its project, environment and component (OpenChoreo's pod labels) and the repo's role.
+# The overlay for the cloud adds the exporter: CloudWatch (EMF), Managed Service for Prometheus or
+# Azure Monitor's managed Prometheus.
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: otel-metrics
+  namespace: observability
+spec:
+  interval: 1h
+  timeout: 10m
+  chart:
+    spec:
+      chart: opentelemetry-collector
+      version: "0.178.3"
+      sourceRef:
+        kind: HelmRepository
+        name: open-telemetry
+        namespace: flux-system
+  install:
+    remediation:
+      retries: 3
+  upgrade:
+    remediation:
+      retries: 3
+      remediateLastFailure: true
+  values:
+    mode: daemonset
+    fullnameOverride: otel-metrics
+    image:
+      repository: otel/opentelemetry-collector-contrib
+    resources:
+      requests:
+        cpu: 50m
+        memory: 128Mi
+      limits:
+        memory: 384Mi
+    extraEnvs:
+      - name: K8S_NODE_NAME
+        valueFrom:
+          fieldRef:
+            fieldPath: spec.nodeName
+    # Service discovery lists the pods on its node.
+    clusterRole:
+      create: true
+      rules:
+        - apiGroups: [""]
+          resources: [pods]
+          verbs: [get, list, watch]
+    ports:
+      otlp:
+        enabled: false
+      otlp-http:
+        enabled: false
+      jaeger-compact:
+        enabled: false
+      jaeger-thrift:
+        enabled: false
+      jaeger-grpc:
+        enabled: false
+      zipkin:
+        enabled: false
+    config:
+      receivers:
+        jaeger: null
+        zipkin: null
+        otlp: null
+        prometheus:
+          config:
+            scrape_configs:
+              - job_name: products
+                scrape_interval: 30s
+                scrape_timeout: 10s
+                kubernetes_sd_configs:
+                  - role: pod
+                    selectors:
+                      - role: pod
+                        field: spec.nodeName=$${env:K8S_NODE_NAME}
+                relabel_configs:
+                  - source_labels: [__meta_kubernetes_pod_annotation_prometheus_io_scrape]
+                    regex: "true"
+                    action: keep
+                  - source_labels: [__meta_kubernetes_pod_phase]
+                    regex: Pending|Succeeded|Failed
+                    action: drop
+                  # <pod IP>:<port>. Product clusters run IPv4 (EKS default).
+                  - source_labels: [__meta_kubernetes_pod_ip, __meta_kubernetes_pod_annotation_prometheus_io_port]
+                    separator: ":"
+                    target_label: __address__
+                  - source_labels: [__meta_kubernetes_pod_annotation_prometheus_io_path]
+                    target_label: __metrics_path__
+                  - source_labels: [__meta_kubernetes_pod_label_openchoreo_dev_project]
+                    target_label: project
+                  - source_labels: [__meta_kubernetes_pod_label_openchoreo_dev_environment]
+                    target_label: environment
+                  - source_labels: [__meta_kubernetes_pod_label_openchoreo_dev_component]
+                    target_label: component
+                  - source_labels: [__meta_kubernetes_pod_label_valxel_io_role]
+                    target_label: role
+                  - source_labels: [__meta_kubernetes_namespace]
+                    target_label: namespace
+                  - source_labels: [__meta_kubernetes_pod_name]
+                    target_label: pod
+      processors:
+        memory_limiter:
+          check_interval: 1s
+          limit_percentage: 80
+          spike_limit_percentage: 25
+        batch:
+          send_batch_size: 1000
+          timeout: 30s
+      exporters:
+        debug:
+          verbosity: basic       # replaced by the cloud's exporter in the overlay
+      service:
+        pipelines:
+          metrics:
+            receivers: [prometheus]
+            processors: [memory_limiter, batch]
+            exporters: [debug]
+          traces: null
+          logs: null

@@ -1,0 +1,9 @@
+# Products' traces and metrics in a data plane, the same on every cloud; the overlay for the
+# cluster's cloud (${cloud_provider}) adds where they go (docs/product-telemetry.md).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - namespace.yaml
+  - collector.yaml
+  - sampler.yaml
+  - metrics.yaml

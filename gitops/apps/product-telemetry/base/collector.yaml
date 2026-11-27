@@ -1,0 +1,124 @@
+# The address every product container sends OTLP to (otel-collector.observability:4317/4318). It
+# names each span's pod (OpenChoreo's labels, read here because the cloud store's collector further
+# on only sees this namespace's pods), then hands all of a trace's spans to one sampler pod, chosen
+# by trace id, so each trace is kept or dropped once, whole.
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: otel-collector
+  namespace: observability
+spec:
+  interval: 1h
+  timeout: 10m
+  chart:
+    spec:
+      chart: opentelemetry-collector
+      version: "0.178.3"
+      sourceRef:
+        kind: HelmRepository
+        name: open-telemetry
+        namespace: flux-system
+  install:
+    remediation:
+      retries: 3
+  upgrade:
+    remediation:
+      retries: 3
+      remediateLastFailure: true
+  values:
+    mode: deployment
+    replicaCount: 2
+    fullnameOverride: otel-collector
+    image:
+      repository: otel/opentelemetry-collector-contrib
+    resources:
+      requests:
+        cpu: 100m
+        memory: 256Mi
+      limits:
+        memory: 512Mi
+    # k8sattributes reads pods, their namespaces and replica sets.
+    clusterRole:
+      create: true
+      rules:
+        - apiGroups: [""]
+          resources: [pods, namespaces]
+          verbs: [get, list, watch]
+        - apiGroups: [apps]
+          resources: [replicasets]
+          verbs: [get, list, watch]
+    ports:
+      otlp:
+        enabled: true
+      otlp-http:
+        enabled: true
+      jaeger-compact:
+        enabled: false
+      jaeger-thrift:
+        enabled: false
+      jaeger-grpc:
+        enabled: false
+      zipkin:
+        enabled: false
+    config:
+      receivers:
+        jaeger: null
+        zipkin: null
+        prometheus: null
+        otlp:
+          protocols:
+            grpc:
+              endpoint: $${env:MY_POD_IP}:4317
+            http:
+              endpoint: $${env:MY_POD_IP}:4318
+      processors:
+        memory_limiter:
+          check_interval: 1s
+          limit_percentage: 80
+          spike_limit_percentage: 25
+        # The sending pod, from the connection. Attributes a span already has are kept, so the cloud
+        # store's collector (which sees only the sampler) can't overwrite them.
+        k8sattributes:
+          auth_type: serviceAccount
+          passthrough: false
+          pod_association:
+            - sources:
+                - from: connection
+          extract:
+            metadata:
+              - k8s.namespace.name
+              - k8s.pod.name
+              - k8s.pod.uid
+              - k8s.pod.ip
+              - k8s.deployment.name
+              - k8s.node.name
+            labels:
+              - { tag_name: openchoreo.dev/namespace, key: openchoreo.dev/namespace, from: pod }
+              - { tag_name: openchoreo.dev/project, key: openchoreo.dev/project, from: pod }
+              - { tag_name: openchoreo.dev/project-uid, key: openchoreo.dev/project-uid, from: pod }
+              - { tag_name: openchoreo.dev/component, key: openchoreo.dev/component, from: pod }
+              - { tag_name: openchoreo.dev/component-uid, key: openchoreo.dev/component-uid, from: pod }
+              - { tag_name: openchoreo.dev/environment, key: openchoreo.dev/environment, from: pod }
+              - { tag_name: openchoreo.dev/environment-uid, key: openchoreo.dev/environment-uid, from: pod }
+              - { tag_name: openchoreo.dev/release-line-uid, key: openchoreo.dev/release-line-uid, from: pod }
+              - { tag_name: openchoreo.dev/release-line-component-uid, key: openchoreo.dev/release-line-component-uid, from: pod }
+              - { tag_name: valxel.io/role, key: valxel.io/role, from: pod }
+      exporters:
+        loadbalancing:
+          routing_key: traceID
+          protocol:
+            otlp:
+              tls:
+                insecure: true     # inside the mesh: ztunnel carries it over mTLS
+          resolver:
+            dns:
+              hostname: otel-sampler.observability.svc.cluster.local
+              port: "4317"
+      service:
+        pipelines:
+          traces:
+            receivers: [otlp]
+            processors: [memory_limiter, k8sattributes]
+            exporters: [loadbalancing]
+          metrics: null
+          logs: null

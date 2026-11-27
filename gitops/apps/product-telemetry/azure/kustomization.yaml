@@ -1,0 +1,58 @@
+# Azure: traces to Application Insights through OpenChoreo's tracing module (its collector in
+# openchoreo-observability-plane), metrics to an Azure Monitor workspace (managed Prometheus) by
+# remote write to ${metrics_remote_write_url}. The metrics collector signs in as the
+# ${telemetry_identity} managed identity through AKS Workload Identity: Monitoring Metrics Publisher
+# on the workspace's data collection rule.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../base
+patches:
+  - target:
+      kind: HelmRelease
+      name: otel-sampler
+    patch: |
+      - op: replace
+        path: /spec/values/config/exporters/otlp~1trace_store/endpoint
+        value: opentelemetry-collector.openchoreo-observability-plane.svc.cluster.local:4317
+  - target:
+      kind: HelmRelease
+      name: otel-metrics
+    patch: |
+      - op: add
+        path: /spec/values/serviceAccount
+        value:
+          create: true
+          annotations:
+            azure.workload.identity/client-id: ${telemetry_identity}
+      - op: add
+        path: /spec/values/podLabels
+        value:
+          azure.workload.identity/use: "true"
+      - op: add
+        path: /spec/values/config/extensions
+        value:
+          health_check:
+            endpoint: $${env:MY_POD_IP}:13133
+          azureauth:
+            workload_identity:
+              client_id: $${env:AZURE_CLIENT_ID}
+              tenant_id: $${env:AZURE_TENANT_ID}
+              federated_token_file: $${env:AZURE_FEDERATED_TOKEN_FILE}
+            # The workspace's host is per instance; the token's audience is Azure Monitor's.
+            scopes: [https://monitor.azure.com/.default]
+      - op: replace
+        path: /spec/values/config/exporters
+        value:
+          prometheusremotewrite:
+            endpoint: ${metrics_remote_write_url}
+            auth:
+              authenticator: azureauth
+            resource_to_telemetry_conversion:
+              enabled: false
+      - op: add
+        path: /spec/values/config/service/extensions
+        value: [health_check, azureauth]
+      - op: replace
+        path: /spec/values/config/service/pipelines/metrics/exporters
+        value: [prometheusremotewrite]

@@ -154,3 +154,8 @@ spec:
     - name: openchoreo-observability-plane
   values:
     region: ${region}
+    # Products' traces arrive already sampled, a whole trace at a time (gitops/apps/product-telemetry's
+    # sampler); sampling again here would drop parts of the traces it kept.
+    tracingCollectorCustomizations:
+      tailSampling:
+        enabled: false

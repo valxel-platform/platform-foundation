@@ -43,6 +43,7 @@ gitops/openchoreo/           the control plane, the planes, environments and the
 gitops/platform/             Keycloak, Kafka, storage, Crossplane's environment config
 gitops/apps/sdlc-tool/       the SDLC tool
 gitops/apps/agent-observability/   the OTel collector and Langfuse for the tool's agent traces
+gitops/apps/product-telemetry/      products' traces and metrics in each data plane (docs/product-telemetry.md)
 scripts/                     bootstrap-state, openchoreo-secrets, register-plane, validate-gitops
 docs/                        strategy, bootstrap, runbooks
 ```
