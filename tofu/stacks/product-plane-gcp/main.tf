@@ -1,0 +1,64 @@
+# One product data plane on Google Cloud, as the SDLC tool applies it at the product gate
+# (agentic-sdlc environments.py, dataplanes.py). The tool writes terraform.tfvars.json from the
+# product's runtime.cloud and the project's connection, and runs:
+#
+#   tofu init -backend-config="bucket=<connection's state bucket>" -backend-config="prefix=<plane>"
+#   tofu apply -var-file=terraform.tfvars.json
+#
+# signed in as the project's valxel-deploy service account (GOOGLE_OAUTH_ACCESS_TOKEN, a 15-minute
+# impersonated token): the state lives in the customer's own project, in the bucket the connect
+# template made. To run it by hand, `gcloud auth application-default login` as someone who may act as
+# valxel-deploy and set GOOGLE_IMPERSONATE_SERVICE_ACCOUNT to it.
+
+terraform {
+  required_version = ">= 1.10"
+  backend "gcs" {}
+  required_providers {
+    google     = { source = "hashicorp/google", version = "~> 7.0" }
+    helm       = { source = "hashicorp/helm", version = "~> 3.0" }
+    kubernetes = { source = "hashicorp/kubernetes", version = "~> 2.38" }
+  }
+}
+
+provider "google" {
+  project = var.project
+  region  = var.region
+}
+
+data "google_client_config" "me" {}
+
+provider "kubernetes" {
+  host                   = "https://${module.plane.cluster.endpoint}"
+  cluster_ca_certificate = base64decode(module.plane.cluster.ca_certificate)
+  token                  = data.google_client_config.me.access_token
+}
+
+provider "helm" {
+  kubernetes = {
+    host                   = "https://${module.plane.cluster.endpoint}"
+    cluster_ca_certificate = base64decode(module.plane.cluster.ca_certificate)
+    token                  = data.google_client_config.me.access_token
+  }
+}
+
+module "plane" {
+  source               = "../../modules/gcp-data-plane"
+  project              = var.project
+  region               = var.region
+  zones                = var.zones
+  name                 = var.name
+  product              = var.product
+  env                  = var.env
+  domain               = var.domain
+  control_plane_domain = var.control_plane_domain
+  service_accounts     = var.service_accounts
+  nodes                = var.nodes
+  admin_cidrs          = var.admin_cidrs
+  acme_email           = var.acme_email
+  cluster_vars         = var.cluster_vars
+  gitops_branch        = var.gitops_branch
+}
+
+output "plane" {
+  value = module.plane.plane
+}

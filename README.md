@@ -37,6 +37,10 @@ tofu/modules/   org, account-baseline, network, cluster, database, environment, 
                 gcp, gcp-billing-export (the tool's plane on Google Cloud, docs/gcp-staging.md)
 tofu/live/      org, security, tools, nonprod, prod   (one state per stack);
                 gcp-staging (applied by hand for now)
+tofu/modules/   gcp-data-plane, azure-data-plane: products' own clusters on those clouds
+tofu/stacks/    product-plane-gcp, product-plane-azure: what the SDLC tool applies at the product
+                gate, in the customer's project or subscription (docs/product-data-planes.md)
+images/         plane-builder: OpenTofu, kubelogin and those stacks, for the tool to run
 gitops/clusters/<cluster>/   what Flux applies there, in order (platform.yaml)
 gitops/infrastructure/       controllers and their configuration, shared by every cluster
 gitops/openchoreo/           the control plane, the planes, environments and the pipeline
@@ -44,6 +48,7 @@ gitops/platform/             Keycloak, Kafka, storage, Crossplane's environment 
 gitops/apps/sdlc-tool/       the SDLC tool
 gitops/apps/agent-observability/   the OTel collector and Langfuse for the tool's agent traces
 gitops/apps/product-telemetry/      products' traces and metrics in each data plane (docs/product-telemetry.md)
+gitops/clusters/product-plane/      a product's own plane on Google Cloud or Azure, from gitops/product-plane/<cloud>
 scripts/                     bootstrap-state, openchoreo-secrets, register-plane, validate-gitops
 docs/                        strategy, bootstrap, runbooks
 ```

@@ -1,0 +1,39 @@
+# syntax=docker/dockerfile:1
+# The image the SDLC tool runs to build a product's data plane on Google Cloud or Azure
+# (tofu/stacks/product-plane-*): OpenTofu, kubelogin, the stacks and modules, and the providers they
+# use, mirrored in, so a run reaches only the cloud's APIs and the cluster, never a registry.
+# Build from the repo's root: docker build -f images/plane-builder/Dockerfile .
+# Renovate pins the base image's digest.
+FROM debian:bookworm-slim AS tools
+ARG TOFU_VERSION=1.13.9
+ARG TOFU_SHA256=bc44eb6b06446ba83bd4072114891987f590f66cca712737a7f1147c50c539ce
+ARG KUBELOGIN_VERSION=0.2.13
+ARG KUBELOGIN_SHA256=21b7cfa009b3b4044663a0f9a9ec033deddd668ca4502348f763bd93c51fb806
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl unzip \
+ && rm -rf /var/lib/apt/lists/*
+WORKDIR /dl
+# Pinned by checksum: a bump changes the version and its sum together.
+RUN curl -fsSLo tofu.zip "https://github.com/opentofu/opentofu/releases/download/v${TOFU_VERSION}/tofu_${TOFU_VERSION}_linux_amd64.zip" \
+ && echo "${TOFU_SHA256}  tofu.zip" | sha256sum -c - \
+ && unzip -q tofu.zip tofu -d /usr/local/bin
+RUN curl -fsSLo kubelogin.zip "https://github.com/Azure/kubelogin/releases/download/v${KUBELOGIN_VERSION}/kubelogin-linux-amd64.zip" \
+ && echo "${KUBELOGIN_SHA256}  kubelogin.zip" | sha256sum -c - \
+ && unzip -q kubelogin.zip -d /dl/kl && mv /dl/kl/bin/linux_amd64/kubelogin /usr/local/bin/
+COPY tofu/modules/gcp-data-plane /stacks/modules/gcp-data-plane
+COPY tofu/modules/azure-data-plane /stacks/modules/azure-data-plane
+COPY tofu/stacks /stacks/stacks
+RUN for s in /stacks/stacks/*/; do tofu -chdir="$s" providers mirror /providers; done
+
+FROM debian:bookworm-slim
+RUN apt-get update && apt-get upgrade -y --no-install-recommends \
+ && apt-get install -y --no-install-recommends ca-certificates && rm -rf /var/lib/apt/lists/* \
+ && useradd --uid 10001 --create-home builder
+COPY --from=tools /usr/local/bin/tofu /usr/local/bin/kubelogin /usr/local/bin/
+COPY --from=tools /stacks /stacks
+COPY --from=tools /providers /providers
+COPY images/plane-builder/tofurc /etc/tofurc
+COPY images/plane-builder/plane-build /usr/local/bin/plane-build
+ENV TF_CLI_CONFIG_FILE=/etc/tofurc TF_IN_AUTOMATION=1 TF_INPUT=0
+USER 10001
+WORKDIR /home/builder
+ENTRYPOINT ["plane-build"]

@@ -22,7 +22,7 @@ jobs:
         run: tofu fmt -check -recursive -diff tofu
       - name: Validate every stack
         run: |
-          for stack in tofu/live/*/; do
+          for stack in tofu/live/*/ tofu/stacks/*/; do
             echo "::group::$stack"
             tofu -chdir="$stack" init -backend=false -input=false
             tofu -chdir="$stack" validate

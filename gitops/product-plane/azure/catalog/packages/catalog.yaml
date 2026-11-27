@@ -1,0 +1,27 @@
+# The catalog's Crossplane functions and this cloud's providers, with the providers' service account
+# bound to the connect template's Crossplane identity.
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: catalog-packages
+  namespace: flux-system
+spec:
+  interval: 30m
+  retryInterval: 2m
+  timeout: 15m
+  prune: true
+  wait: true
+  sourceRef:
+    kind: GitRepository
+    name: catalog-packages
+  path: ./
+  patches:
+    - target: { kind: DeploymentRuntimeConfig }
+      patch: |
+        - op: add
+          path: /spec/serviceAccountTemplate/metadata/annotations
+          value: { azure.workload.identity/client-id: "${crossplane_client_id}" }
+  postBuild:
+    substituteFrom:
+      - kind: ConfigMap
+        name: cluster-vars
