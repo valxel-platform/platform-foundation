@@ -141,3 +141,42 @@ spec:
     /**
     !/**/
     !/provisioner-crossplane/apis/*/resource-type.yaml
+---
+# The platform's ClusterComponentTypes and the autoscaler ClusterTrait (control plane): generated in
+# agentic-sdlc from OpenChoreo's own types, reviewed there, applied by the `openchoreo-platform-types`
+# Kustomization in the tools cluster. Only those two files; the folder's build workflow, admission
+# policy and cluster template are applied elsewhere.
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: GitRepository
+metadata:
+  name: platform-component-types
+  namespace: flux-system
+spec:
+  interval: 30m
+  url: https://github.com/valxel-platform/agentic-sdlc
+  ref:
+    branch: main
+  ignore: |
+    /**
+    !/examples/
+    !/examples/governance/
+    !/examples/governance/valxel-platform/
+    !/examples/governance/valxel-platform/sdlc-governance/
+    !/examples/governance/valxel-platform/sdlc-governance/platform/
+    !/examples/governance/valxel-platform/sdlc-governance/platform/openchoreo/
+    !/examples/governance/valxel-platform/sdlc-governance/platform/openchoreo/component-types.yaml
+    !/examples/governance/valxel-platform/sdlc-governance/platform/openchoreo/autoscaler.yaml
+---
+# Every product's mesh policies (data planes): rendered from platform-security's product specs and
+# published to its `mesh-policies` branch by its `mesh` workflow after each merge; applied by the
+# `product-mesh` Kustomization.
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: GitRepository
+metadata:
+  name: product-mesh
+  namespace: flux-system
+spec:
+  interval: 10m
+  url: https://github.com/valxel-platform/platform-security
+  ref:
+    branch: mesh-policies
