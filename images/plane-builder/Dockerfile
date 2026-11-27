@@ -22,7 +22,10 @@ RUN curl -fsSLo kubelogin.zip "https://github.com/Azure/kubelogin/releases/downl
 COPY tofu/modules/gcp-data-plane /stacks/modules/gcp-data-plane
 COPY tofu/modules/azure-data-plane /stacks/modules/azure-data-plane
 COPY tofu/stacks /stacks/stacks
-RUN for s in /stacks/stacks/*/; do tofu -chdir="$s" providers mirror /providers; done
+RUN for s in /stacks/stacks/*/; do \
+      tofu -chdir="$s" init -backend=false -input=false >/dev/null && tofu -chdir="$s" providers mirror /providers \
+      && rm -rf "$s/.terraform" "$s/.terraform.lock.hcl"; \
+    done
 
 FROM debian:bookworm-slim
 RUN apt-get update && apt-get upgrade -y --no-install-recommends \

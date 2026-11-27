@@ -1,6 +1,6 @@
 # The db-logins controller (constitution VX-20): its CRD and Deployment from platform-resources, its
 # service account bound to the connect template's db-logins identity, the database admin on every
-# product database. db_logins_image pins it by digest (cluster-vars).
+# product database. db_logins_image (cluster-vars: the SDLC tool passes its pinned digest) is its image.
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
 metadata:
@@ -26,7 +26,7 @@ spec:
       patch: |
         - op: replace
           path: /spec/template/spec/containers/0/image
-          value: ${db_logins_image:=ghcr.io/valxel-platform/db-logins:latest}
+          value: ${db_logins_image}
   postBuild:
     substituteFrom:
       - kind: ConfigMap

@@ -54,8 +54,14 @@ resource "google_container_cluster" "plane" {
     state    = "ENCRYPTED"
     key_name = google_kms_crypto_key.keys["gke-secrets"].id
   }
-  enable_shielded_nodes = true
-  enable_legacy_abac    = false
+  enable_shielded_nodes       = true
+  enable_intranode_visibility = true
+  enable_legacy_abac          = false
+  # The project's Binary Authorization policy decides which images run (the default allows all;
+  # the customer can require the platform's signatures).
+  binary_authorization {
+    evaluation_mode = "PROJECT_SINGLETON_POLICY_ENFORCE"
+  }
   master_auth {
     client_certificate_config {
       issue_client_certificate = false

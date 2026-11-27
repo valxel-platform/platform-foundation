@@ -6,7 +6,7 @@ resource "azurerm_kubernetes_cluster" "plane" {
   resource_group_name = azurerm_resource_group.plane.name
   dns_prefix          = var.name
   kubernetes_version  = var.kubernetes_version
-  sku_tier            = var.env == "prod" ? "Standard" : "Free"
+  sku_tier            = "Standard" # the API server's SLA, in every environment
   tags                = local.tags
 
   automatic_upgrade_channel = "stable"
@@ -61,6 +61,8 @@ resource "azurerm_kubernetes_cluster" "plane" {
     max_count                    = 3
     zones                        = var.zones
     os_sku                       = "AzureLinux"
+    os_disk_type                 = "Ephemeral"
+    os_disk_size_gb              = 64
     host_encryption_enabled      = true
     only_critical_addons_enabled = false
     max_pods                     = 110
@@ -71,6 +73,10 @@ resource "azurerm_kubernetes_cluster" "plane" {
   }
 
   azure_policy_enabled = true
+  oms_agent {
+    log_analytics_workspace_id      = azurerm_log_analytics_workspace.plane.id
+    msi_auth_for_monitoring_enabled = true
+  }
 
   depends_on = [azurerm_subnet_nat_gateway_association.nodes]
 }
@@ -82,6 +88,9 @@ resource "azurerm_kubernetes_cluster_node_pool" "workloads" {
   vm_size                 = var.nodes.vm_size
   vnet_subnet_id          = azurerm_subnet.nodes.id
   os_sku                  = "AzureLinux"
+  os_disk_type            = "Ephemeral"
+  os_disk_size_gb         = 64
+  max_pods                = 110
   auto_scaling_enabled    = true
   min_count               = var.nodes.min
   max_count               = var.nodes.max
@@ -94,4 +103,14 @@ resource "azurerm_kubernetes_cluster_node_pool" "workloads" {
   # Azure taints spot nodes; the platform's component types tolerate it in non-production.
   node_taints = var.nodes.spot ? ["kubernetes.azure.com/scalesetpriority=spot:NoSchedule"] : []
   tags        = local.tags
+}
+
+# The cluster's logs and metrics (Container Insights), in the customer's subscription.
+resource "azurerm_log_analytics_workspace" "plane" {
+  name                = var.name
+  location            = var.location
+  resource_group_name = azurerm_resource_group.plane.name
+  sku                 = "PerGB2018"
+  retention_in_days   = 90
+  tags                = local.tags
 }

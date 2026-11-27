@@ -43,6 +43,7 @@ data "google_project_service" "required" {
   for_each = toset([
     "compute.googleapis.com", "container.googleapis.com", "sqladmin.googleapis.com",
     "servicenetworking.googleapis.com", "cloudkms.googleapis.com", "dns.googleapis.com",
+    "binaryauthorization.googleapis.com",
   ])
   project = var.project
   service = each.value

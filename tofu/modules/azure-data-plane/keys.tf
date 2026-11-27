@@ -3,6 +3,7 @@
 # deploy identity creates the keys (Key Vault Crypto Officer, from the connect template); the services
 # reach the product key through their own identity, given only Key Vault Crypto Service Encryption User.
 resource "azurerm_key_vault" "plane" {
+  #checkov:skip=CKV_AZURE_189:The plane-builder Job (outside this VNet) creates the keys and AKS's KMS plugin reads them over the public endpoint; the vault holds keys only, and Entra RBAC guards it
   name                          = "vx${local.short}${local.suffix}"
   location                      = var.location
   resource_group_name           = azurerm_resource_group.plane.name
@@ -26,6 +27,8 @@ resource "azurerm_key_vault_key" "keys" {
   key_type     = "RSA-HSM"
   key_size     = 3072
   key_opts     = ["wrapKey", "unwrapKey", "encrypt", "decrypt"]
+  # Rotated yearly by the policy below; the first version's own expiry is a backstop.
+  expiration_date = timeadd(plantimestamp(), "17520h")
   rotation_policy {
     automatic {
       time_before_expiry = "P30D"
@@ -34,6 +37,9 @@ resource "azurerm_key_vault_key" "keys" {
     notify_before_expiry = "P29D"
   }
   tags = local.tags
+  lifecycle {
+    ignore_changes = [expiration_date]
+  }
 }
 
 # What the catalog's services use to reach the product key (cmkIdentityId).
