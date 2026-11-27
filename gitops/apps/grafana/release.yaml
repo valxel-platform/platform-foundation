@@ -1,0 +1,88 @@
+# Grafana (OSS) for products' metrics. It reads only this installation's cloud: on AWS, CloudWatch's
+# PromQL API in each product account, assuming valxel-grafana-reader there (its Pod Identity role
+# may assume that role and nothing else). People sign in with GitHub, as they do to the SDLC tool;
+# each product's teams land in that product's own organization (grafana-sign-in, generated from
+# products/*.json). Its state (users, orgs, people's own dashboards) is in the tools RDS.
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: grafana
+  namespace: grafana
+spec:
+  interval: 1h
+  timeout: 10m
+  chart:
+    spec:
+      chart: grafana
+      version: "14.6.1"
+      sourceRef:
+        kind: HelmRepository
+        name: grafana-community
+        namespace: flux-system
+  install:
+    remediation:
+      retries: 3
+  upgrade:
+    remediation:
+      retries: 3
+      remediateLastFailure: true
+  # Sign-in mapping per product, generated (scripts/grafana-products.py); merged over the values below.
+  valuesFrom:
+    - kind: ConfigMap
+      name: grafana-sign-in
+      valuesKey: values.yaml
+  values:
+    replicas: 2
+    serviceAccount:
+      create: true
+      name: grafana                    # its Pod Identity role assumes valxel-grafana-reader
+    admin:
+      existingSecret: grafana
+      userKey: admin-user
+      passwordKey: admin-password
+    envFromSecrets:
+      - name: grafana                  # GF_AUTH_GITHUB_CLIENT_ID and _SECRET
+      - name: grafana-postgres         # GF_DATABASE_PASSWORD
+    plugins:
+      - grafana-amazonprometheus-datasource 3.3.6
+    persistence:
+      enabled: false                   # state is in Postgres
+    resources:
+      requests:
+        cpu: 100m
+        memory: 256Mi
+      limits:
+        memory: 512Mi
+    grafana.ini:
+      server:
+        root_url: https://grafana.${domain}
+      database:
+        type: postgres
+        host: ${db_grafana_host}:5432
+        name: grafana
+        user: postgres_admin           # the RDS master user tofu/modules/database creates
+        ssl_mode: require
+      analytics:
+        reporting_enabled: false       # nothing leaves the platform
+        check_for_updates: false
+        check_for_plugin_updates: false
+      users:
+        allow_sign_up: false
+        allow_org_create: false
+        auto_assign_org: false         # nobody lands in an organization the mapping didn't give them
+      auth:
+        disable_login_form: true       # GitHub only; the admin account is for the sync job
+      auth.github:
+        enabled: true
+        allow_sign_up: true
+        auto_login: true
+        scopes: user:email,read:org
+        skip_org_role_sync: false
+        # allowed_organizations and org_mapping: grafana-sign-in
+      aws:
+        allowed_auth_providers: default
+        assume_role_enabled: true
+      azure:
+        workload_identity_enabled: true
+      auth.azure:
+        azure_auth_enabled: true

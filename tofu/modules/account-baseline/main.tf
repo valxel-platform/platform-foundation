@@ -378,3 +378,27 @@ resource "aws_iam_role_policy" "tool_costs" {
     Effect = "Allow", Action = ["ce:GetCostAndUsage", "ce:GetCostForecast", "budgets:ViewBudget"], Resource = "*"
   }] })
 }
+
+# ---------------------------------------------------------------- Grafana reads this account's app metrics
+#
+# The tools cluster's Grafana (gitops/apps/grafana, docs/grafana.md) queries products' metrics here
+# with PromQL. Metrics only: the two actions CloudWatch's PromQL API needs, nothing from logs,
+# traces or any other service.
+
+resource "aws_iam_role" "grafana_reader" {
+  count = var.grafana_role_arn == "" ? 0 : 1
+  name  = "valxel-grafana-reader"
+  assume_role_policy = jsonencode({ Version = "2012-10-17", Statement = [{
+    Effect = "Allow", Principal = { AWS = var.grafana_role_arn }, Action = ["sts:AssumeRole", "sts:TagSession"]
+  }] })
+  tags = local.tags
+}
+
+resource "aws_iam_role_policy" "grafana_reader" {
+  count = length(aws_iam_role.grafana_reader)
+  name  = "promql"
+  role  = aws_iam_role.grafana_reader[0].id
+  policy = jsonencode({ Version = "2012-10-17", Statement = [{
+    Effect = "Allow", Action = ["cloudwatch:GetMetricData", "cloudwatch:ListMetrics"], Resource = "*"
+  }] })
+}

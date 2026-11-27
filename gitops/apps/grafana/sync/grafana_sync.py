@@ -1,0 +1,196 @@
+#!/usr/bin/env python3
+"""Keeps one Grafana organization per product, with its data sources and dashboards
+(docs/grafana.md). Runs every few minutes in the grafana namespace, with Grafana's admin account.
+
+Open-source Grafana's only boundary between teams is the organization: data source permissions and
+team sync are Enterprise features. So each product is its own organization, named by its id, holding:
+
+- one data source per environment plane (nonprod, prod), reading only that product's metrics in
+  this installation's cloud: CloudWatch's PromQL API in the product's AWS account (assuming
+  valxel-grafana-reader there), Managed Service for Prometheus in its Google Cloud project, or its
+  Azure Monitor workspace;
+- the platform's dashboards (HTTP requests, errors and latency per route), the same PromQL on every
+  cloud apart from how a latency percentile is read.
+
+Who may open an organization is Grafana's own sign-in mapping (auth org_mapping, generated with this
+file's input by scripts/grafana-products.py): a product's GitHub teams, nothing set by hand.
+
+Only the standard library, so the job needs no packages: stdlib urllib, json.
+"""
+
+from __future__ import annotations
+
+import base64
+import json
+import os
+import sys
+import urllib.error
+import urllib.request
+from typing import Any
+
+# How each cloud's PromQL reads the request histogram the templates publish
+# (http_server_requests_seconds). CloudWatch stores histograms as native (exponential) ones, read
+# without _bucket and le; the others keep the classic buckets.
+NATIVE_HISTOGRAMS = {"aws": True, "gcp": False, "azure": False}
+PLANES = ("prod", "nonprod")  # prod first: the dashboards open on production
+DASHBOARD_UID = "valxel-http"
+
+
+class Grafana:
+    """Grafana's HTTP API as its admin, in one organization at a time (X-Grafana-Org-Id)."""
+
+    def __init__(self, url: str, user: str, password: str, opener=None) -> None:
+        self.url = url.rstrip("/")
+        self.auth = "Basic " + base64.b64encode(f"{user}:{password}".encode()).decode()
+        self.open = opener or urllib.request.urlopen
+
+    def call(self, method: str, path: str, body: Any = None, org: int | None = None) -> Any:
+        req = urllib.request.Request(self.url + path, method=method,
+                                     data=None if body is None else json.dumps(body).encode())
+        req.add_header("Authorization", self.auth)
+        req.add_header("Content-Type", "application/json")
+        if org is not None:
+            req.add_header("X-Grafana-Org-Id", str(org))
+        try:
+            with self.open(req, timeout=30) as resp:
+                text = resp.read().decode() or "null"
+        except urllib.error.HTTPError as exc:
+            if exc.code == 404:
+                return None
+            raise RuntimeError(f"{method} {path}: {exc.code} {exc.read().decode()[:300]}") from exc
+        return json.loads(text)
+
+
+def datasource(product: dict, plane: str, where: dict, cloud: str, token: str = "") -> dict:
+    """The data source for one of the product's planes, as Grafana's API takes it."""
+    name = f"{product['product']} {plane}"
+    uid = f"{product['product'].lower()}-{plane}"
+    base = {"name": name, "uid": uid, "access": "proxy", "isDefault": plane == "prod", "editable": False}
+    if cloud == "aws":
+        region = where["region"]
+        return {**base, "type": "grafana-amazonprometheus-datasource",
+                "url": f"https://monitoring.{region}.amazonaws.com",
+                "jsonData": {"sigV4Auth": True, "sigV4AuthType": "default", "sigV4Region": region,
+                             "sigv4Service": "monitoring", "httpMethod": "POST",
+                             "sigV4AssumeRoleArn": f"arn:aws:iam::{where['account']}:role/valxel-grafana-reader"}}
+    if cloud == "gcp":
+        # Managed Service for Prometheus' query API, with a token this job refreshes each run
+        # (Google's own datasource-syncer does the same).
+        return {**base, "type": "prometheus",
+                "url": f"https://monitoring.googleapis.com/v1/projects/{where['project']}/location/global/prometheus",
+                "jsonData": {"httpMethod": "POST", "httpHeaderName1": "Authorization"},
+                "secureJsonData": {"httpHeaderValue1": f"Bearer {token}"}}
+    if cloud == "azure":
+        return {**base, "type": "prometheus", "url": where["query_endpoint"],
+                "jsonData": {"httpMethod": "POST", "azureCredentials": {"authType": "workloadidentity"}}}
+    raise ValueError(f"{product['product']}: cloud {cloud!r} isn't aws, gcp or azure")
+
+
+def _latency(q: float, native: bool, by: str, sel: str) -> str:
+    if native:
+        return f"histogram_quantile({q}, sum by ({by}) (rate(http_server_requests_seconds{{{sel}}}[$__rate_interval])))"
+    return (f"histogram_quantile({q}, sum by ({by}, le) "
+            f"(rate(http_server_requests_seconds_bucket{{{sel}}}[$__rate_interval])))")
+
+
+def dashboard(cloud: str) -> dict:
+    """HTTP requests, errors and latency per route for one component in one environment."""
+    native = NATIVE_HISTOGRAMS[cloud]
+    sel = 'environment="$environment", component="$component"'
+    count = f"http_server_requests_seconds_count{{{sel}}}"
+
+    def panel(pid: int, title: str, targets: list[tuple[str, str]], unit: str, x: int, y: int,
+              w: int = 12) -> dict:
+        return {"id": pid, "type": "timeseries", "title": title,
+                "datasource": {"uid": "$datasource"}, "gridPos": {"x": x, "y": y, "w": w, "h": 8},
+                "fieldConfig": {"defaults": {"unit": unit}, "overrides": []},
+                "targets": [{"refId": chr(65 + i), "expr": e, "legendFormat": legend,
+                             "datasource": {"uid": "$datasource"}} for i, (e, legend) in enumerate(targets)]}
+
+    return {
+        "uid": DASHBOARD_UID, "title": "HTTP requests", "tags": ["valxel", "http"], "editable": True,
+        "schemaVersion": 39, "time": {"from": "now-6h", "to": "now"}, "refresh": "1m",
+        "description": "Requests, errors and latency per route, from each component's own metrics "
+                       "(http_server_requests_seconds on its management port). Managed by the platform: "
+                       "copy it to change it.",
+        "templating": {"list": [
+            {"name": "datasource", "label": "Plane", "type": "datasource",
+             "query": "grafana-amazonprometheus-datasource" if cloud == "aws" else "prometheus"},
+            {"name": "environment", "label": "Environment", "type": "query",
+             "datasource": {"uid": "$datasource"}, "refresh": 2,
+             "query": {"query": "label_values(http_server_requests_seconds_count, environment)", "refId": "env"}},
+            {"name": "component", "label": "Component", "type": "query",
+             "datasource": {"uid": "$datasource"}, "refresh": 2,
+             "query": {"query": 'label_values(http_server_requests_seconds_count{environment="$environment"}, component)',
+                       "refId": "component"}},
+        ]},
+        "panels": [
+            panel(1, "Requests per second, by route", [(f"sum by (uri) (rate({count}[$__rate_interval]))", "{{uri}}")],
+                  "reqps", 0, 0),
+            panel(2, "Server errors (5xx), share of requests",
+                  [(f'sum by (uri) (rate(http_server_requests_seconds_count{{{sel}, outcome="SERVER_ERROR"}}[$__rate_interval]))'
+                    f" / sum by (uri) (rate({count}[$__rate_interval]))", "{{uri}}")], "percentunit", 12, 0),
+            panel(3, "Latency p95, by route", [(_latency(0.95, native, "uri", sel), "{{uri}}")], "s", 0, 8),
+            panel(4, "Latency, all routes", [(_latency(q, native, "component", sel), f"p{int(q * 100)}")
+                                             for q in (0.5, 0.95, 0.99)], "s", 12, 8),
+            panel(5, "Requests per second, by status", [(f"sum by (status) (rate({count}[$__rate_interval]))", "{{status}}")],
+                  "reqps", 0, 16, 24),
+        ],
+    }
+
+
+def gcp_token(opener=None) -> str:
+    """An access token for this pod's Google service account (GKE Workload Identity)."""
+    req = urllib.request.Request(
+        "http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token",
+        headers={"Metadata-Flavor": "Google"})
+    with (opener or urllib.request.urlopen)(req, timeout=10) as resp:
+        return json.loads(resp.read())["access_token"]
+
+
+def org_id(g: Grafana, name: str) -> int:
+    found = g.call("GET", f"/api/orgs/name/{urllib.request.quote(name)}")
+    if found:
+        return int(found["id"])
+    return int(g.call("POST", "/api/orgs", {"name": name})["orgId"])
+
+
+def sync_product(g: Grafana, product: dict, cloud: str, token: str = "") -> dict:
+    """One product's organization, data sources and dashboards. Safe to repeat."""
+    wanted = [datasource(product, plane, where, cloud, token)  # a bad entry fails before anything changes
+              for plane in PLANES if (where := (product.get("planes") or {}).get(plane))]
+    org = org_id(g, product["product"])
+    sources = []
+    for ds in wanted:
+        have = g.call("GET", f"/api/datasources/uid/{ds['uid']}", org=org)
+        if have:
+            g.call("PUT", f"/api/datasources/uid/{ds['uid']}", {**ds, "id": have["id"]}, org=org)
+        else:
+            g.call("POST", "/api/datasources", ds, org=org)
+        sources.append(ds["uid"])
+    folder = g.call("GET", "/api/folders/valxel", org=org) or g.call(
+        "POST", "/api/folders", {"uid": "valxel", "title": "Platform"}, org=org)
+    g.call("POST", "/api/dashboards/db", {"dashboard": dashboard(cloud), "folderUid": folder["uid"],
+                                          "overwrite": True, "message": "platform sync"}, org=org)
+    return {"product": product["product"], "org": org, "datasources": sources}
+
+
+def main() -> int:
+    cloud = os.environ["CLOUD"]
+    with open(os.environ.get("PRODUCTS", "/config/products.json")) as f:
+        products = json.load(f)
+    g = Grafana(os.environ.get("GRAFANA_URL", "http://grafana.grafana.svc"), os.environ["GF_ADMIN_USER"],
+                os.environ["GF_ADMIN_PASSWORD"])
+    token = gcp_token() if cloud == "gcp" else ""
+    failed = 0
+    for product in products:
+        try:
+            print(json.dumps(sync_product(g, product, cloud, token)))
+        except Exception as exc:  # one product's failure doesn't stop the rest
+            failed += 1
+            print(json.dumps({"product": product.get("product"), "error": str(exc)}), file=sys.stderr)
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

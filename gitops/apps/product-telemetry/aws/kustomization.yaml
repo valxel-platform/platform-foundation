@@ -1,7 +1,8 @@
 # AWS: traces to X-Ray through OpenChoreo's tracing module (its collector in
-# openchoreo-observability-plane), metrics to CloudWatch as EMF in the namespace Valxel/Apps, one
-# metric per project, environment and component. The metrics collector signs in through EKS Pod
-# Identity (tofu/modules/cluster: the product-metrics role, CloudWatch Logs on /valxel/*/app-metrics).
+# openchoreo-observability-plane), metrics to CloudWatch over OTLP (OpenTelemetry metrics), every
+# label kept and queryable with PromQL, as on GCP and Azure, so one set of Grafana dashboards reads
+# all three (docs/grafana.md). The metrics collector signs requests with SigV4 as the product-metrics
+# role, through EKS Pod Identity (tofu/modules/cluster: cloudwatch:PutMetricData).
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
@@ -18,21 +19,25 @@ patches:
       kind: HelmRelease
       name: otel-metrics
     patch: |
+      - op: add
+        path: /spec/values/config/extensions
+        value:
+          health_check:
+            endpoint: $${env:MY_POD_IP}:13133
+          sigv4auth:
+            region: ${region}
+            service: monitoring
       - op: replace
         path: /spec/values/config/exporters
         value:
-          awsemf:
-            region: ${region}
-            namespace: Valxel/Apps
-            log_group_name: /valxel/${env}/app-metrics
-            log_stream_name: $${env:K8S_NODE_NAME}
-            log_retention: 30
-            dimension_rollup_option: NoDimensionRollup
-            # Dimensions: who the series is about. Its other labels (route, status, method) stay
-            # in the EMF record, queryable in Logs Insights, without multiplying metrics.
-            metric_declarations:
-              - dimensions: [[project, environment, component]]
-                metric_name_selectors: [".*"]
+          otlphttp/cloudwatch:
+            metrics_endpoint: https://monitoring.${region}.amazonaws.com/v1/metrics
+            compression: gzip
+            auth:
+              authenticator: sigv4auth
+      - op: add
+        path: /spec/values/config/service/extensions
+        value: [health_check, sigv4auth]
       - op: replace
         path: /spec/values/config/service/pipelines/metrics/exporters
-        value: [awsemf]
+        value: [otlphttp/cloudwatch]

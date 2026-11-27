@@ -69,6 +69,7 @@ module "env" {
   monthly_budget_usd    = var.monthly_budget_usd
   tool_signals_url      = var.tool_signals_url
   tool_role_arn         = var.tool_role_arn
+  grafana_role_arn      = var.grafana_role_arn
   # The SDLC tool's artifacts, shared by its API and worker pods (gitops/apps/sdlc-tool).
   shared_files    = true
   extra_pod_roles = merge(local.extra_pod_roles, module.trace_store.pod_roles, module.audit_archive.pod_roles, local.rehearsal_pod_role)
