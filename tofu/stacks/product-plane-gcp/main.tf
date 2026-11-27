@@ -51,7 +51,7 @@ module "plane" {
   source               = "../../modules/gcp-data-plane"
   project              = var.project
   region               = var.region
-  zones                = var.zones
+  zone_count           = var.zone_count
   name                 = var.name
   product              = var.product
   env                  = var.env

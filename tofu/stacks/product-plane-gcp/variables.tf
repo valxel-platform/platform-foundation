@@ -1,6 +1,6 @@
 variable "project" { type = string }
 variable "region" { type = string }
-variable "zones" { type = list(string) }
+variable "zone_count" { type = number }
 variable "name" { type = string }
 variable "product" { type = string }
 variable "env" { type = string }

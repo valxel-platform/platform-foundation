@@ -1,9 +1,15 @@
+data "google_compute_zones" "up" {
+  project = var.project
+  region  = var.region
+  status  = "UP"
+}
+
 resource "google_container_cluster" "plane" {
   project  = var.project
   name     = var.name
   location = var.region
   # One zone for non-production (cheaper), the region's zones for production.
-  node_locations = var.zones
+  node_locations = slice(sort(data.google_compute_zones.up.names), 0, var.zone_count)
 
   network         = google_compute_network.plane.id
   subnetwork      = google_compute_subnetwork.nodes.id

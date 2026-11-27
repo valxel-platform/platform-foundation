@@ -8,9 +8,13 @@ variable "region" {
   type        = string
 }
 
-variable "zones" {
-  description = "The zones the nodes run in: one for non-production, the region's zones for production."
-  type        = list(string)
+variable "zone_count" {
+  description = "How many of the region's zones the nodes run in: 1 for non-production, 3 for production."
+  type        = number
+  validation {
+    condition     = var.zone_count >= 1 && var.zone_count <= 3
+    error_message = "zone_count is 1, 2 or 3."
+  }
 }
 
 variable "name" {

@@ -1,7 +1,7 @@
 # What the SDLC tool writes (as terraform.tfvars.json) for CLN's non-production plane.
 project              = "acme-cln-nonprod"
 region               = "us-central1"
-zones                = ["us-central1-a"]
+zone_count           = 1
 name                 = "cln-nonprod"
 product              = "cln"
 env                  = "nonprod"
