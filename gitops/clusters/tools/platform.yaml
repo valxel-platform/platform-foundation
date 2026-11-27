@@ -144,7 +144,8 @@ spec:
   dependsOn:
     - name: openchoreo-control-plane
 ---
-# The platform's component types and autoscaler trait, from agentic-sdlc (GitRepository
+# The platform's component types, autoscaler trait and `valxel` project type (each product namespace in
+# the mesh, mTLS STRICT, deny by default), from agentic-sdlc (GitRepository
 # platform-component-types). Not pruned: a type removed upstream stays until removed by hand, since
 # every component built on it would stop reconciling. No postBuild substitution: the types' ${...}
 # are OpenChoreo's CEL, not Flux variables.
