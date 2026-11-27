@@ -13,18 +13,20 @@ example, a payments product keeping app logs a year) sets it in its own clusters
 | Product app and HTTP metrics | Set by the cloud: 15 months on CloudWatch | A year-on-year comparison needs 13 months; every cloud keeps at least that | Fixed by the provider |
 | Product traces | Set by the cloud: 30 days on X-Ray and Cloud Trace; on Azure, the Log Analytics workspace's (90 days) | Traces explain recent requests; 30 days covers an incident and its follow-up | X-Ray and Cloud Trace: fixed. Azure: `log_retention_days` |
 | Error events (GlitchTip) | 90 days | As app logs | platform-resources `observability/glitchtip/render.py --retention-days` |
-| Agent traces (Langfuse, tools cluster) | Kept indefinitely today | See "Open" below | — |
+| Agent traces (Langfuse, tools cluster) | 90 days real work, 30 days trials | They can hold prompts and outputs; long enough to investigate a feature after it ships | cluster-vars `retention_langfuse_days`, `retention_langfuse_test_days` (the nightly `langfuse-retention` job, gitops/apps/agent-observability) |
 | Audit trail (sink archive, tool checkpoints) | 6 years, locked (Object Lock) | HIPAA keeps compliance documentation 6 years | `AUDIT_SINK_ARCHIVE_RETENTION_DAYS` and `retention_days` in tofu/modules/audit-archive, together |
 | CloudTrail | 7 years, locked | As the audit trail, with a margin | `trail_retention_days` (tofu/modules/account-baseline) |
 
 Shortening a window deletes what falls outside it. Lengthening it costs storage: CloudWatch Logs and
 Cloud Logging charge per GB stored beyond their free periods, Log Analytics beyond 31 days.
 
-## Open
+## Notes
 
-- **Langfuse.** Self-hosted Langfuse keeps traces until they are deleted. Per-project retention is an
-  Enterprise feature. The open-source edition only sets one for the first project, with
-  `LANGFUSE_INIT_PROJECT_RETENTION`. Agent traces can hold prompts and outputs, so they shouldn't be
-  kept indefinitely. Either licence the Enterprise edition, or run a nightly job that deletes each
-  project's traces older than 90 days through Langfuse's API.
+- **Langfuse.** Self-hosted Langfuse keeps traces until something deletes them, and its own per-project
+  retention is an Enterprise feature. So a nightly job (`langfuse-retention`) deletes traces older
+  than each project's window through Langfuse's API, a month at a time, and stops after three empty
+  months. Deleting a trace removes its observations and scores; datasets and people's labels stay.
+  Langfuse deletes asynchronously, usually within 15 minutes, and the next night's run picks up
+  anything still listed. Check it with `kubectl -n agent-observability logs job/<latest>`: one JSON
+  line per project.
 - **MLflow** (products' agent traces, not built yet): give it the same 90 days when it is.

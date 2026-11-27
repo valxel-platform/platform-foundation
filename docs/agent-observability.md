@@ -70,7 +70,7 @@ covered by your AWS BAA (it runs in your account, on your RDS, S3 and EBS) and t
 | Spans in X-Ray | X-Ray's own retention (30 days); Transaction Search spans in CloudWatch Logs `aws/spans` per that log group's retention |
 | Agent events | 400 days (`structure_days`) |
 | Langfuse's raw events and media in S3 | 30 days (`content_days`) |
-| Langfuse traces in ClickHouse | Set the project's data retention in Langfuse to 30 days if your edition has it; otherwise ClickHouse keeps them until removed |
+| Langfuse traces (with their observations and scores) | `valxel` 90 days, `valxel-test` 30: the nightly `langfuse-retention` CronJob deletes older ones through Langfuse's API (cluster-vars `retention_langfuse_days`, `retention_langfuse_test_days`; Langfuse's minimum is 3) |
 | Datasets, scores, people's labels | Kept (Postgres): curated, redacted cases are what evals are built from |
 
 ## Set it up (tools account, after step 3 of docs/bootstrap.md)

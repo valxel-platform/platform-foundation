@@ -66,6 +66,8 @@ jobs:
         run: python3 scripts/test-rehearsal.py
       - name: Agent sessions' network policy matches egress.yaml
         run: python3 scripts/egress-policy.py --check
+      - name: Langfuse's retention job works
+        run: python3 scripts/test-langfuse-retention.py
       - name: Grafana's products are current, and its sync works
         run: |
           python3 scripts/grafana-products.py --check
