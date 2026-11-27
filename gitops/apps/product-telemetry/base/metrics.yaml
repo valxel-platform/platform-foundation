@@ -2,7 +2,7 @@
 # scrapes that node's pods annotated prometheus.io/scrape (the component types annotate every
 # long-running pod, with the port and path the Valxel SDLC sets from repos.yaml). Each series is
 # labelled with its project, environment and component (OpenChoreo's pod labels) and the repo's role.
-# The overlay for the cloud adds the exporter: CloudWatch (EMF), Managed Service for Prometheus or
+# The overlay for the cloud adds the exporter: CloudWatch (OTLP), Managed Service for Prometheus or
 # Azure Monitor's managed Prometheus.
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease

@@ -135,3 +135,13 @@ metadata:
 spec:
   interval: 12h
   url: https://open-telemetry.github.io/opentelemetry-helm-charts
+---
+# Grafana's community charts (grafana/helm-charts moved here in 2026).
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: HelmRepository
+metadata:
+  name: grafana-community
+  namespace: flux-system
+spec:
+  interval: 12h
+  url: https://grafana-community.github.io/helm-charts

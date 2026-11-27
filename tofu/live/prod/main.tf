@@ -69,6 +69,7 @@ module "env" {
   monthly_budget_usd    = var.monthly_budget_usd
   tool_signals_url      = var.tool_signals_url
   tool_role_arn         = var.tool_role_arn
+  grafana_role_arn      = var.grafana_role_arn
   extra_pod_roles       = local.extra_pod_roles
   cluster_vars          = var.cluster_vars
 }

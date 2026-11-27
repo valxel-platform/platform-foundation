@@ -88,6 +88,12 @@ variable "tool_role_arn" {
   default = ""
 }
 
+variable "grafana_role_arn" {
+  description = "The tools cluster's Grafana role (valxel-<cluster>-grafana in the tools account), which may query this account's app metrics."
+  type        = string
+  default     = ""
+}
+
 variable "cluster_vars" {
   type    = map(string)
   default = {}

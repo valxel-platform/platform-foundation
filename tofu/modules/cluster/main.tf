@@ -190,13 +190,12 @@ locals {
         ], Resource = "*" }] })
       }
       # Products' own metrics, scraped by gitops/apps/product-telemetry's per-node collector and
-      # written as EMF to CloudWatch Logs (which makes them metrics in Valxel/Apps). Its log groups only.
+      # sent to CloudWatch's OTLP endpoint (OpenTelemetry metrics, queried with PromQL).
       "product-metrics" = {
         namespace = "observability", service_account = "otel-metrics", managed = []
-        inline = jsonencode({ Version = "2012-10-17", Statement = [{ Effect = "Allow", Action = [
-          "logs:CreateLogGroup", "logs:CreateLogStream", "logs:PutLogEvents", "logs:PutRetentionPolicy",
-          "logs:DescribeLogStreams",
-        ], Resource = ["arn:aws:logs:${local.region}:${local.account}:log-group:/valxel/*/app-metrics", "arn:aws:logs:${local.region}:${local.account}:log-group:/valxel/*/app-metrics:*"] }] })
+        inline = jsonencode({ Version = "2012-10-17", Statement = [{
+          Effect = "Allow", Action = ["cloudwatch:PutMetricData"], Resource = "*"
+        }] })
       }
     },
     var.efs_csi_driver ? { "efs-csi" = {

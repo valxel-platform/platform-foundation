@@ -12,6 +12,7 @@ databases = {
 }
 dr_kms_key_arn     = "arn:aws:kms:us-west-2:<prod account>:key/<id>" # backups replicated to us-west-2
 tool_role_arn      = "arn:aws:iam::<tools account>:role/valxel-valxel-platform-sdlc-tool"
+grafana_role_arn   = "arn:aws:iam::<tools account>:role/valxel-valxel-platform-grafana"
 monthly_budget_usd = 1500
 
 # Extra values the gitops/ manifests substitute. The planes here dial the control plane there.

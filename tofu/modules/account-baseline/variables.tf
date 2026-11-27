@@ -71,3 +71,9 @@ variable "tool_role_arn" {
   type        = string
   default     = ""
 }
+
+variable "grafana_role_arn" {
+  description = "The tools cluster's Grafana role; it may assume valxel-grafana-reader here to query app metrics with PromQL. Empty for none."
+  type        = string
+  default     = ""
+}

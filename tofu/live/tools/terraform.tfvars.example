@@ -12,6 +12,7 @@ databases = {
   audit    = { database = "valxel_audit", instance_class = "db.t4g.small" } # the platform's audit records (gitops/apps/audit)
   # The LLM gateway's spend, reservations and session tokens, shared by its replicas (gitops/apps/llm-gateway)
   llm-gateway = { database = "llm_gateway", instance_class = "db.t4g.micro" }
+  grafana     = { database = "grafana", instance_class = "db.t4g.micro" } # dashboards, orgs, users (gitops/apps/grafana)
 }
 monthly_budget_usd = 400
 

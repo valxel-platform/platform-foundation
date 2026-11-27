@@ -309,6 +309,32 @@ spec:
       - kind: ConfigMap
         name: cluster-vars
 ---
+# Grafana for products' metrics: one organization per product, reading only this installation's
+# cloud (docs/grafana.md). Products are added in gitops/apps/grafana/products/.
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: grafana
+  namespace: flux-system
+spec:
+  interval: 30m
+  retryInterval: 2m
+  timeout: 10m
+  prune: true
+  wait: false
+  sourceRef:
+    kind: GitRepository
+    name: platform
+  path: ./gitops/apps/grafana
+  dependsOn:
+    - name: configs
+    - name: controllers
+    - name: openchoreo-control-plane   # its gateway
+  postBuild:
+    substituteFrom:
+      - kind: ConfigMap
+        name: cluster-vars
+---
 # The SDLC tool's agent sessions, each in a gVisor sandbox of its own (gitops/apps/agent-sessions).
 # Needs the controllers (Agent Sandbox) and configs (the gvisor node pool).
 apiVersion: kustomize.toolkit.fluxcd.io/v1

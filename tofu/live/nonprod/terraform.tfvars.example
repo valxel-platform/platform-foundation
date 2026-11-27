@@ -10,6 +10,7 @@ databases = {
   keycloak = { database = "keycloak", instance_class = "db.t4g.micro" }
 }
 tool_role_arn      = "arn:aws:iam::<tools account>:role/valxel-valxel-platform-sdlc-tool"
+grafana_role_arn   = "arn:aws:iam::<tools account>:role/valxel-valxel-platform-grafana"
 monthly_budget_usd = 800
 
 # Extra values the gitops/ manifests substitute. The planes here dial the control plane there.
