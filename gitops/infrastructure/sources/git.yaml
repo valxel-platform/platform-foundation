@@ -166,17 +166,4 @@ spec:
     !/examples/governance/valxel-platform/sdlc-governance/platform/openchoreo/
     !/examples/governance/valxel-platform/sdlc-governance/platform/openchoreo/component-types.yaml
     !/examples/governance/valxel-platform/sdlc-governance/platform/openchoreo/autoscaler.yaml
----
-# Every product's mesh policies (data planes): rendered from platform-security's product specs and
-# published to its `mesh-policies` branch by its `mesh` workflow after each merge; applied by the
-# `product-mesh` Kustomization.
-apiVersion: source.toolkit.fluxcd.io/v1
-kind: GitRepository
-metadata:
-  name: product-mesh
-  namespace: flux-system
-spec:
-  interval: 10m
-  url: https://github.com/valxel-platform/platform-security
-  ref:
-    branch: mesh-policies
+    !/examples/governance/valxel-platform/sdlc-governance/platform/openchoreo/project-type.yaml

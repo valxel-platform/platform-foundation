@@ -65,13 +65,16 @@ metrics.
 
 ## The mesh
 
-Products run in Istio ambient with STRICT mTLS and deny by default (platform-security
-`mesh`). This namespace is in the mesh, and products allow it to reach one port: 8081, the
+Products run in Istio ambient with STRICT mTLS and deny by default: OpenChoreo renders it into each
+environment's namespace from the platform's `valxel` project type (agentic-sdlc
+`platform/openchoreo/project-type.yaml`, applied with the component types by
+`openchoreo-platform-types`). This namespace is in the mesh, and products allow it to reach one port: 8081, the
 management port. Every template serves its metrics there, the Java ones at Spring's
 `/actuator/prometheus` and the Python ones at `/metrics`, so nothing else is opened.
 
-Flux applies every product's policies from platform-security's `mesh-policies` branch (the
-`product-mesh` Kustomization), which its `mesh` workflow publishes after each merge.
+Who may call whom is each product's own: its security repo's `security.yaml` declares the calls,
+and the Valxel SDLC sets them as each component's `allowedCallers`. OpenChoreo renders the rules
+with the component's next release. Nothing in this repo carries a product's rules.
 
 Products' outbound OTLP needs no rule. The component types' network policies already allow egress
 to this namespace (`valxel.io/plane: observability`).
