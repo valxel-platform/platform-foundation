@@ -5,10 +5,10 @@
 # Build from the repo's root: docker build -f images/plane-builder/Dockerfile .
 # Renovate pins the base image's digest.
 FROM debian:bookworm-slim AS tools
-ARG TOFU_VERSION=1.13.9
-ARG TOFU_SHA256=bc44eb6b06446ba83bd4072114891987f590f66cca712737a7f1147c50c539ce
-ARG KUBELOGIN_VERSION=0.2.13
-ARG KUBELOGIN_SHA256=21b7cfa009b3b4044663a0f9a9ec033deddd668ca4502348f763bd93c51fb806
+ARG TOFU_VERSION=1.13.10
+ARG TOFU_SHA256=c1f0d6b34d8328f963d3b1ad10896fae30a6c6890596190ffef477dab991090f
+ARG KUBELOGIN_VERSION=0.2.22
+ARG KUBELOGIN_SHA256=716cbcb1880bca8f0e976b8917d06fcfe04de2c1e737eaaabbb26e2782330119
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl unzip \
  && rm -rf /var/lib/apt/lists/*
 WORKDIR /dl

@@ -1,0 +1,23 @@
+# Findings in OpenTofu's own Go dependencies, as OpenTofu ships them: fixed upstream in the library,
+# not yet in a tofu release. The image runs tofu as a client in a short-lived Job, reaching only the
+# cloud's APIs and the new cluster. Each entry expires: drop it when a tofu release carries the fix
+# (bump TOFU_VERSION and its checksum in the Dockerfile).
+vulnerabilities:
+  - id: CVE-2026-116587   # go-jose v4 4.1.4 (DoS), fixed in 4.1.6
+    paths: ["usr/local/bin/tofu"]
+    expired_at: 2027-01-31
+  - id: CVE-2026-56864    # golang.org/x/mod
+    paths: ["usr/local/bin/tofu"]
+    expired_at: 2027-01-31
+  - id: CVE-2026-56865    # golang.org/x/mod
+    paths: ["usr/local/bin/tofu"]
+    expired_at: 2027-01-31
+  - id: CVE-2026-78661    # golang.org/x/net
+    paths: ["usr/local/bin/tofu"]
+    expired_at: 2027-01-31
+  - id: CVE-2026-78669    # golang.org/x/net
+    paths: ["usr/local/bin/tofu"]
+    expired_at: 2027-01-31
+  - id: CVE-2026-84445
+    paths: ["usr/local/bin/tofu"]
+    expired_at: 2027-01-31

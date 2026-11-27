@@ -53,6 +53,7 @@ jobs:
           severity: HIGH,CRITICAL
           ignore-unfixed: true
           exit-code: "1"
+          trivyignores: images/plane-builder/.trivyignore.yaml
       - name: Push
         if: github.event_name != 'pull_request' && github.repository == 'valxel-platform/platform-foundation'
         id: push
