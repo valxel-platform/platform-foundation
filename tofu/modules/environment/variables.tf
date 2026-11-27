@@ -90,6 +90,12 @@ variable "tool_role_arn" {
   default = ""
 }
 
+variable "grafana_role_arn" {
+  description = "The tools cluster's Grafana role, which may query this account's app metrics (docs/grafana.md)."
+  type        = string
+  default     = ""
+}
+
 variable "extra_pod_roles" {
   type = map(object({
     namespace       = string

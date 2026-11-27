@@ -25,6 +25,7 @@ module "baseline" {
   monthly_budget_usd = var.monthly_budget_usd
   tool_signals_url   = var.tool_signals_url
   tool_role_arn      = var.tool_role_arn
+  grafana_role_arn   = var.grafana_role_arn
 }
 
 module "network" {

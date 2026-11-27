@@ -7,7 +7,7 @@ prod by the `product-telemetry` Kustomization, chooses them by the cluster's `cl
 ```
 product pods ──OTLP──▶ otel-collector (2) ──by trace id──▶ otel-sampler (2) ──▶ OpenChoreo tracing ──▶ X-Ray / Cloud Trace / App Insights
      ▲                  names each span's pod             keeps or drops       module's collector
-     └── /metrics ◀── otel-metrics (one per node) ──▶ CloudWatch EMF / Managed Prometheus / Azure Monitor
+     └── /metrics ◀── otel-metrics (one per node) ──▶ CloudWatch (OTLP) / Managed Prometheus / Azure Monitor
 ```
 
 ## What sends here
@@ -55,13 +55,25 @@ Each series carries `project`, `environment`, `component`, `role`, `namespace` a
 
 | Cloud | Store | Identity |
 | --- | --- | --- |
-| AWS | CloudWatch, as EMF to `/valxel/<env>/app-metrics` (30 days), metrics in `Valxel/Apps` with dimensions project, environment, component | Pod Identity: the cluster module's `product-metrics` role, CloudWatch Logs on those groups only |
+| AWS | CloudWatch's OpenTelemetry metrics, over OTLP to `https://monitoring.<region>.amazonaws.com/v1/metrics`, every label kept, queried with PromQL | Pod Identity: the cluster module's `product-metrics` role, `cloudwatch:PutMetricData` |
 | Google Cloud | Managed Service for Prometheus | Workload Identity as `${telemetry_identity}`, with `roles/monitoring.metricWriter` |
 | Azure | Azure Monitor workspace, by remote write to `${metrics_remote_write_url}` | Workload Identity as `${telemetry_identity}`, with Monitoring Metrics Publisher on the data collection rule |
 
-On AWS only project, environment and component are dimensions. A series' other labels (route,
-status, method) stay in the EMF record, queryable in Logs Insights, so they don't multiply billed
-metrics.
+All three stores answer PromQL with every label, so one set of dashboards reads them all
+(docs/grafana.md). On AWS, CloudWatch keeps histograms as native (exponential) histograms; the others
+keep the classic buckets.
+
+### HTTP requests
+
+Every template records its own requests: `http_server_requests_seconds`, a histogram by `method`,
+`uri` (the declared route, such as `/orders/{order_id}`, never the raw path), `status` and `outcome`.
+The Java templates get it from Spring; the Python ones from their `http_metrics.py`. Both use the same
+buckets, 5 ms to 10 s. It is on the management port with the rest of `/metrics`, so the scrape above
+carries it on every cloud.
+
+The network can't give these on GCP and Azure: GKE's managed Hubble has no HTTP-level metrics, and
+AKS has them only with Advanced Container Networking Services (paid) and L7 policies (preview).
+Cilium's Hubble keeps its flow, drop and DNS metrics on AWS for network questions.
 
 ## The mesh
 
@@ -85,6 +97,7 @@ to this namespace (`valxel.io/plane: observability`).
   `:13133`.
 - Traces arriving: a product request's `traceresponse` header gives its trace id. Open it in the
   cloud's trace view; X-Ray needs the `1-…` form.
-- Metrics arriving: on AWS, `aws cloudwatch list-metrics --namespace Valxel/Apps`.
+- Metrics arriving: in Grafana's Explore, `http_server_requests_seconds_count` for the product; on
+  AWS also CloudWatch's Query Studio (PromQL).
 - Collector configs are checked with `otelcol-contrib validate` before a change; see the PR that
   added them.

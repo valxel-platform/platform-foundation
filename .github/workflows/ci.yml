@@ -66,6 +66,10 @@ jobs:
         run: python3 scripts/test-rehearsal.py
       - name: Agent sessions' network policy matches egress.yaml
         run: python3 scripts/egress-policy.py --check
+      - name: Grafana's products are current, and its sync works
+        run: |
+          python3 scripts/grafana-products.py --check
+          python3 scripts/test-grafana.py
       - name: Scripts
         run: shellcheck scripts/*.sh
 

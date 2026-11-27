@@ -1,0 +1,64 @@
+# Every ten minutes: each product's Grafana organization, data sources and dashboards, from
+# grafana-products (sync/grafana_sync.py, standard library only). Safe to repeat; a product that
+# fails is reported and the rest still sync.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: grafana-sync
+  namespace: grafana
+spec:
+  schedule: "*/10 * * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      activeDeadlineSeconds: 300
+      template:
+        spec:
+          restartPolicy: Never
+          serviceAccountName: grafana    # on GCP its Workload Identity mints the query token
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65534
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: sync
+              image: python:3.13-slim
+              command: [python3, /sync/grafana_sync.py]
+              env:
+                - name: CLOUD
+                  value: ${cloud_provider}
+                - name: GRAFANA_URL
+                  value: http://grafana.grafana.svc
+                - name: PRODUCTS
+                  value: /config/products.json
+                - name: GF_ADMIN_USER
+                  valueFrom:
+                    secretKeyRef: { name: grafana, key: admin-user }
+                - name: GF_ADMIN_PASSWORD
+                  valueFrom:
+                    secretKeyRef: { name: grafana, key: admin-password }
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: [ALL]
+              resources:
+                requests:
+                  cpu: 20m
+                  memory: 64Mi
+                limits:
+                  memory: 128Mi
+              volumeMounts:
+                - { name: sync, mountPath: /sync, readOnly: true }
+                - { name: products, mountPath: /config, readOnly: true }
+          volumes:
+            - name: sync
+              configMap:
+                name: grafana-sync
+            - name: products
+              configMap:
+                name: grafana-products

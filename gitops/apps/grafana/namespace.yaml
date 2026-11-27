@@ -1,0 +1,7 @@
+# Grafana: dashboards of products' metrics, one organization per product (docs/grafana.md).
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: grafana
+  labels:
+    istio.io/dataplane-mode: ambient
