@@ -133,6 +133,6 @@ resource "azurerm_log_analytics_workspace" "plane" {
   location            = var.location
   resource_group_name = azurerm_resource_group.plane.name
   sku                 = "PerGB2018"
-  retention_in_days   = 90
+  retention_in_days   = var.log_retention_days # app logs, and traces: Application Insights keeps its data here
   tags                = local.tags
 }

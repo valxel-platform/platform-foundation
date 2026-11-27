@@ -122,3 +122,13 @@ variable "github_app_key_versions" {
   type        = object({ delivery = optional(string, ""), provisioner = optional(string, "") })
   default     = {}
 }
+
+variable "log_retention_days" {
+  description = "Days the Log Analytics workspace keeps app logs and Application Insights traces (docs/retention.md). 30 to 730."
+  type        = number
+  default     = 90
+  validation {
+    condition     = var.log_retention_days >= 30 && var.log_retention_days <= 730
+    error_message = "Log Analytics keeps 30 to 730 days."
+  }
+}
