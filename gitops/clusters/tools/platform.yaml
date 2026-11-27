@@ -144,6 +144,28 @@ spec:
   dependsOn:
     - name: openchoreo-control-plane
 ---
+# The platform's component types and autoscaler trait, from agentic-sdlc (GitRepository
+# platform-component-types). Not pruned: a type removed upstream stays until removed by hand, since
+# every component built on it would stop reconciling. No postBuild substitution: the types' ${...}
+# are OpenChoreo's CEL, not Flux variables.
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: openchoreo-platform-types
+  namespace: flux-system
+spec:
+  interval: 30m
+  retryInterval: 2m
+  timeout: 5m
+  prune: false
+  wait: false
+  sourceRef:
+    kind: GitRepository
+    name: platform-component-types
+  path: ./examples/governance/valxel-platform/sdlc-governance/platform/openchoreo
+  dependsOn:
+    - name: openchoreo-control-plane
+---
 # The registered data, workflow and observability planes (scripts/register-plane.sh writes them).
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization

@@ -272,6 +272,27 @@ spec:
       - kind: ConfigMap
         name: cluster-vars
 ---
+# Every product's mesh policies (platform-security's `mesh-policies` branch, GitRepository
+# product-mesh): mTLS STRICT, deny by default, the declared calls. Pruned, so a call removed from a
+# spec stops being allowed; namespaces themselves are never pruned (the bundle disables it).
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: product-mesh
+  namespace: flux-system
+spec:
+  interval: 10m
+  retryInterval: 2m
+  timeout: 5m
+  prune: true
+  wait: false
+  sourceRef:
+    kind: GitRepository
+    name: product-mesh
+  path: ./
+  dependsOn:
+    - name: controllers   # Istio's CRDs
+---
 # Products' traces and metrics: the collector every component sends OTLP to, the sampler that keeps
 # or drops each trace once, and the per-node metrics scraper, sending on to this cloud's stores
 # (gitops/apps/product-telemetry, docs/product-telemetry.md).

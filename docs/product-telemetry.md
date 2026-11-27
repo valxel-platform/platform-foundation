@@ -12,7 +12,8 @@ product pods ──OTLP──▶ otel-collector (2) ──by trace id──▶ o
 
 ## What sends here
 
-The component types (agentic-sdlc, `platform/openchoreo/component-types.yaml`) give every container:
+The component types (agentic-sdlc, `platform/openchoreo/component-types.yaml`, applied to the control
+plane by the tools cluster's `openchoreo-platform-types` Kustomization) give every container:
 
 - `OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector.observability.svc.cluster.local:4318`. This also
   sets Spring's `MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT` and template-web's
@@ -68,6 +69,9 @@ Products run in Istio ambient with STRICT mTLS and deny by default (platform-sec
 `mesh`). This namespace is in the mesh, and products allow it to reach one port: 8081, the
 management port. Every template serves its metrics there, the Java ones at Spring's
 `/actuator/prometheus` and the Python ones at `/metrics`, so nothing else is opened.
+
+Flux applies every product's policies from platform-security's `mesh-policies` branch (the
+`product-mesh` Kustomization), which its `mesh` workflow publishes after each merge.
 
 Products' outbound OTLP needs no rule. The component types' network policies already allow egress
 to this namespace (`valxel.io/plane: observability`).
