@@ -5,7 +5,7 @@
                agent trace to by id (x-mlflow-experiment-id). Created on a fresh database it is id 1;
                if this database gave it another id, the job fails and says which id to set.
     retention  deletes agent traces older than --days (docs/retention.md), in batches,
-               until none are left; MLflow removes their spans and artifacts with them.
+               until none are left; their spans and tags in the database go with them.
 """
 
 from __future__ import annotations

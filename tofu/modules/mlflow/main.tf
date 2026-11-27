@@ -1,7 +1,7 @@
 # MLflow for a product environment plane (docs/mlflow.md): where its agents' traces go, stage 1 of
 # the agent-observability plan (Langfuse for a product once it needs more). The server runs in the
 # cluster (gitops/apps/mlflow); its runs, experiments and trace spans are in the cluster's RDS
-# (databases.mlflow), and its artifacts in the bucket below. The pod role is an output; the stack
+# (databases.mlflow), and what people log as artifacts (models, evaluation outputs) in the bucket below. The pod role is an output; the stack
 # passes it to the cluster as an extra pod role.
 
 terraform {
@@ -54,23 +54,11 @@ resource "aws_s3_bucket_server_side_encryption_configuration" "mlflow" {
   }
 }
 
-# Trace artifacts follow the traces' retention (docs/retention.md); the nightly job deletes the
-# traces themselves, and this catches anything it leaves.
+# Agent traces aren't here: MLflow keeps OTLP-ingested spans in its database (the spans table), and
+# the nightly retention job deletes them there. This bucket holds what people log on purpose
+# (models, evaluation outputs); old versions of a file go after 30 days.
 resource "aws_s3_bucket_lifecycle_configuration" "mlflow" {
   bucket = aws_s3_bucket.mlflow.id
-  rule {
-    id     = "traces"
-    status = "Enabled"
-    filter {
-      prefix = "traces/"
-    }
-    expiration {
-      days = var.trace_days + 7
-    }
-    noncurrent_version_expiration {
-      noncurrent_days = 1
-    }
-  }
   rule {
     id     = "versions"
     status = "Enabled"

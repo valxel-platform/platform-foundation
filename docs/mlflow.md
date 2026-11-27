@@ -34,8 +34,8 @@ agent ──OTLP──▶ otel-collector ──by trace id──▶ otel-sampler
 | Part | Where |
 | --- | --- |
 | Server (2 replicas) | `gitops/apps/mlflow`, image `ghcr.io/mlflow/mlflow:v3.18.0-full` |
-| Experiments, runs, trace spans | The plane's RDS, `databases.mlflow` |
-| Artifacts | S3 `valxel-<plane>-mlflow-<account>` (`tofu/modules/mlflow`): KMS, TLS only, no public access |
+| Agent traces, experiments, runs | The plane's RDS, `databases.mlflow` |
+| Artifacts people log (models, evaluation outputs) | S3 `valxel-<plane>-mlflow-<account>` (`tofu/modules/mlflow`): KMS, TLS only, no public access. Agent traces never go here |
 | Identity | Pod Identity role `mlflow`: that bucket and its key, nothing else |
 | Who can reach it | The mesh lets in only the collector's sampler (namespace `observability`) and MLflow's own jobs |
 
@@ -44,9 +44,13 @@ MLflow's usage reporting is off: nothing leaves the platform.
 ## Retention
 
 Agent traces are kept 90 days (docs/retention.md): the nightly `mlflow-retention` CronJob deletes
-older ones in batches, and MLflow removes their spans and artifacts with them. Change it with
-cluster-vars `retention_mlflow_days`. The bucket also expires trace artifacts a week after that, as a
-backstop.
+older ones in batches. Each trace is a row in `trace_info`; its spans (`spans`, one row per span with
+the span as JSON in `content`) and tags (`trace_tags`) go with it. Change it with cluster-vars
+`retention_mlflow_days`.
+
+So the database, not the bucket, grows with agent traffic: roughly the number of agent traces a day,
+times spans per trace, times span size, times the retention. Watch the RDS instance's free storage
+(storage autoscaling is on in tofu/modules/database) and shorten the retention before growing it.
 
 ## Looking at traces
 
@@ -70,6 +74,6 @@ MLflow has an address people can sign in to.
 
 ## Not built yet
 
-- Google Cloud and Azure: MLflow's artifacts need GCS or Blob Storage, and the sampler's MLflow branch
+- Google Cloud and Azure: MLflow's logged artifacts need GCS or Blob Storage, and the sampler's MLflow branch
   is in the AWS overlay only.
 - A sign-in in front of the UI, and the tool's trace links to it.

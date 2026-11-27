@@ -1,4 +1,5 @@
-# The MLflow tracking server: experiments, runs and agent traces in RDS, artifacts in S3
+# The MLflow tracking server: experiments, runs and agent traces (their spans) in RDS; what people
+# log as artifacts in S3
 # (${mlflow_bucket}, Pod Identity: the mlflow role in tofu/modules/mlflow). Agents never call it:
 # the product collector's sampler sends it each kept agent trace over OTLP (/v1/traces), with content
 # only for products whose data class allows it (gitops/apps/product-telemetry).
