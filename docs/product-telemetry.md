@@ -19,8 +19,8 @@ The component types (agentic-sdlc, `platform/openchoreo/component-types.yaml`) g
   `OTEL_COLLECTOR_URL`, which forwards the browser's spans.
 - `OTEL_SERVICE_NAME`, the component, and `OTEL_RESOURCE_ATTRIBUTES` with `service.version` (the
   image it runs), `deployment.environment.name`, `valxel.product` and `valxel.data_class`.
-- On long-running pods, `prometheus.io/scrape`, `port` and `path` annotations, which the Valxel
-  SDLC sets from repos.yaml `openchoreo.metrics`.
+- On long-running pods, `prometheus.io/scrape`, `port` and `path` annotations. The port is always
+  8081, the management port; the Valxel SDLC sets the path from repos.yaml `openchoreo.metrics`.
 
 Products can't point their telemetry elsewhere: the type sets it, not their configuration.
 
@@ -65,11 +65,9 @@ metrics.
 ## The mesh
 
 Products run in Istio ambient with STRICT mTLS and deny by default (platform-security
-`mesh`). This namespace is in the mesh. Products allow it to reach:
-
-- their management port, 8081;
-- the API port of the workloads they list under `metrics`. The Python templates serve
-  `/metrics` on 8080.
+`mesh`). This namespace is in the mesh, and products allow it to reach one port: 8081, the
+management port. Every template serves its metrics there, the Java ones at Spring's
+`/actuator/prometheus` and the Python ones at `/metrics`, so nothing else is opened.
 
 Products' outbound OTLP needs no rule. The component types' network policies already allow egress
 to this namespace (`valxel.io/plane: observability`).
