@@ -19,8 +19,10 @@ agent ──OTLP──▶ otel-collector ──by trace id──▶ otel-sampler
   an agent span (`gen_ai.operation.name`), with every span of the request, so MLflow shows the agent's
   work inside the request that caused it. Other traces never reach MLflow.
 - **Content by data class.** Prompts, completions and tool input and output reach MLflow only for
-  products whose data class is `general`. Any other class, or none, gets structure only, as the cloud
-  store does. The tool's `config/telemetry.yaml` decides first what agents record at all.
+  products whose data class is `general`. The class is the product's own, reviewed with its
+  architecture and written in its product file; what an app says about itself is dropped. Any other
+  class gets structure only, as the cloud store does. The tool's `config/telemetry.yaml` decides
+  first what agents record at all.
 - **One MLflow per product.** The sampler routes each agent trace to `mlflow-<product>` by its
   `openchoreo.dev/project`, which the collector reads from the sending pod: whatever an app claims
   is dropped first, so an app can't send into another product's MLflow. A trace of no listed

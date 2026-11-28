@@ -17,8 +17,9 @@ patches:
         value: opentelemetry-collector.openchoreo-observability-plane.svc.cluster.local:4317
   # Agent traces also go to their own product's MLflow on this plane (gitops/apps/mlflow,
   # docs/mlflow.md): every kept trace with an agent span, whole, in that MLflow's `agents`
-  # experiment. Content (prompts, completions, tool input and output) only for products whose data
-  # class is general; every other class, or none, gets structure only, as the cloud store does.
+  # experiment. Content (prompts, completions, tool input and output) only for products whose
+  # reviewed data class (their product file, never the app) is general; every other class gets
+  # structure only, as the cloud store does.
   - target:
       kind: HelmRelease
       name: otel-sampler
@@ -35,23 +36,6 @@ patches:
                 error_mode: ignore
                 span:
                   - 'attributes["gen_ai.operation.name"] != nil'
-      - op: add
-        path: /spec/values/config/processors/filter~1content_events_unless_general
-        value:
-          error_mode: ignore
-          traces:
-            spanevent:
-              - '(name == "tool.output" or name == "gen_ai.content") and resource.attributes["valxel.data_class"] != "general"'
-      - op: add
-        path: /spec/values/config/processors/transform~1structure_unless_general
-        value:
-          error_mode: ignore
-          trace_statements:
-            - context: span
-              conditions:
-                - 'resource.attributes["valxel.data_class"] != "general"'
-              statements:
-                - delete_matching_keys(attributes, "^(gen_ai\\.(prompt|completion|input\\.messages|output\\.messages|system_instructions|tool\\.call\\.(arguments|result))|prompt|user_prompt|tool_input|tool_parameters|tool\\.(input|output|parameters|arguments|result|content).*|input\\.value|output\\.value)$")
   # Each product's agent traces to its own MLflow (generated: scripts/grafana-products.py). It adds
   # the traces/mlflow pipeline only once a product has an AWS plane.
   - target:

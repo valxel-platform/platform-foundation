@@ -57,12 +57,13 @@ pointing to the Support page. Every sign-in is in the workspace's audit (`suppor
 Add `gitops/apps/grafana/products/<PRODUCT>.json`, then run `scripts/grafana-products.py`:
 
 ```json
-{"product": "PAY", "project": "pay",
+{"product": "PAY", "project": "pay", "data_class": "payments",
  "planes": {"nonprod": {"account": "111111111111", "region": "us-east-1"},
             "prod":    {"account": "222222222222", "region": "us-east-1"}}}
 ```
 
-`project` is the product's OpenChoreo project. A plane is an AWS `account` and `region`, a Google
+`project` is the product's OpenChoreo project, and `data_class` its data class from the tool's
+registry (reviewed with its architecture; only `general` keeps prompts in its MLflow). A plane is an AWS `account` and `region`, a Google
 Cloud `project`, or an Azure Monitor workspace's `query_endpoint`. The script writes
 `gitops/apps/grafana/products.yaml` (the sign-in mapping, the sync's input and the metrics
 readers), each AWS plane's MLflows (docs/mlflow.md) and the collector's routes to them. CI fails if

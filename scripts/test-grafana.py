@@ -28,11 +28,11 @@ def _load(name: str, path: Path):
 gen = _load("grafana_products", ROOT / "scripts" / "grafana-products.py")
 sync = _load("grafana_sync", ROOT / "gitops" / "apps" / "grafana" / "sync" / "grafana_sync.py")
 
-PAY = {"product": "PAY", "project": "pay",
+PAY = {"product": "PAY", "project": "pay", "data_class": "payments",
        "planes": {"nonprod": {"account": "111111111111", "region": "us-east-1"},
                   "prod": {"account": "222222222222", "region": "us-east-1"}}}
 # A second product on the same planes: the case the readers exist for.
-EMR = {"product": "EMR", "project": "emr",
+EMR = {"product": "EMR", "project": "emr", "data_class": "general",
        "planes": {"nonprod": {"account": "111111111111", "region": "us-east-1"}}}
 
 
@@ -56,7 +56,8 @@ class Generator(unittest.TestCase):
     def test_bad_entries_are_refused(self) -> None:
         bad = {"product": "pay", "project": "Not_A_Label", "teams": {}, "planes": {"qa": {"project": "p"}}}
         problems = " ".join(gen.check(bad))
-        for why in ("2-12 capitals", "OpenChoreo project", "set in the Valxel SDLC", "nonprod and/or prod"):
+        for why in ("2-12 capitals", "OpenChoreo project", "data_class must be", "set in the Valxel SDLC",
+                    "nonprod and/or prod"):
             self.assertIn(why, problems)
         self.assertEqual(gen.check(PAY), [])
         self.assertIn("planes.prod", " ".join(gen.check({**PAY, "planes": {"prod": {"region": "x"}}})))
@@ -69,11 +70,22 @@ class Generator(unittest.TestCase):
                      "--code-challenge-method=S256", "namespace: openchoreo-data-plane"):
             self.assertIn(want, nonprod)
         self.assertNotIn("mlflow-emr", gen.render_mlflow([PAY, EMR], "prod"))
-        routes = json.loads(gen.render_routes([PAY, EMR]).split("\n", 3)[3])
+        routes = json.loads(gen.render_routes([PAY, EMR]).split("\n", 4)[4])
         table = next(o["value"]["table"] for o in routes if o["path"].endswith("routing~1mlflow"))
         self.assertEqual([t["condition"] for t in table],
                          ['attributes["openchoreo.dev/project"] == "emr"', 'attributes["openchoreo.dev/project"] == "pay"'])
         self.assertTrue(gen.render_routes([]).rstrip().endswith("[]"))
+
+    def test_the_data_class_is_the_products_not_the_apps(self) -> None:
+        ops = {o["path"]: o["value"] for o in json.loads(gen.render_routes([PAY, EMR]).split("\n", 4)[4])}
+        pay = ops["/spec/values/config/service/pipelines/traces~1mlflow-pay"]["processors"]
+        emr = ops["/spec/values/config/service/pipelines/traces~1mlflow-emr"]["processors"]
+        self.assertEqual(pay, ["resource/class-pay", "filter/content_events", "transform/structure_only"])
+        self.assertEqual(emr, ["resource/class-emr"])  # general: content stays
+        self.assertEqual(ops["/spec/values/config/processors/resource~1class-pay"]["attributes"],
+                         [{"key": "valxel.data_class", "value": "payments", "action": "upsert"}])
+        collector = (ROOT / "gitops/apps/product-telemetry/base/collector.yaml").read_text()
+        self.assertIn("{ key: valxel.data_class, action: delete }", collector)
 
     def test_duplicates_fail_and_the_files_are_read_in_order(self) -> None:
         with tempfile.TemporaryDirectory() as d:

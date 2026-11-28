@@ -2,12 +2,15 @@
 """Writes, or checks, what Grafana and MLflow know about products (docs/grafana.md, docs/mlflow.md),
 from one file per product in gitops/apps/grafana/products/<product>.json:
 
-    {"product": "PAY", "project": "pay",
+    {"product": "PAY", "project": "pay", "data_class": "payments",
      "planes": {"nonprod": {"account": "111111111111", "region": "us-east-1"},
                 "prod":    {"account": "222222222222", "region": "us-east-1"}}}
 
 `project` is the product's OpenChoreo project: the label the platform, not the app, puts on its
 workloads, so it is what separates one product's data from another's on a shared plane.
+`data_class` is the one the product's governance sets (the Valxel SDLC's registry, reviewed with
+its architecture): only `general` lets prompts and tool data reach its MLflow. The app's own
+claim is never used.
 `planes` says where each plane's metrics are, in this installation's one cloud: an AWS `account`
 and `region`, a Google Cloud `project`, or an Azure Monitor workspace's `query_endpoint`.
 
@@ -44,6 +47,7 @@ PLANES = ("nonprod", "prod")
 GRAFANA_ROLES = ("Viewer", "Editor")
 ID = re.compile(r"^[A-Z][A-Z0-9]{1,11}$")
 PROJECT = re.compile(r"^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$")
+DATA_CLASS = re.compile(r"^[a-z][a-z0-9-]{1,30}$")
 PLANE_KEYS = ({"account", "region"}, {"project"}, {"query_endpoint"})
 LABEL_PROXY = "quay.io/prometheuscommunity/prom-label-proxy:v0.16.2"
 SIGNER = "public.ecr.aws/aws-observability/aws-sigv4-proxy:1.13.1"
@@ -70,6 +74,8 @@ def check(p: dict) -> list[str]:
         out.append("product must be its id, 2-12 capitals and digits (it names its Grafana organization)")
     if not PROJECT.match(str(p.get("project", ""))):
         out.append("project must be the product's OpenChoreo project (a DNS label)")
+    if not DATA_CLASS.match(str(p.get("data_class", ""))):
+        out.append("data_class must be the product's data class from its governance (general, phi, payments, ...)")
     if "teams" in p or "github_org" in p:
         out.append("teams and github_org are gone: who may open a product's dashboards is set in the "
                    "Valxel SDLC (its Support page)")
@@ -436,8 +442,7 @@ def render_routes(products: list[dict]) -> str:
         return HEADER + "# No product has an AWS plane yet, so the collector sends agent traces to no MLflow.\n[]\n"
     ops: list[dict] = [{"op": "add", "path": "/spec/values/config/service/pipelines/traces~1mlflow", "value": {
         "receivers": ["forward/sampled"],
-        "processors": ["tail_sampling/agents", "filter/content_events_unless_general",
-                       "transform/structure_unless_general", "batch"],
+        "processors": ["tail_sampling/agents", "batch"],
         "exporters": ["routing/mlflow"]}}]
     ops += [{"op": "add", "path": "/spec/values/config/connectors/routing~1mlflow", "value": {
         "error_mode": "ignore",
@@ -449,10 +454,16 @@ def render_routes(products: list[dict]) -> str:
         ops.append({"op": "add", "path": f"/spec/values/config/exporters/otlphttp~1mlflow-{low}", "value": {
             "traces_endpoint": f"http://mlflow-{low}.mlflow.svc/v1/traces",
             "headers": {"x-mlflow-experiment-id": "1"}}})
+        # The product's reviewed data class, over whatever the app said; content stays only for general.
+        ops.append({"op": "add", "path": f"/spec/values/config/processors/resource~1class-{low}", "value": {
+            "attributes": [{"key": "valxel.data_class", "value": p["data_class"], "action": "upsert"}]}})
+        strip = [] if p["data_class"] == "general" else ["filter/content_events", "transform/structure_only"]
         ops.append({"op": "add", "path": f"/spec/values/config/service/pipelines/traces~1mlflow-{low}", "value": {
-            "receivers": ["routing/mlflow"], "exporters": [f"otlphttp/mlflow-{low}"]}})
+            "receivers": ["routing/mlflow"], "processors": [f"resource/class-{low}", *strip],
+            "exporters": [f"otlphttp/mlflow-{low}"]}})
     return (HEADER + "# Each kept agent trace goes to its own product's MLflow, chosen by the OpenChoreo project the\n"
             "# collector read from the sending pod (never from the app). A trace of no listed product goes nowhere.\n"
+            "# Its data class is the product's, from its file: prompts and tool data stay only for general.\n"
             + json.dumps(ops, indent=2) + "\n")
 
 
