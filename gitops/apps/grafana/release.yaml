@@ -83,6 +83,10 @@ spec:
         token_url: https://sdlc.${domain}/api/oidc/token
         api_url: https://sdlc.${domain}/api/oidc/userinfo
         use_pkce: true
+        # Also check the ID token's signature against the tool's published keys, not only that it came
+        # straight from the tool's token endpoint over TLS (confirm 13.3 applies these to generic_oauth).
+        validate_id_token: true
+        jwk_set_url: https://sdlc.${domain}/api/oidc/jwks
         use_refresh_token: false       # each product is a fresh sign-in from the Support page
         allow_sign_up: true
         auto_login: true
