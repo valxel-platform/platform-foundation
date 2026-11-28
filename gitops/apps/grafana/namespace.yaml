@@ -5,3 +5,20 @@ metadata:
   name: grafana
   labels:
     istio.io/dataplane-mode: ambient
+---
+# The metrics readers (products.yaml) answer for whichever project a request names, so only
+# Grafana's own pods may call them: an agent session or any other workload on this cluster can't.
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+  name: metrics-readers
+  namespace: grafana
+spec:
+  selector:
+    matchLabels:
+      valxel.io/role: metrics-reader
+  action: ALLOW
+  rules:
+    - from:
+        - source:
+            principals: ["cluster.local/ns/grafana/sa/grafana"]

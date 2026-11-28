@@ -6,14 +6,15 @@ Open-source Grafana's only boundary between teams is the organization: data sour
 team sync are Enterprise features. So each product is its own organization, named by its id, holding:
 
 - one data source per environment plane (nonprod, prod), reading only that product's metrics in
-  this installation's cloud: CloudWatch's PromQL API in the product's AWS account (assuming
-  valxel-grafana-reader there), Managed Service for Prometheus in its Google Cloud project, or its
-  Azure Monitor workspace;
+  this installation's cloud: on AWS, where products share a plane's account, CloudWatch's PromQL
+  API through that account's metrics reader, which adds the product's project to every query;
+  Managed Service for Prometheus in its Google Cloud project; or its Azure Monitor workspace;
 - the platform's dashboards (HTTP requests, errors and latency per route), the same PromQL on every
   cloud apart from how a latency percentile is read.
 
-Who may open an organization is Grafana's own sign-in mapping (auth org_mapping, generated with this
-file's input by scripts/grafana-products.py): a product's GitHub teams, nothing set by hand.
+Who may open an organization is the Valxel SDLC's, at each sign-in (its Support page): Grafana's only
+sign-in is the tool, whose groups claim (<PRODUCT>/<Viewer|Editor>) the generated org_mapping turns
+into that one organization and role. Nobody is an organization admin, so data sources stay as set.
 
 Only the standard library, so the job needs no packages: stdlib urllib, json.
 """
@@ -67,12 +68,12 @@ def datasource(product: dict, plane: str, where: dict, cloud: str, token: str = 
     uid = f"{product['product'].lower()}-{plane}"
     base = {"name": name, "uid": uid, "access": "proxy", "isDefault": plane == "prod", "editable": False}
     if cloud == "aws":
-        region = where["region"]
-        return {**base, "type": "grafana-amazonprometheus-datasource",
-                "url": f"https://monitoring.{region}.amazonaws.com",
-                "jsonData": {"sigV4Auth": True, "sigV4AuthType": "default", "sigV4Region": region,
-                             "sigv4Service": "monitoring", "httpMethod": "POST",
-                             "sigV4AssumeRoleArn": f"arn:aws:iam::{where['account']}:role/valxel-grafana-reader"}}
+        # Products share a plane's account, so the product's queries go through that account's
+        # metrics reader, which pins them to its project (scripts/grafana-products.py makes the
+        # readers). Nobody in the organization may edit the data source, so nobody unpins it.
+        reader = f"metrics-reader-{where['account']}-{where['region']}"
+        return {**base, "type": "prometheus", "url": f"http://{reader}.grafana.svc",
+                "jsonData": {"httpMethod": "POST", "customQueryParameters": f"project={product['project']}"}}
     if cloud == "gcp":
         # Managed Service for Prometheus' query API, with a token this job refreshes each run
         # (Google's own datasource-syncer does the same).
@@ -114,8 +115,7 @@ def dashboard(cloud: str) -> dict:
                        "(http_server_requests_seconds on its management port). Managed by the platform: "
                        "copy it to change it.",
         "templating": {"list": [
-            {"name": "datasource", "label": "Plane", "type": "datasource",
-             "query": "grafana-amazonprometheus-datasource" if cloud == "aws" else "prometheus"},
+            {"name": "datasource", "label": "Plane", "type": "datasource", "query": "prometheus"},
             {"name": "environment", "label": "Environment", "type": "query",
              "datasource": {"uid": "$datasource"}, "refresh": 2,
              "query": {"query": "label_values(http_server_requests_seconds_count, environment)", "refId": "env"}},

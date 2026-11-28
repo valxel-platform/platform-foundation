@@ -28,31 +28,52 @@ def _load(name: str, path: Path):
 gen = _load("grafana_products", ROOT / "scripts" / "grafana-products.py")
 sync = _load("grafana_sync", ROOT / "gitops" / "apps" / "grafana" / "sync" / "grafana_sync.py")
 
-PAY = {"product": "PAY", "github_org": "acme-pay",
-       "teams": {"Editor": ["@acme-pay/engineers"], "Viewer": ["@acme-pay/support"]},
+PAY = {"product": "PAY", "project": "pay",
        "planes": {"nonprod": {"account": "111111111111", "region": "us-east-1"},
                   "prod": {"account": "222222222222", "region": "us-east-1"}}}
+# A second product on the same planes: the case the readers exist for.
+EMR = {"product": "EMR", "project": "emr",
+       "planes": {"nonprod": {"account": "111111111111", "region": "us-east-1"}}}
 
 
 class Generator(unittest.TestCase):
-    def test_each_products_teams_map_to_its_own_organization(self) -> None:
-        out = gen.render([PAY])
+    def test_the_tools_groups_map_each_product_to_its_own_organization(self) -> None:
+        out = gen.render([PAY, EMR])
         values = json.loads(out.split("values.yaml: |\n", 1)[1].split("---", 1)[0])
-        auth = values["grafana.ini"]["auth.github"]
-        mapping = auth["org_mapping"].split()
-        self.assertIn("@acme-pay/engineers:PAY:Editor", mapping)
-        self.assertIn("@acme-pay/support:PAY:Viewer", mapping)
-        self.assertTrue(any(m.endswith(":1:Admin") for m in mapping))  # the platform's team
-        self.assertEqual(auth["allowed_organizations"].split()[1:], ["acme-pay"])
+        mapping = values["grafana.ini"]["auth.generic_oauth"]["org_mapping"].split()
+        self.assertEqual(mapping, ["PAY/Viewer:PAY:Viewer", "PAY/Editor:PAY:Editor",
+                                   "EMR/Viewer:EMR:Viewer", "EMR/Editor:EMR:Editor"])
+        self.assertNotIn("Admin", " ".join(mapping))  # nobody may edit a data source and unpin it
+        self.assertNotIn("github", out.lower())
+
+    def test_one_metrics_reader_per_account_pins_the_project(self) -> None:
+        out = gen.render([PAY, EMR])
+        self.assertEqual(out.count("kind: Deployment"), 2)  # 111.. (both products) and 222..
+        self.assertIn("name: metrics-reader-111111111111-us-east-1", out)
+        self.assertIn("- -label=project", out)
+        self.assertIn("--role-arn=arn:aws:iam::222222222222:role/valxel-grafana-reader", out)
 
     def test_bad_entries_are_refused(self) -> None:
-        bad = {**PAY, "product": "pay", "teams": {"Owner": ["@other-org/x"]}, "planes": {"qa": {"project": "p"}}}
+        bad = {"product": "pay", "project": "Not_A_Label", "teams": {}, "planes": {"qa": {"project": "p"}}}
         problems = " ".join(gen.check(bad))
-        for why in ("2-12 capitals", "Owner isn't one of", "a team in the product's own organization",
-                    "nonprod and/or prod"):
+        for why in ("2-12 capitals", "OpenChoreo project", "set in the Valxel SDLC", "nonprod and/or prod"):
             self.assertIn(why, problems)
         self.assertEqual(gen.check(PAY), [])
         self.assertIn("planes.prod", " ".join(gen.check({**PAY, "planes": {"prod": {"region": "x"}}})))
+
+    def test_each_product_gets_its_own_mlflow_and_route(self) -> None:
+        nonprod = gen.render_mlflow([PAY, EMR], "nonprod")
+        self.assertIn('MLFLOW_TRACKING_URIS: "http://mlflow-pay.mlflow.svc,http://mlflow-emr.mlflow.svc"', nonprod)
+        for want in ("createdb, mlflow_pay", "/mlflow_pay?sslmode=require", "s3://${mlflow_bucket}/pay/artifacts",
+                     "--allowed-group=mlflow:PAY", "--client-id=mlflow-pay-${env}", "- mlflow-pay.${domain}",
+                     "--code-challenge-method=S256", "namespace: openchoreo-data-plane"):
+            self.assertIn(want, nonprod)
+        self.assertNotIn("mlflow-emr", gen.render_mlflow([PAY, EMR], "prod"))
+        routes = json.loads(gen.render_routes([PAY, EMR]).split("\n", 3)[3])
+        table = next(o["value"]["table"] for o in routes if o["path"].endswith("routing~1mlflow"))
+        self.assertEqual([t["condition"] for t in table],
+                         ['attributes["openchoreo.dev/project"] == "emr"', 'attributes["openchoreo.dev/project"] == "pay"'])
+        self.assertTrue(gen.render_routes([]).rstrip().endswith("[]"))
 
     def test_duplicates_fail_and_the_files_are_read_in_order(self) -> None:
         with tempfile.TemporaryDirectory() as d:
@@ -125,10 +146,10 @@ class Sync(unittest.TestCase):
         out = sync.sync_product(self.g, PAY, "aws")
         self.assertEqual(out, {"product": "PAY", "org": 2, "datasources": ["pay-prod", "pay-nonprod"]})
         prod = self.fake.datasources[(2, "pay-prod")]
-        self.assertEqual(prod["type"], "grafana-amazonprometheus-datasource")
-        self.assertEqual(prod["url"], "https://monitoring.us-east-1.amazonaws.com")
-        self.assertEqual(prod["jsonData"]["sigv4Service"], "monitoring")
-        self.assertEqual(prod["jsonData"]["sigV4AssumeRoleArn"], "arn:aws:iam::222222222222:role/valxel-grafana-reader")
+        self.assertEqual(prod["type"], "prometheus")
+        self.assertEqual(prod["url"], "http://metrics-reader-222222222222-us-east-1.grafana.svc")
+        self.assertEqual(prod["jsonData"]["customQueryParameters"], "project=pay")
+        self.assertFalse(prod["editable"])
         self.assertTrue(prod["isDefault"] and not self.fake.datasources[(2, "pay-nonprod")]["isDefault"])
         self.assertIn((2, sync.DASHBOARD_UID), self.fake.dashboards)
         # Everything went to the product's own organization, never the main one.

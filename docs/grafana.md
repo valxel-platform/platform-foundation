@@ -5,10 +5,10 @@ installation's own cloud: an installation and every product it creates run on th
 there is no cross-cloud view to build (decided 2026-11-27).
 
 ```
-product account / project / subscription                 tools cluster
-  otel-metrics ──▶ CloudWatch (PromQL)  ◀──assume valxel-grafana-reader──┐
-                   Managed Prometheus   ◀──metrics scope / token─────────┤  Grafana ── GitHub sign-in
-                   Azure Monitor ws.    ◀──Monitoring Data Reader────────┘    one organization per product
+plane account / project / subscription                   tools cluster
+  otel-metrics ──▶ CloudWatch (PromQL) ◀── metrics reader: pins project=<product> ──┐
+                   Managed Prometheus  ◀── metrics scope / token ───────────────────┤  Grafana ◀── sign-in: the Valxel SDLC
+                   Azure Monitor ws.   ◀── Monitoring Data Reader ──────────────────┘   one organization per product
 ```
 
 Grafana reads the stores directly, not through OpenChoreo's observability plane. The Observer API
@@ -21,32 +21,54 @@ Open-source Grafana keeps teams apart only by organization: data source permissi
 are Enterprise features. So each product is an organization named by its id. It holds:
 
 - a data source per plane, `<PRODUCT> prod` (the default) and `<PRODUCT> nonprod`, reading only that
-  product's account, project or workspace;
+  product's metrics;
 - the platform's **HTTP requests** dashboard, in the Platform folder: requests per second, the share
   of server errors and latency (p50, p95, p99) per route, for one component in one environment.
   Teams copy it to change it; the sync rewrites the original.
 
-People sign in with GitHub, as they do to the SDLC tool. Each product's GitHub teams land in its
-organization with the role its entry gives them. The platform's team (`grafana_admin_team`,
-default `@valxel-platform/platform`) administers the main organization and can view every
-product's. Nobody else gets an organization the mapping didn't give them.
+**Only the product's own series.** On AWS every product shares its plane's account, so a data
+source pointed straight at CloudWatch would answer with every product's metrics. Instead each
+plane account has a metrics reader in the `grafana` namespace (generated, one per account and
+region): prom-label-proxy adds `project="<the product's OpenChoreo project>"` to every query and
+series lookup, then a SigV4 signer assumes `valxel-grafana-reader` in that account. The `project`
+label is the platform's: the metrics collector copies it from the pod's `openchoreo.dev/project`
+label, so an app can't claim another's. Each data source names its product's project and nobody is
+an organization admin, so nobody can change it. On Google Cloud and Azure each product has planes
+of its own, and its data sources read only those.
+
+## Who signs in
+
+The Valxel SDLC is Grafana's only sign-in. A product's **Support** page in the tool opens Grafana in
+a new window, signed in for that product alone (the tool's `docs/operators.md`):
+
+| Who | Role in the product's organization |
+| --- | --- |
+| The product's members | Viewer |
+| The workspace's Support group | Viewer, for every product in the workspace |
+| The workspace's admins and owners | Editor |
+
+The tool sends a `groups` claim, `<PRODUCT>/<Viewer|Editor>`, and the generated `org_mapping` puts
+the person in that organization with that role. Each sign-in resets their organizations to the
+claim, so opening another product moves them there. Opening Grafana directly ends at the tool's page
+pointing to the Support page. Every sign-in is in the workspace's audit (`support.signin`).
 
 ## Adding a product
 
 Add `gitops/apps/grafana/products/<PRODUCT>.json`, then run `scripts/grafana-products.py`:
 
 ```json
-{"product": "PAY", "github_org": "acme-pay",
- "teams": {"Editor": ["@acme-pay/engineers"], "Viewer": ["@acme-pay/support"]},
+{"product": "PAY", "project": "pay",
  "planes": {"nonprod": {"account": "111111111111", "region": "us-east-1"},
             "prod":    {"account": "222222222222", "region": "us-east-1"}}}
 ```
 
-A plane is an AWS `account` and `region`, a Google Cloud `project`, or an Azure Monitor workspace's
-`query_endpoint`. The script writes `gitops/apps/grafana/products.yaml`: the sign-in mapping, which
-Grafana's release takes (it restarts with it), and the sync's input. CI fails if they disagree.
-Within ten minutes of the merge, the `grafana-sync` CronJob creates the organization, its data
-sources and the dashboard. It runs again every ten minutes and changes nothing when nothing changed.
+`project` is the product's OpenChoreo project. A plane is an AWS `account` and `region`, a Google
+Cloud `project`, or an Azure Monitor workspace's `query_endpoint`. The script writes
+`gitops/apps/grafana/products.yaml` (the sign-in mapping, the sync's input and the metrics
+readers), each AWS plane's MLflows (docs/mlflow.md) and the collector's routes to them. CI fails if
+they disagree. Within ten minutes of the merge, the `grafana-sync` CronJob creates the organization,
+its data sources and the dashboard. It runs again every ten minutes and changes nothing when nothing
+changed.
 
 Later, the SDLC tool writes this file in the pull request that creates the product's clusters.
 
@@ -54,7 +76,7 @@ Later, the SDLC tool writes this file in the pull request that creates the produ
 
 | Cloud | Data source | Grafana's access to a product |
 | --- | --- | --- |
-| AWS | `grafana-amazonprometheus-datasource` at `https://monitoring.<region>.amazonaws.com`, SigV4 service `monitoring` | `valxel-grafana-reader` in the product's account (`tofu/modules/account-baseline`, set `grafana_role_arn`): `cloudwatch:GetMetricData` and `cloudwatch:ListMetrics` only. Grafana's Pod Identity role (`tofu/live/tools`) may assume that role and nothing else |
+| AWS | Prometheus, at the plane account's metrics reader, `?project=<project>` | `valxel-grafana-reader` in the plane's account (`tofu/modules/account-baseline`, set `grafana_role_arn`): `cloudwatch:GetMetricData` and `cloudwatch:ListMetrics` only. The readers run as Grafana's Pod Identity role (`tofu/live/tools`), which may assume that role and nothing else |
 | Google Cloud | Prometheus, at Managed Prometheus' query API for the product's project | Grafana's service account gets `roles/monitoring.viewer` on the product's project; the sync puts a fresh token in each data source every run |
 | Azure | Prometheus, at the product's Azure Monitor workspace query endpoint, workload identity | Grafana's managed identity gets Monitoring Data Reader on the product's workspace |
 
@@ -66,23 +88,29 @@ modules when an installation runs there.
 1. Add the `grafana` database to the tools account's `databases` (`terraform.tfvars`) and apply.
    Set `grafana_role_arn` in each workload account's tfvars to the tools account's
    `valxel-<cluster>-grafana` role, and apply them.
-2. Create a GitHub OAuth app for `https://grafana.<tools domain>/login/github`.
+2. Register Grafana with the tool: a random client secret, its SHA-256 in the tool's
+   `VALXEL_OIDC_CLIENTS` (in `valxel/<tools cluster>/sdlc/env`) as
+   `{"id": "grafana", "kind": "grafana", "redirect_uri": "https://grafana.<tools domain>/login/generic_oauth", "secret_sha256": "…"}`,
+   alongside the tool's `VALXEL_OIDC_SIGNING_KEY` (a P-256 or RSA private key, PEM).
 3. Put Grafana's secrets in Secrets Manager under `valxel/<cluster>/grafana/env`, as JSON:
-   `admin_password`, `github_client_id`, `github_client_secret`.
-4. Optional cluster-vars: `grafana_admin_team` (default `@valxel-platform/platform`) and
-   `grafana_platform_org` (default `valxel-platform`).
+   `admin_password` and `oidc_client_secret` (the secret itself).
 
 The admin account signs in only through the API: the login form is off. The sync job uses it.
 
 ## Checking it
 
 - `kubectl -n grafana get cronjob grafana-sync` and its last job's log: one JSON line per product.
-- In a product's organization, Explore: `http_server_requests_seconds_count`.
-- A data source that fails on AWS with 403: check `sigv4Service` is `monitoring` (the plugin's
-  default, `aps`, is for Amazon Managed Prometheus), and that the product account has the reader role.
+- In a product's organization, Explore (Editors): `http_server_requests_seconds_count` shows only
+  that product's components, and `{project="another"}` returns nothing.
+- `kubectl -n grafana logs deploy/metrics-reader-<account>-<region> -c signer`: a 403 means the
+  plane account lacks the reader role or Grafana's role may not assume it.
 
 ## To confirm on the first deployment
 
 - How CloudWatch names the request histogram in PromQL. The dashboard expects
-  `http_server_requests_seconds`, with `_count` for rates.
-- That `org_mapping`'s `*` gives the platform's team every product organization.
+  `http_server_requests_seconds`, with `_count` for rates, and the `project` label.
+- The signer's image tag (`public.ecr.aws/aws-observability/aws-sigv4-proxy:1.13.1`, from its
+  v1.13.1 release).
+- Logs and request traces aren't in Grafana yet: on a shared plane they need the same per-product
+  separation (logs per product's log group with a reader scoped to it; X-Ray can't be scoped by
+  product), which is still to design.

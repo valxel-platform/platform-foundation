@@ -8,9 +8,8 @@ data:
   values.yaml: |
     {
       "grafana.ini": {
-        "auth.github": {
-          "allowed_organizations": "${grafana_platform_org:=valxel-platform}",
-          "org_mapping": "${grafana_admin_team:=@valxel-platform/platform}:1:Admin ${grafana_admin_team:=@valxel-platform/platform}:*:Viewer"
+        "auth.generic_oauth": {
+          "org_mapping": ""
         }
       }
     }

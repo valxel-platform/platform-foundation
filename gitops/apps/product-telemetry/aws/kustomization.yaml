@@ -15,10 +15,10 @@ patches:
       - op: replace
         path: /spec/values/config/exporters/otlp~1trace_store/endpoint
         value: opentelemetry-collector.openchoreo-observability-plane.svc.cluster.local:4317
-  # Agent traces also go to this plane's MLflow (gitops/apps/mlflow, docs/mlflow.md): every kept trace
-  # with an agent span, whole, in the `agents` experiment. Content (prompts, completions, tool input and
-  # output) only for products whose data class is general; every other class, or none, gets
-  # structure only, as the cloud store does.
+  # Agent traces also go to their own product's MLflow on this plane (gitops/apps/mlflow,
+  # docs/mlflow.md): every kept trace with an agent span, whole, in that MLflow's `agents`
+  # experiment. Content (prompts, completions, tool input and output) only for products whose data
+  # class is general; every other class, or none, gets structure only, as the cloud store does.
   - target:
       kind: HelmRelease
       name: otel-sampler
@@ -52,18 +52,12 @@ patches:
                 - 'resource.attributes["valxel.data_class"] != "general"'
               statements:
                 - delete_matching_keys(attributes, "^(gen_ai\\.(prompt|completion|input\\.messages|output\\.messages|system_instructions|tool\\.call\\.(arguments|result))|prompt|user_prompt|tool_input|tool_parameters|tool\\.(input|output|parameters|arguments|result|content).*|input\\.value|output\\.value)$")
-      - op: add
-        path: /spec/values/config/exporters/otlphttp~1mlflow
-        value:
-          traces_endpoint: http://mlflow.mlflow.svc/v1/traces
-          headers:
-            x-mlflow-experiment-id: "1"   # the plane's `agents` experiment (gitops/apps/mlflow: its setup job checks it)
-      - op: add
-        path: /spec/values/config/service/pipelines/traces~1mlflow
-        value:
-          receivers: [forward/sampled]
-          processors: [tail_sampling/agents, filter/content_events_unless_general, transform/structure_unless_general, batch]
-          exporters: [otlphttp/mlflow]
+  # Each product's agent traces to its own MLflow (generated: scripts/grafana-products.py). It adds
+  # the traces/mlflow pipeline only once a product has an AWS plane.
+  - target:
+      kind: HelmRelease
+      name: otel-sampler
+    path: mlflow-routes.yaml
   - target:
       kind: HelmRelease
       name: otel-metrics

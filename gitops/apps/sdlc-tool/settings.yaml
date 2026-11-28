@@ -35,6 +35,14 @@ data:
   VALXEL_RELEASE_REPO: "valxel-platform/platform-foundation"
   VALXEL_EVAL_APPROVERS: "valxel-platform/platform"
   VALXEL_LANGFUSE_URL: "http://langfuse-web.langfuse.svc.cluster.local:3000"
+  # The Support page (docs/grafana.md, docs/mlflow.md): the tool signs people in to a product's
+  # Grafana organization and its MLflow on each plane. The signing key and the registered clients
+  # (VALXEL_OIDC_SIGNING_KEY, VALXEL_OIDC_CLIENTS) are in sdlc-env.
+  VALXEL_OIDC_ISSUER: "https://sdlc.${domain}/api/oidc"
+  VALXEL_GRAFANA_URL: "https://grafana.${domain}"
+  # A product's MLflow on a plane, e.g. https://mlflow-{product}.{plane}.example.com ({product} in
+  # lower case): mlflow-<product>.<that plane's domain>. Empty: no MLflow links.
+  VALXEL_MLFLOW_URL: "${mlflow_url:=}"
   # Agent sessions in sandboxes of their own (gitops/apps/agent-sessions). Stays local
   # until a session has been watched end to end in a sandbox; then set kubernetes.
   VALXEL_SESSION_EXECUTOR: "local"

@@ -76,6 +76,21 @@ spec:
           check_interval: 1s
           limit_percentage: 80
           spike_limit_percentage: 25
+        # Who sent it is the platform's to say, never the app's: the project decides which product's
+        # MLflow and data an agent trace lands in (gitops/apps/product-telemetry/aws/mlflow-routes.yaml),
+        # so whatever an app claimed is dropped before k8sattributes reads the sending pod's labels.
+        resource/unclaimed:
+          attributes:
+            - { key: openchoreo.dev/namespace, action: delete }
+            - { key: openchoreo.dev/project, action: delete }
+            - { key: openchoreo.dev/project-uid, action: delete }
+            - { key: openchoreo.dev/component, action: delete }
+            - { key: openchoreo.dev/component-uid, action: delete }
+            - { key: openchoreo.dev/environment, action: delete }
+            - { key: openchoreo.dev/environment-uid, action: delete }
+            - { key: openchoreo.dev/release-line-uid, action: delete }
+            - { key: openchoreo.dev/release-line-component-uid, action: delete }
+            - { key: valxel.io/role, action: delete }
         # The sending pod, from the connection. Attributes a span already has are kept, so the cloud
         # store's collector (which sees only the sampler) can't overwrite them.
         k8sattributes:
@@ -118,7 +133,7 @@ spec:
         pipelines:
           traces:
             receivers: [otlp]
-            processors: [memory_limiter, k8sattributes]
+            processors: [memory_limiter, resource/unclaimed, k8sattributes]
             exporters: [loadbalancing]
           metrics: null
           logs: null
