@@ -4,12 +4,21 @@ data "google_compute_zones" "up" {
   status  = "UP"
 }
 
+locals {
+  zones = slice(sort(data.google_compute_zones.up.names), 0, var.zone_count)
+  # Non-production in one zone is a zonal cluster: its control plane in that zone, and the cluster
+  # fee covered by GKE's free tier (one zonal cluster per billing account). Production is regional:
+  # a control plane in every zone, the regional SLA.
+  zonal = var.env == "nonprod" && var.zone_count == 1
+  where = local.zonal ? local.zones[0] : var.region
+}
+
 resource "google_container_cluster" "plane" {
   project  = var.project
   name     = var.name
-  location = var.region
-  # One zone for non-production (cheaper), the region's zones for production.
-  node_locations = slice(sort(data.google_compute_zones.up.names), 0, var.zone_count)
+  location = local.where
+  # The zones the nodes run in (a zonal cluster's are its own zone).
+  node_locations = local.zonal ? null : local.zones
 
   network         = google_compute_network.plane.id
   subnetwork      = google_compute_subnetwork.nodes.id
@@ -89,7 +98,7 @@ resource "google_container_cluster" "plane" {
 resource "google_container_node_pool" "system" {
   project  = var.project
   name     = "system"
-  location = var.region
+  location = local.where
   cluster  = google_container_cluster.plane.name
   autoscaling {
     min_node_count = 1
@@ -119,7 +128,7 @@ resource "google_container_node_pool" "system" {
 resource "google_container_node_pool" "workloads" {
   project  = var.project
   name     = "workloads"
-  location = var.region
+  location = local.where
   cluster  = google_container_cluster.plane.name
   autoscaling {
     min_node_count = var.nodes.min
