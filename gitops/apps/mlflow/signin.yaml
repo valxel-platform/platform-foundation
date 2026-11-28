@@ -1,0 +1,113 @@
+# The way in for people: the Valxel SDLC is the only sign-in (OpenID Connect, PKCE), opened from a
+# product's Support page, and only its `mlflow:${cluster_name}` group gets through, which it gives to
+# the groups a workspace admin allowed for this cluster's MLflow (docs/mlflow.md). Each 5 minutes
+# the session renews through the tool, which checks again.
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: mlflow-signin
+  namespace: mlflow
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: default
+  target:
+    name: mlflow-signin
+    template:
+      engineVersion: v2
+      data:
+        OAUTH2_PROXY_CLIENT_SECRET: "{{ .client_secret }}"
+        OAUTH2_PROXY_COOKIE_SECRET: "{{ .cookie_secret }}"
+  dataFrom:
+    - extract:
+        key: valxel/${cluster_name}/mlflow/signin   # JSON: client_secret, cookie_secret (docs/mlflow.md)
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mlflow-signin
+  namespace: mlflow
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: mlflow-signin
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: mlflow-signin
+        valxel.io/role: signin
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: oauth2-proxy
+          image: quay.io/oauth2-proxy/oauth2-proxy:v7.15.6
+          args:
+            - --http-address=0.0.0.0:4180
+            - --provider=oidc
+            - --oidc-issuer-url=https://sdlc.${control_plane_domain}/api/oidc
+            - --client-id=mlflow-${cluster_name}
+            - --redirect-url=https://mlflow.${domain}/oauth2/callback
+            - --upstream=http://mlflow.mlflow.svc
+            - --scope=openid profile email
+            - --code-challenge-method=S256
+            - --oidc-groups-claim=groups
+            - --allowed-group=mlflow:${cluster_name}
+            - --email-domain=*
+            - --insecure-oidc-allow-unverified-email=true   # people the tool knows by login only
+            - --skip-provider-button=true
+            - --reverse-proxy=true
+            - --cookie-name=_mlflow
+            - --cookie-secure=true
+            - --cookie-expire=8h
+            - --cookie-refresh=5m          # renews through the tool, which re-checks access each time
+          envFrom:
+            - secretRef:
+                name: mlflow-signin
+          ports:
+            - name: http
+              containerPort: 4180
+          readinessProbe:
+            httpGet: { path: /ready, port: http }
+          resources:
+            requests: { cpu: 20m, memory: 32Mi }
+            limits: { memory: 128Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mlflow-signin
+  namespace: mlflow
+spec:
+  selector:
+    app.kubernetes.io/name: mlflow-signin
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: mlflow
+  namespace: mlflow
+spec:
+  parentRefs:
+    - name: gateway-default
+      namespace: openchoreo-data-plane
+      sectionName: https
+  hostnames:
+    - mlflow.${domain}
+  rules:
+    - backendRefs:
+        - name: mlflow-signin
+          port: 80

@@ -72,7 +72,7 @@ Add `gitops/apps/grafana/products/<PRODUCT>.json`, then run `scripts/grafana-pro
 registry (reviewed with its architecture; only `general` keeps prompts in its MLflow). A plane is an AWS `account` and `region`, a Google
 Cloud `project`, or an Azure Monitor workspace's `query_endpoint`. The script writes
 `gitops/apps/grafana/products.yaml` (the sign-in mapping, the sync's input and the metrics
-readers), each AWS plane's MLflows (docs/mlflow.md) and the collector's routes to them. CI fails if
+readers) and each product's data class for the collector (docs/mlflow.md). CI fails if
 they disagree. Within ten minutes of the merge, the `grafana-sync` CronJob creates the organization,
 its data sources and the dashboard. It runs again every ten minutes and changes nothing when nothing
 changed.

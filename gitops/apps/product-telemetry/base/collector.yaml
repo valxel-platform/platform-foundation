@@ -78,7 +78,7 @@ spec:
           spike_limit_percentage: 25
         # Who sent it, and how sensitive its data is, are the platform's to say, never the app's: the
         # project decides which product's MLflow an agent trace lands in, and the product's reviewed
-        # data class whether prompts stay (gitops/apps/product-telemetry/aws/mlflow-routes.yaml). So
+        # data class whether prompts stay (gitops/apps/product-telemetry/aws/data-classes.yaml). So
         # whatever an app claimed is dropped before k8sattributes reads the sending pod's labels.
         resource/unclaimed:
           attributes:

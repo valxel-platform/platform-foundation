@@ -275,7 +275,7 @@ spec:
       - kind: ConfigMap
         name: cluster-vars
 ---
-# MLflow: one per product on this plane, its agent traces from the product collector (docs/mlflow.md). AWS today:
+# MLflow: one per cluster, its agent traces from the product collector (docs/mlflow.md). AWS today:
 # its artifacts are in S3 (tofu/modules/mlflow).
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
@@ -291,7 +291,7 @@ spec:
   sourceRef:
     kind: GitRepository
     name: platform
-  path: ./gitops/apps/mlflow/prod
+  path: ./gitops/apps/mlflow
   dependsOn:
     - name: configs
     - name: controllers

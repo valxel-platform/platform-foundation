@@ -62,28 +62,15 @@ class Generator(unittest.TestCase):
         self.assertEqual(gen.check(PAY), [])
         self.assertIn("planes.prod", " ".join(gen.check({**PAY, "planes": {"prod": {"region": "x"}}})))
 
-    def test_each_product_gets_its_own_mlflow_and_route(self) -> None:
-        nonprod = gen.render_mlflow([PAY, EMR], "nonprod")
-        self.assertIn('MLFLOW_TRACKING_URIS: "http://mlflow-pay.mlflow.svc,http://mlflow-emr.mlflow.svc"', nonprod)
-        for want in ("createdb, mlflow_pay", "/mlflow_pay?sslmode=require", "s3://${mlflow_bucket}/pay/artifacts",
-                     "--allowed-group=mlflow:PAY", "--client-id=mlflow-pay-${env}", "- mlflow-pay.${domain}",
-                     "--code-challenge-method=S256", "namespace: openchoreo-data-plane"):
-            self.assertIn(want, nonprod)
-        self.assertNotIn("mlflow-emr", gen.render_mlflow([PAY, EMR], "prod"))
-        routes = json.loads(gen.render_routes([PAY, EMR]).split("\n", 4)[4])
-        table = next(o["value"]["table"] for o in routes if o["path"].endswith("routing~1mlflow"))
-        self.assertEqual([t["condition"] for t in table],
-                         ['attributes["openchoreo.dev/project"] == "emr"', 'attributes["openchoreo.dev/project"] == "pay"'])
-        self.assertTrue(gen.render_routes([]).rstrip().endswith("[]"))
-
     def test_the_data_class_is_the_products_not_the_apps(self) -> None:
-        ops = {o["path"]: o["value"] for o in json.loads(gen.render_routes([PAY, EMR]).split("\n", 4)[4])}
-        pay = ops["/spec/values/config/service/pipelines/traces~1mlflow-pay"]["processors"]
-        emr = ops["/spec/values/config/service/pipelines/traces~1mlflow-emr"]["processors"]
-        self.assertEqual(pay, ["resource/class-pay", "filter/content_events", "transform/structure_only"])
-        self.assertEqual(emr, ["resource/class-emr"])  # general: content stays
-        self.assertEqual(ops["/spec/values/config/processors/resource~1class-pay"]["attributes"],
-                         [{"key": "valxel.data_class", "value": "payments", "action": "upsert"}])
+        ops = json.loads(gen.render_classes([PAY, EMR]).split("\n", 3)[3])
+        statements = ops[0]["value"]["trace_statements"][0]["statements"]
+        self.assertEqual(statements[0], 'delete_key(attributes, "valxel.data_class")')
+        self.assertEqual(statements[1:], [
+            'set(attributes["valxel.data_class"], "general") where attributes["openchoreo.dev/project"] == "emr"',
+            'set(attributes["valxel.data_class"], "payments") where attributes["openchoreo.dev/project"] == "pay"'])
+        self.assertEqual(json.loads(gen.render_classes([]).split("\n", 3)[3])[0]["value"]["trace_statements"][0]
+                         ["statements"], ['delete_key(attributes, "valxel.data_class")'])
         collector = (ROOT / "gitops/apps/product-telemetry/base/collector.yaml").read_text()
         self.assertIn("{ key: valxel.data_class, action: delete }", collector)
 

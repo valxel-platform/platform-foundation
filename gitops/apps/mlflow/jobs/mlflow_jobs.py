@@ -1,20 +1,17 @@
 #!/usr/bin/env python3
-"""MLflow's jobs (docs/mlflow.md), run with the MLflow image's own client, for each product's MLflow
-on the plane (MLFLOW_TRACKING_URIS, comma separated, from the mlflow-products ConfigMap):
+"""MLflow's jobs (docs/mlflow.md), run with the MLflow image's own client against this cluster's
+MLflow (MLFLOW_TRACKING_URI; MLFLOW_TRACKING_URIS, comma separated, if there are ever more):
 
     setup        each MLflow's one experiment, `agents`, which the product collector sends every kept
                  agent trace to by id (x-mlflow-experiment-id). Created on a fresh database it is id 1;
                  if a database gave it another id, the job fails and says which.
     retention    deletes agent traces older than --days (docs/retention.md), in batches, until none
                  are left; their spans and tags in the database go with them.
-    createdb DB  a product MLflow's init container: creates its database on the plane's instance
-                 the first time (PG_HOST, PG_PASSWORD), and does nothing after.
 """
 
 from __future__ import annotations
 
 import os
-import re
 import sys
 import time
 
@@ -29,8 +26,8 @@ def setup(client, expected_id: str) -> str:
     if str(exp_id) != str(expected_id):
         raise SystemExit(
             f"experiment {EXPERIMENT!r} is id {exp_id}, but the product collector sends to {expected_id}: "
-            "a product's MLflow gets a database of its own, so its first experiment is 1: check that "
-            "nothing else created experiments in it")
+            "on a fresh database `agents` is the first experiment, 1, which the collector sends to "
+            "(gitops/apps/product-telemetry/aws): check nothing else created experiments first")
     print(f"experiment {EXPERIMENT!r} is id {exp_id}")
     return str(exp_id)
 
@@ -49,45 +46,14 @@ def retention(client, exp_id: str, days: int, now_ms: int | None = None) -> int:
     return total
 
 
-def createdb(connect, name: str) -> bool:
-    """Creates database `name` unless it exists; True if it made it. Two replicas starting together
-    may both try: the loser finds it there."""
-    if not re.fullmatch(r"mlflow_[a-z0-9]{2,12}", name):
-        raise SystemExit(f"{name!r} isn't a product MLflow's database name (mlflow_<product>)")
-    conn = connect()
-    conn.autocommit = True
-    try:
-        cur = conn.cursor()
-        cur.execute("select 1 from pg_database where datname = %s", (name,))
-        if cur.fetchone():
-            return False
-        try:
-            cur.execute(f'create database "{name}"')
-        except Exception as exc:  # psycopg2.errors.DuplicateDatabase, without importing it here
-            if "already exists" in str(exc):
-                return False
-            raise
-        print(f"created database {name}")
-        return True
-    finally:
-        conn.close()
-
-
 def tracking_uris() -> list[str]:
     raw = os.environ.get("MLFLOW_TRACKING_URIS") or os.environ.get("MLFLOW_TRACKING_URI", "")
     return [u.strip() for u in raw.split(",") if u.strip()]
 
 
 def main(argv: list[str]) -> int:
-    if argv[:1] == ["createdb"] and len(argv) == 2:
-        import psycopg2
-
-        createdb(lambda: psycopg2.connect(host=os.environ["PG_HOST"], port=5432, dbname="postgres",
-                                          user="postgres_admin", password=os.environ["PG_PASSWORD"],
-                                          sslmode="require"), argv[1])
-        return 0
     if argv[:1] not in (["setup"], ["retention"]):
-        raise SystemExit("usage: mlflow_jobs.py setup|retention [--days=N]|createdb <database>")
+        raise SystemExit("usage: mlflow_jobs.py setup|retention [--days=N]")
     from mlflow import MlflowClient
 
     expected = os.environ.get("MLFLOW_EXPERIMENT_ID", "1")
