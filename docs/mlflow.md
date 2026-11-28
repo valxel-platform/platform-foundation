@@ -44,7 +44,7 @@ agent ──OTLP──▶ otel-collector ──by trace id──▶ otel-sampler
 | Agent traces, experiments, runs | Database `mlflow_<product>` on the plane's RDS (`databases.mlflow`); the server's init container creates it the first time |
 | Artifacts people log (models, evaluation outputs) | S3 `valxel-<plane>-mlflow-<account>` under `<product>/` (`tofu/modules/mlflow`): KMS, TLS only, no public access. Agent traces never go here |
 | Identity | Pod Identity role `mlflow`: that bucket and its key, nothing else |
-| Sign-in | `mlflow-<product>-signin` (oauth2-proxy) at `mlflow-<product>.<plane domain>`: the Valxel SDLC is the only provider, and only its `mlflow:<PRODUCT>` group gets through |
+| Sign-in | `mlflow-<product>-signin` (oauth2-proxy) at `mlflow-<product>.<plane domain>`: the Valxel SDLC is the only provider, and only its `mlflow:<PRODUCT>` group gets through. It renews with the tool every 5 minutes, which re-checks the grant, so access taken away ends within minutes |
 | Who can reach it | The mesh lets the collector's sampler and MLflow's own pods reach the servers, and the plane's gateway only the sign-ins |
 
 MLflow's usage reporting is off: nothing leaves the platform.

@@ -52,6 +52,12 @@ the person in that organization with that role. Each sign-in resets their organi
 claim, so opening another product moves them there. Opening Grafana directly ends at the tool's page
 pointing to the Support page. Every sign-in is in the workspace's audit (`support.signin`).
 
+After the sign-in Grafana keeps its own session (a secure `grafana_session` cookie for its own
+address only) and renews it with the tool every 5 minutes. Each renewal re-checks that the
+person's tool session is still good and that they may still open the product, so someone
+removed from the workspace or the Support group, or signed out of the tool, loses Grafana within
+minutes. A session lasts at most 8 hours, then they open it again from the Support page.
+
 ## Adding a product
 
 Add `gitops/apps/grafana/products/<PRODUCT>.json`, then run `scripts/grafana-products.py`:
