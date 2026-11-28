@@ -385,7 +385,7 @@ spec:
             - --cookie-name=_mlflow_{low}
             - --cookie-secure=true
             - --cookie-expire=8h
-            - --cookie-refresh=0
+            - --cookie-refresh=5m          # renews through the tool, which re-checks access each time
           envFrom:
             - secretRef:
                 name: {name}-signin

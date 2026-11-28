@@ -62,6 +62,9 @@ spec:
         name: grafana
         user: postgres_admin           # the RDS master user tofu/modules/database creates
         ssl_mode: require
+      security:
+        cookie_secure: true            # the session cookie goes over https only
+        cookie_samesite: lax
       analytics:
         reporting_enabled: false       # nothing leaves the platform
         check_for_updates: false
@@ -87,7 +90,7 @@ spec:
         # straight from the tool's token endpoint over TLS (confirm 13.3 applies these to generic_oauth).
         validate_id_token: true
         jwk_set_url: https://sdlc.${domain}/api/oidc/jwks
-        use_refresh_token: false       # each product is a fresh sign-in from the Support page
+        use_refresh_token: true        # every 5 minutes the tool re-checks they may still open the product
         allow_sign_up: true
         auto_login: true
         login_attribute_path: preferred_username
