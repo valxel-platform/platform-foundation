@@ -1,13 +1,15 @@
 # The cluster runs as the connect template's `valxel-aks` identity, which holds Network Contributor and
 # Key Vault Crypto User on the subscription: it joins nodes to the subnet and reads the etcd key.
 resource "azurerm_kubernetes_cluster" "plane" {
+  #checkov:skip=CKV_AZURE_170:Non-production runs on the Free tier (no uptime SLA, no fee); production is Standard
   name                = var.name
   location            = var.location
   resource_group_name = azurerm_resource_group.plane.name
   dns_prefix          = var.name
   kubernetes_version  = var.kubernetes_version
-  sku_tier            = "Standard" # the API server's SLA, in every environment
-  tags                = local.tags
+  # Production pays for the API server's uptime SLA; non-production doesn't need one, so it has no fee.
+  sku_tier = var.env == "prod" ? "Standard" : "Free"
+  tags     = local.tags
 
   automatic_upgrade_channel = "stable"
   node_os_upgrade_channel   = "NodeImage"

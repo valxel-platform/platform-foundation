@@ -26,12 +26,14 @@ account.
 ## The stacks
 
 - `tofu/modules/gcp-data-plane`: VPC with pod and service ranges, Cloud NAT, private service access
-  for Cloud SQL; regional GKE Standard (Dataplane V2, Workload Identity, private nodes, Secrets
+  for Cloud SQL; GKE Standard, zonal for non-production (GKE's free tier covers one zonal cluster's fee
+  per billing account) and regional for production (Dataplane V2, Workload Identity, private nodes, Secrets
   encrypted with Cloud KMS), a system pool and a workload pool (spot off production); the product's
   CMEK key, usable only by the Cloud SQL, Pub/Sub, Firestore and Storage service agents; a public
   Cloud DNS zone; Flux.
 - `tofu/modules/azure-data-plane`: resource group, VNet (nodes, private endpoints, delegated
-  PostgreSQL subnet), NAT gateway, the private DNS zones the catalog names; AKS (Azure CNI overlay
+  PostgreSQL subnet), NAT gateway, the private DNS zones the catalog names; AKS, on the Free tier for
+  non-production (no SLA, no fee) and Standard for production (Azure CNI overlay
   with Cilium, OIDC issuer, Workload Identity, Entra ID RBAC only, etcd encrypted with a Key Vault
   key); Key Vault with the product's key and the identity services use to reach it; a public DNS
   zone; Flux.
