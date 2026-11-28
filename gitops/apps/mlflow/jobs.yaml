@@ -1,0 +1,108 @@
+# The plane's `agents` experiment (once; Flux recreates the Job when it changes), and the nightly
+# deletion of agent traces older than their retention (docs/retention.md). Both with the server's
+# image and service account, through the Service.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: mlflow-setup
+  namespace: mlflow
+  annotations:
+    kustomize.toolkit.fluxcd.io/force: enabled
+spec:
+  backoffLimit: 10                     # waits out the server's first start
+  template:
+    spec:
+      restartPolicy: OnFailure
+      serviceAccountName: mlflow
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: setup
+          image: ghcr.io/mlflow/mlflow:v3.18.0-full
+          command: [python, /jobs/mlflow_jobs.py, setup]
+          env:
+            - name: MLFLOW_TRACKING_URI
+              value: http://mlflow.mlflow.svc
+            - name: MLFLOW_EXPERIMENT_ID
+              value: "1"                 # what the product collector sends to (product-telemetry/aws)
+            - name: MLFLOW_DISABLE_TELEMETRY
+              value: "true"
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              memory: 512Mi
+          volumeMounts:
+            - { name: jobs, mountPath: /jobs, readOnly: true }
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - name: jobs
+          configMap:
+            name: mlflow-jobs
+        - name: tmp
+          emptyDir: {}
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: mlflow-retention
+  namespace: mlflow
+spec:
+  schedule: "41 3 * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      activeDeadlineSeconds: 7200
+      template:
+        spec:
+          restartPolicy: Never
+          serviceAccountName: mlflow
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: retention
+              image: ghcr.io/mlflow/mlflow:v3.18.0-full
+              # Days in an argument, so Flux's substitution keeps it a string (retention_mlflow_days).
+              command: [python, /jobs/mlflow_jobs.py, retention, "--days=${retention_mlflow_days:=90}"]
+              env:
+                - name: MLFLOW_TRACKING_URI
+                  value: http://mlflow.mlflow.svc
+                - name: MLFLOW_EXPERIMENT_ID
+                  value: "1"
+                - name: MLFLOW_DISABLE_TELEMETRY
+                  value: "true"
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: [ALL]
+              resources:
+                requests:
+                  cpu: 50m
+                  memory: 128Mi
+                limits:
+                  memory: 512Mi
+              volumeMounts:
+                - { name: jobs, mountPath: /jobs, readOnly: true }
+                - { name: tmp, mountPath: /tmp }
+          volumes:
+            - name: jobs
+              configMap:
+                name: mlflow-jobs
+            - name: tmp
+              emptyDir: {}

@@ -9,6 +9,7 @@ admin_role_arns = {
 }
 databases = {
   keycloak = { database = "keycloak", instance_class = "db.t4g.medium" }
+  mlflow   = { database = "mlflow", instance_class = "db.t4g.medium" } # agent traces, experiments (gitops/apps/mlflow)
 }
 dr_kms_key_arn     = "arn:aws:kms:us-west-2:<prod account>:key/<id>" # backups replicated to us-west-2
 tool_role_arn      = "arn:aws:iam::<tools account>:role/valxel-valxel-platform-sdlc-tool"

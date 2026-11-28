@@ -1,0 +1,107 @@
+# The MLflow tracking server: experiments, runs and agent traces (their spans) in RDS; what people
+# log as artifacts in S3
+# (${mlflow_bucket}, Pod Identity: the mlflow role in tofu/modules/mlflow). Agents never call it:
+# the product collector's sampler sends it each kept agent trace over OTLP (/v1/traces), with content
+# only for products whose data class allows it (gitops/apps/product-telemetry).
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: mlflow
+  namespace: mlflow
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mlflow
+  namespace: mlflow
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: mlflow
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: mlflow
+    spec:
+      serviceAccountName: mlflow
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: mlflow
+          image: ghcr.io/mlflow/mlflow:v3.18.0-full
+          args:
+            - mlflow
+            - server
+            - --backend-store-uri=$(MLFLOW_BACKEND_STORE_URI)
+            - --artifacts-destination=s3://${mlflow_bucket}/artifacts
+            - --serve-artifacts
+            - --host=0.0.0.0
+            - --port=5000
+            - --workers=2
+            # Host headers it answers: the Service (port 80, so none in the header) and a
+            # port-forward to localhost. Anything else is refused.
+            - --allowed-hosts=mlflow,mlflow.mlflow,mlflow.mlflow.svc,mlflow.mlflow.svc.cluster.local,localhost,localhost:*
+          env:
+            - name: AWS_REGION
+              value: ${region}
+            - name: MLFLOW_DISABLE_TELEMETRY
+              value: "true"            # nothing leaves the platform
+            - name: DO_NOT_TRACK
+              value: "true"
+          envFrom:
+            - secretRef:
+                name: mlflow-postgres
+          ports:
+            - name: http
+              containerPort: 5000
+          readinessProbe:
+            httpGet: { path: /health, port: http }
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: { path: /health, port: http }
+            initialDelaySeconds: 60
+            periodSeconds: 30
+          resources:
+            requests:
+              cpu: 100m
+              memory: 512Mi
+            limits:
+              memory: 1Gi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - name: tmp
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mlflow
+  namespace: mlflow
+spec:
+  selector:
+    app.kubernetes.io/name: mlflow
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: mlflow
+  namespace: mlflow
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: mlflow

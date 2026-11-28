@@ -5,3 +5,11 @@ resources:
   - secrets.yaml
   - langfuse.yaml
   - collector.yaml
+  - retention.yaml
+configMapGenerator:
+  - name: langfuse-retention
+    namespace: agent-observability
+    files:
+      - retention/langfuse_retention.py
+    options:
+      disableNameSuffixHash: true

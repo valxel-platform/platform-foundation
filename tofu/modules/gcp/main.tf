@@ -38,3 +38,11 @@ resource "google_project_service" "apis" {
   service            = each.value
   disable_on_destroy = false
 }
+
+# App logs: Cloud Logging's _Default bucket keeps 30 days unless told otherwise (docs/retention.md).
+resource "google_logging_project_bucket_config" "default" {
+  project        = var.project
+  location       = "global"
+  bucket_id      = "_Default"
+  retention_days = var.log_retention_days
+}

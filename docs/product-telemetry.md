@@ -40,6 +40,8 @@ Products can't point their telemetry elsewhere: the type sets it, not their conf
   Before anything leaves, spans lose content: prompts, completions, and tool arguments and output.
   Agent content goes to MLflow or Langfuse through its own exporter, later; no cloud trace store
   ever gets it.
+- **Agent traces also go to the plane's MLflow** (AWS today): every kept trace with an agent span,
+  whole, with content only for products whose data class is `general` (docs/mlflow.md).
 - **OpenChoreo's tracing module** writes what the sampler keeps to the cloud's store, and its
   adapter serves it to OpenChoreo's views. Its own sampling is off
   (`tracingCollectorCustomizations.tailSampling.enabled: false`), so it doesn't drop parts of the

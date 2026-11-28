@@ -111,11 +111,19 @@ spec:
           endpoint: TRACE_STORE
           tls:
             insecure: true
+      # Each kept trace goes on through `forward/sampled` to every store's pipeline: the cloud's trace
+      # store here, and in an overlay the plane's MLflow for agent traces (AWS today).
+      connectors:
+        forward/sampled: {}
       service:
         pipelines:
           traces:
             receivers: [otlp]
-            processors: [memory_limiter, tail_sampling, filter/content_events, transform/structure_only, batch]
+            processors: [memory_limiter, tail_sampling]
+            exporters: [forward/sampled]
+          traces/store:
+            receivers: [forward/sampled]
+            processors: [filter/content_events, transform/structure_only, batch]
             exporters: [otlp/trace_store]
           metrics: null
           logs: null

@@ -70,8 +70,15 @@ module "env" {
   tool_signals_url      = var.tool_signals_url
   tool_role_arn         = var.tool_role_arn
   grafana_role_arn      = var.grafana_role_arn
-  extra_pod_roles       = local.extra_pod_roles
-  cluster_vars          = var.cluster_vars
+  extra_pod_roles       = merge(local.extra_pod_roles, module.mlflow.pod_roles)
+  cluster_vars          = merge(var.cluster_vars, module.mlflow.cluster_vars)
+}
+
+# MLflow: where this plane's agents send their traces (gitops/apps/mlflow, docs/mlflow.md).
+module "mlflow" {
+  source      = "../../modules/mlflow"
+  name        = "valxel-nonprod"
+  kms_key_arn = module.env.platform_kms_key_arn
 }
 
 output "cluster_name" {

@@ -1,0 +1,58 @@
+# Nightly: deletes Langfuse traces older than each project's retention (docs/retention.md), through
+# Langfuse's API with each project's own keys (the collector's, langfuse-otlp). Self-hosted Langfuse
+# keeps traces until deleted; its own per-project retention is an Enterprise feature.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: langfuse-retention
+  namespace: agent-observability
+spec:
+  schedule: "17 3 * * *"                 # 03:17 UTC, after the day's sessions
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      activeDeadlineSeconds: 7200
+      template:
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65534
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: retention
+              image: python:3.13-slim
+              command: [python3, /job/langfuse_retention.py]
+              env:
+                - name: LANGFUSE_URL
+                  value: http://langfuse-web.langfuse.svc.cluster.local:3000
+                - name: PROJECTS
+                  # Real work 90 days; trials 30. Change here (Langfuse's minimum is 3).
+                  value: >-
+                    [{"project": "valxel", "days": ${retention_langfuse_days:=90}, "auth_env": "LANGFUSE_AUTH"},
+                    {"project": "valxel-test", "days": ${retention_langfuse_test_days:=30}, "auth_env": "LANGFUSE_TEST_AUTH"}]
+              envFrom:
+                - secretRef:
+                    name: langfuse-otlp          # LANGFUSE_AUTH, LANGFUSE_TEST_AUTH
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: [ALL]
+              resources:
+                requests:
+                  cpu: 20m
+                  memory: 64Mi
+                limits:
+                  memory: 256Mi
+              volumeMounts:
+                - { name: job, mountPath: /job, readOnly: true }
+          volumes:
+            - name: job
+              configMap:
+                name: langfuse-retention

@@ -110,3 +110,13 @@ variable "labels" {
   type        = map(string)
   default     = {}
 }
+
+variable "log_retention_days" {
+  description = "Days Cloud Logging's _Default bucket keeps app logs (docs/retention.md). 1 to 3650."
+  type        = number
+  default     = 90
+  validation {
+    condition     = var.log_retention_days >= 1 && var.log_retention_days <= 3650
+    error_message = "Cloud Logging keeps 1 to 3650 days."
+  }
+}
