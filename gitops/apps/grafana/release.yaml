@@ -1,8 +1,10 @@
 # Grafana (OSS) for products' metrics. It reads only this installation's cloud: on AWS, CloudWatch's
-# PromQL API in each product account, assuming valxel-grafana-reader there (its Pod Identity role
-# may assume that role and nothing else). People sign in with GitHub, as they do to the SDLC tool;
-# each product's teams land in that product's own organization (grafana-sign-in, generated from
-# products/*.json). Its state (users, orgs, people's own dashboards) is in the tools RDS.
+# PromQL API through each plane account's metrics reader, which pins a product's queries to its own
+# project (products.yaml; their Pod Identity role may assume valxel-grafana-reader and nothing else).
+# The Valxel SDLC is its only sign-in, opened from a product's Support page: the tool decides who
+# may open which product, and as Viewer or Editor, and its groups claim puts them in that product's
+# organization alone (grafana-sign-in, generated from products/*.json). Its state (users, orgs,
+# people's own dashboards) is in the tools RDS.
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:
@@ -41,10 +43,8 @@ spec:
       userKey: admin-user
       passwordKey: admin-password
     envFromSecrets:
-      - name: grafana                  # GF_AUTH_GITHUB_CLIENT_ID and _SECRET
+      - name: grafana                  # GF_AUTH_GENERIC_OAUTH_CLIENT_SECRET
       - name: grafana-postgres         # GF_DATABASE_PASSWORD
-    plugins:
-      - grafana-amazonprometheus-datasource 3.3.6
     persistence:
       enabled: false                   # state is in Postgres
     resources:
@@ -71,14 +71,29 @@ spec:
         allow_org_create: false
         auto_assign_org: false         # nobody lands in an organization the mapping didn't give them
       auth:
-        disable_login_form: true       # GitHub only; the admin account is for the sync job
-      auth.github:
+        disable_login_form: true       # the tool only; the admin account is for the sync job's API calls
+        oauth_auto_login: true
+        signout_redirect_url: https://sdlc.${domain}/support
+      auth.generic_oauth:
         enabled: true
+        name: Valxel SDLC
+        client_id: grafana             # registered in the tool's VALXEL_OIDC_CLIENTS (docs/grafana.md)
+        scopes: openid profile email
+        auth_url: https://sdlc.${domain}/api/oidc/authorize
+        token_url: https://sdlc.${domain}/api/oidc/token
+        api_url: https://sdlc.${domain}/api/oidc/userinfo
+        use_pkce: true
+        use_refresh_token: false       # each product is a fresh sign-in from the Support page
         allow_sign_up: true
         auto_login: true
-        scopes: user:email,read:org
-        skip_org_role_sync: false
-        # allowed_organizations and org_mapping: grafana-sign-in
+        login_attribute_path: preferred_username
+        name_attribute_path: name
+        email_attribute_path: email
+        org_attribute_path: groups     # "<PRODUCT>/<Viewer|Editor>", for the one product opened
+        skip_org_role_sync: false      # every sign-in resets their organizations to the claim's
+        role_attribute_strict: false
+        allow_assign_grafana_admin: false
+        # org_mapping: grafana-sign-in
       aws:
         allowed_auth_providers: default
         assume_role_enabled: true

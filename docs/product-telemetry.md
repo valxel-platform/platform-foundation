@@ -19,7 +19,10 @@ plane by the tools cluster's `openchoreo-platform-types` Kustomization) give eve
   sets Spring's `MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT` and template-web's
   `OTEL_COLLECTOR_URL`, which forwards the browser's spans.
 - `OTEL_SERVICE_NAME`, the component, and `OTEL_RESOURCE_ATTRIBUTES` with `service.version` (the
-  image it runs), `deployment.environment.name`, `valxel.product` and `valxel.data_class`.
+  image it runs), `deployment.environment.name`, `valxel.product` and `valxel.data_class`. The
+  collector drops `valxel.product`, `valxel.data_class` and any `openchoreo.dev/*` an app sends:
+  the product comes from the pod's OpenChoreo labels and the data class from the product's
+  reviewed settings (gitops/apps/grafana/products/<PRODUCT>.json), so an app can't change either.
 - On long-running pods, `prometheus.io/scrape`, `port` and `path` annotations. The port is always
   8081, the management port; the Valxel SDLC sets the path from repos.yaml `openchoreo.metrics`.
 
@@ -40,7 +43,7 @@ Products can't point their telemetry elsewhere: the type sets it, not their conf
   Before anything leaves, spans lose content: prompts, completions, and tool arguments and output.
   Agent content goes to MLflow or Langfuse through its own exporter, later; no cloud trace store
   ever gets it.
-- **Agent traces also go to the plane's MLflow** (AWS today): every kept trace with an agent span,
+- **Agent traces also go to their product's own MLflow** (AWS today): every kept trace with an agent span,
   whole, with content only for products whose data class is `general` (docs/mlflow.md).
 - **OpenChoreo's tracing module** writes what the sampler keeps to the cloud's store, and its
   adapter serves it to OpenChoreo's views. Its own sampling is off

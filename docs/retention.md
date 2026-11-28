@@ -14,7 +14,7 @@ example, a payments product keeping app logs a year) sets it in its own clusters
 | Product traces | Set by the cloud: 30 days on X-Ray and Cloud Trace; on Azure, the Log Analytics workspace's (90 days) | Traces explain recent requests; 30 days covers an incident and its follow-up | X-Ray and Cloud Trace: fixed. Azure: `log_retention_days` |
 | Error events (GlitchTip) | 90 days | As app logs | platform-resources `observability/glitchtip/render.py --retention-days` |
 | Agent traces (Langfuse, tools cluster) | 90 days real work, 30 days trials | They can hold prompts and outputs; long enough to investigate a feature after it ships | cluster-vars `retention_langfuse_days`, `retention_langfuse_test_days` (the nightly `langfuse-retention` job, gitops/apps/agent-observability) |
-| Agent traces (MLflow, product planes) | 90 days | As Langfuse's real work | cluster-vars `retention_mlflow_days` (the nightly `mlflow-retention` job, gitops/apps/mlflow) |
+| Agent traces (MLflow, product planes) | 90 days | As Langfuse's real work | cluster-vars `retention_mlflow_days` (the nightly `mlflow-retention` job, gitops/apps/mlflow: every product's MLflow on the plane) |
 | Audit trail (sink archive, tool checkpoints) | 6 years, locked (Object Lock) | HIPAA keeps compliance documentation 6 years | `AUDIT_SINK_ARCHIVE_RETENTION_DAYS` and `retention_days` in tofu/modules/audit-archive, together |
 | CloudTrail | 7 years, locked | As the audit trail, with a margin | `trail_retention_days` (tofu/modules/account-baseline) |
 

@@ -1,0 +1,27 @@
+# MLflow: this plane's agent traces, one MLflow per product (docs/mlflow.md). In the mesh: the
+# product collector's sampler (namespace observability) and MLflow's own pods reach the servers;
+# people come in only through the gateway to a product's sign-in (oauth2-proxy, port 4180).
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: mlflow
+  labels:
+    istio.io/dataplane-mode: ambient
+---
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+  name: mlflow-callers
+  namespace: mlflow
+spec:
+  action: ALLOW
+  rules:
+    - from:
+        - source:
+            namespaces: [observability, mlflow]
+    - from:
+        - source:
+            namespaces: [openchoreo-data-plane]   # the plane's gateway
+      to:
+        - operation:
+            ports: ["4180"]

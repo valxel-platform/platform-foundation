@@ -23,9 +23,10 @@ spec:
         - name: setup
           image: ghcr.io/mlflow/mlflow:v3.18.0-full
           command: [python, /jobs/mlflow_jobs.py, setup]
+          envFrom:
+            - configMapRef:
+                name: mlflow-products      # each product's MLflow on this plane
           env:
-            - name: MLFLOW_TRACKING_URI
-              value: http://mlflow.mlflow.svc
             - name: MLFLOW_EXPERIMENT_ID
               value: "1"                 # what the product collector sends to (product-telemetry/aws)
             - name: MLFLOW_DISABLE_TELEMETRY
@@ -79,9 +80,10 @@ spec:
               image: ghcr.io/mlflow/mlflow:v3.18.0-full
               # Days in an argument, so Flux's substitution keeps it a string (retention_mlflow_days).
               command: [python, /jobs/mlflow_jobs.py, retention, "--days=${retention_mlflow_days:=90}"]
+              envFrom:
+                - configMapRef:
+                    name: mlflow-products
               env:
-                - name: MLFLOW_TRACKING_URI
-                  value: http://mlflow.mlflow.svc
                 - name: MLFLOW_EXPERIMENT_ID
                   value: "1"
                 - name: MLFLOW_DISABLE_TELEMETRY
