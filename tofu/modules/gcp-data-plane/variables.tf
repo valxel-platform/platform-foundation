@@ -148,3 +148,10 @@ variable "flux_sync_chart_version" {
   type        = string
   default     = "1.16.0"
 }
+
+variable "observer_client_secret" {
+  description = "The observability plane's client secret at OpenChoreo's identity provider (the tool registers one client per plane)."
+  type        = string
+  sensitive   = true
+  default     = "" # until the tool registers the plane's client: the observer then can't name callers
+}

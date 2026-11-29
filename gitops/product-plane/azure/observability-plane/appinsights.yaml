@@ -1,0 +1,18 @@
+# Application Insights' connection string, for the trace collector's exporter (the module reads the
+# Secret `appinsights-conn`, key `connection-string`).
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: appinsights-conn
+  namespace: openchoreo-observability-plane
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: default
+  target:
+    name: appinsights-conn
+  data:
+    - secretKey: connection-string
+      remoteRef:
+        key: valxel--${cluster_name}--appinsights

@@ -20,6 +20,7 @@ terraform {
   required_providers {
     azurerm    = { source = "hashicorp/azurerm", version = "~> 4.40" }
     helm       = { source = "hashicorp/helm", version = "~> 3.0" }
+    random     = { source = "hashicorp/random", version = "~> 3.6" }
     kubernetes = { source = "hashicorp/kubernetes", version = "~> 2.38" }
   }
 }
@@ -60,7 +61,7 @@ provider "helm" {
 
 # The connect template's identities (deploy/azure-connect, full mode), in its `valxel` resource group.
 data "azurerm_user_assigned_identity" "platform" {
-  for_each            = toset(["aks", "crossplane", "db-logins", "cert-manager", "external-secrets"])
+  for_each            = toset(["aks", "crossplane", "db-logins", "cert-manager", "external-secrets", "observability", "telemetry"])
   name                = "valxel-${each.value}"
   resource_group_name = "valxel"
 }
@@ -73,6 +74,8 @@ locals {
     db_logins        = { id = local.id.db_logins.id, client_id = local.id.db_logins.client_id, name = local.id.db_logins.name, principal_id = local.id.db_logins.principal_id }
     cert_manager     = { id = local.id.cert_manager.id, client_id = local.id.cert_manager.client_id }
     external_secrets = { id = local.id.external_secrets.id, client_id = local.id.external_secrets.client_id }
+    observability    = { id = local.id.observability.id, client_id = local.id.observability.client_id }
+    telemetry        = { id = local.id.telemetry.id, client_id = local.id.telemetry.client_id }
   }
 }
 
@@ -92,6 +95,8 @@ module "plane" {
   acme_email             = var.acme_email
   cluster_vars           = var.cluster_vars
   gitops_branch          = var.gitops_branch
+
+  observer_client_secret = var.observer_client_secret
 }
 
 output "plane" {

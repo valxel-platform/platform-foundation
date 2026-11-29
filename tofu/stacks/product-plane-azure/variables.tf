@@ -33,3 +33,10 @@ variable "gitops_branch" {
   type    = string
   default = "main"
 }
+
+# Passed in the environment (TF_VAR_observer_client_secret), never in a variables file.
+variable "observer_client_secret" {
+  type      = string
+  sensitive = true
+  default   = ""
+}
