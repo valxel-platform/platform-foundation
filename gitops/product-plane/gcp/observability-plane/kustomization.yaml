@@ -1,0 +1,37 @@
+# OpenChoreo's observability plane (gitops/openchoreo/observability-plane) on a GCP product plane:
+# the same observer, with this plane's ID and Google's modules in place of AWS's. GKE already sends
+# container logs to Cloud Logging; traces go to Cloud Trace through the module's collector (which
+# gitops/apps/product-telemetry/gcp exports to) and metrics are read from Cloud Monitoring. The
+# adapters and the collector run as the connect template's accounts (Workload Identity), and the
+# observer's secrets come from this project's Secret Manager.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../../openchoreo/observability-plane
+  - modules.yaml
+patches:
+  - path: ../../shared/observability-plane/drop-aws-modules.yaml
+  - path: ../../shared/observability-plane/webhook-token.yaml
+    target: { kind: ExternalSecret, name: observability-webhook }
+  - target: { kind: ExternalSecret, name: "^(observer-secret|observability-webhook)$" }
+    patch: |
+      - op: replace
+        path: /spec/data/0/remoteRef/key
+        value: valxel__${cluster_name}__openchoreo__clients
+  - target: { kind: HelmRelease, name: openchoreo-observability-plane }
+    patch: |
+      - op: replace
+        path: /spec/values/clusterAgent/planeID
+        value: ${plane_id}
+      - op: replace
+        path: /spec/values/gateway/infrastructure/annotations
+        value: { cloud.google.com/l4-rbs: enabled }
+      - op: replace
+        path: /spec/values/observer/logsAdapter/url
+        value: http://logs-adapter-gcp-cloudlogging:9098
+      - op: replace
+        path: /spec/values/observer/tracingAdapter/url
+        value: http://tracing-adapter-gcp-cloudtrace:9100
+      - op: replace
+        path: /spec/values/observer/extraEnvs/1/value
+        value: http://metrics-adapter-gcp-cloudmonitoring:9099

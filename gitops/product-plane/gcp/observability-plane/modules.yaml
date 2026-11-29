@@ -1,0 +1,120 @@
+# Google's modules for the observer. Each adapter reads with valxel-observability (logging.viewer,
+# cloudtrace.user, monitoring.viewer); the trace collector writes with valxel-telemetry.
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: observability-logs-gcp-cloudlogging
+  namespace: openchoreo-observability-plane
+spec:
+  interval: 1h
+  timeout: 15m
+  chart:
+    spec:
+      chart: observability-logs-gcp-cloudlogging
+      version: "0.2.0"
+      sourceRef:
+        kind: HelmRepository
+        name: openchoreo
+        namespace: flux-system
+  install:
+    remediation:
+      retries: 3
+  upgrade:
+    remediation:
+      retries: 3
+      remediateLastFailure: true
+  dependsOn:
+    - name: openchoreo-observability-plane
+  values:
+    gcp:
+      projectId: ${project}
+    adapter:
+      serviceAccount:
+        annotations:
+          iam.gke.io/gcp-service-account: ${observability_sa}
+      webhookAuth:
+        enabled: true
+        sharedSecretRef:
+          name: observability-webhook-token
+          key: token
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: observability-metrics-gcp-cloudmonitoring
+  namespace: openchoreo-observability-plane
+spec:
+  interval: 1h
+  timeout: 15m
+  chart:
+    spec:
+      chart: observability-metrics-gcp-cloudmonitoring
+      version: "0.1.0"
+      sourceRef:
+        kind: HelmRepository
+        name: openchoreo
+        namespace: flux-system
+  install:
+    remediation:
+      retries: 3
+  upgrade:
+    remediation:
+      retries: 3
+      remediateLastFailure: true
+  dependsOn:
+    - name: openchoreo-observability-plane
+  values:
+    gcp:
+      projectId: ${project}
+    adapter:
+      serviceAccount:
+        annotations:
+          iam.gke.io/gcp-service-account: ${observability_sa}
+      webhookAuth:
+        enabled: true
+        sharedSecretRef:
+          name: observability-webhook-token
+          key: token
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: observability-tracing-gcp-cloudtrace
+  namespace: openchoreo-observability-plane
+spec:
+  interval: 1h
+  timeout: 15m
+  chart:
+    spec:
+      chart: observability-tracing-gcp-cloudtrace
+      version: "0.1.0"
+      sourceRef:
+        kind: HelmRepository
+        name: openchoreo
+        namespace: flux-system
+  install:
+    remediation:
+      retries: 3
+  upgrade:
+    remediation:
+      retries: 3
+      remediateLastFailure: true
+  dependsOn:
+    - name: openchoreo-observability-plane
+  values:
+    gcp:
+      projectId: ${project}
+    adapter:
+      serviceAccount:
+        annotations:
+          iam.gke.io/gcp-service-account: ${observability_sa}
+    opentelemetry-collector:
+      serviceAccount:
+        create: true
+        annotations:
+          iam.gke.io/gcp-service-account: ${telemetry_identity}
+    # Products' traces arrive already sampled, a whole trace at a time (gitops/apps/product-telemetry's
+    # sampler); sampling again here would drop parts of the traces it kept.
+    opentelemetryCollectorCustomizations:
+      tailSampling:
+        enabled: false

@@ -1,0 +1,128 @@
+# Azure's modules for the observer. Each adapter reads as valxel-observability (Log Analytics
+# Reader, Monitoring Reader); the trace collector writes to Application Insights with its connection
+# string. Pods carry azure.workload.identity/use already; the client ID names the identity.
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: observability-logs-azure-loganalytics
+  namespace: openchoreo-observability-plane
+spec:
+  interval: 1h
+  timeout: 15m
+  chart:
+    spec:
+      chart: observability-logs-azure-loganalytics
+      version: "0.2.0"
+      sourceRef:
+        kind: HelmRepository
+        name: openchoreo
+        namespace: flux-system
+  install:
+    remediation:
+      retries: 3
+  upgrade:
+    remediation:
+      retries: 3
+      remediateLastFailure: true
+  dependsOn:
+    - name: openchoreo-observability-plane
+  values:
+    azure:
+      subscriptionId: ${subscription}
+      resourceGroup: ${resource_group}
+      region: ${location}
+    logAnalytics:
+      workspaceId: ${log_analytics_workspace_id}
+      workspaceResourceId: ${log_analytics_resource_id}
+    adapter:
+      serviceAccount:
+        annotations:
+          azure.workload.identity/client-id: ${observability_client_id}
+      webhookAuth:
+        enabled: true
+        sharedSecretRef:
+          name: observability-webhook-token
+          key: token
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: observability-metrics-azure-monitor
+  namespace: openchoreo-observability-plane
+spec:
+  interval: 1h
+  timeout: 15m
+  chart:
+    spec:
+      chart: observability-metrics-azure-monitor
+      version: "0.2.0"
+      sourceRef:
+        kind: HelmRepository
+        name: openchoreo
+        namespace: flux-system
+  install:
+    remediation:
+      retries: 3
+  upgrade:
+    remediation:
+      retries: 3
+      remediateLastFailure: true
+  dependsOn:
+    - name: openchoreo-observability-plane
+  values:
+    region: ${location}
+    workspace:
+      id: ${monitor_workspace_id}
+      resourceId: ${monitor_workspace_resource}
+    azure:
+      subscriptionId: ${subscription}
+      resourceGroup: ${resource_group}
+    adapter:
+      serviceAccount:
+        clientId: ${observability_client_id}
+        annotations:
+          azure.workload.identity/client-id: ${observability_client_id}
+      alerting:
+        webhookAuth:
+          enabled: true
+          sharedSecretRef:
+            name: observability-webhook-token
+            key: token
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: observability-tracing-azure-appinsights
+  namespace: openchoreo-observability-plane
+spec:
+  interval: 1h
+  timeout: 15m
+  chart:
+    spec:
+      chart: observability-tracing-azure-appinsights
+      version: "0.1.2"
+      sourceRef:
+        kind: HelmRepository
+        name: openchoreo
+        namespace: flux-system
+  install:
+    remediation:
+      retries: 3
+  upgrade:
+    remediation:
+      retries: 3
+      remediateLastFailure: true
+  dependsOn:
+    - name: openchoreo-observability-plane
+  values:
+    logAnalytics:
+      workspaceId: ${log_analytics_workspace_id}
+    adapter:
+      serviceAccount:
+        annotations:
+          azure.workload.identity/client-id: ${observability_client_id}
+    # Products' traces arrive already sampled, a whole trace at a time (gitops/apps/product-telemetry's
+    # sampler); sampling again here would drop parts of the traces it kept.
+    opentelemetryCollectorCustomizations:
+      tailSampling:
+        enabled: false

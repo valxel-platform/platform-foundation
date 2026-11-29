@@ -54,6 +54,13 @@ resource "kubernetes_config_map_v1" "cluster_vars" {
     db_logins_principal_id     = var.identities.db_logins.principal_id
     cert_manager_client_id     = var.identities.cert_manager.client_id
     external_secrets_client_id = var.identities.external_secrets.client_id
+    observability_client_id    = var.identities.observability.client_id
+    telemetry_identity         = var.identities.telemetry.client_id
+    log_analytics_workspace_id = azurerm_log_analytics_workspace.plane.workspace_id
+    log_analytics_resource_id  = azurerm_log_analytics_workspace.plane.id
+    monitor_workspace_id       = azurerm_monitor_workspace.plane.query_endpoint
+    monitor_workspace_resource = azurerm_monitor_workspace.plane.id
+    metrics_remote_write_url   = local.metrics_remote_write_url
     acme_email                 = var.acme_email
   }, var.cluster_vars)
   depends_on = [helm_release.flux]

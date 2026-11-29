@@ -10,6 +10,7 @@
 #                encrypts with it, CMEK), each usable only by the service agents that need it
 #   identity.tf  Workload Identity bindings for the platform's service accounts, which the connect
 #                template made with their roles: Crossplane, db-logins, cert-manager, External Secrets
+#   secrets.tf   what OpenChoreo's observability plane presents (Secret Manager)
 #   dns.tf       the plane's public zone (<component>.apps.<domain>), delegated by the customer
 #   flux.tf      Flux, the cluster-vars it substitutes, and the sync to gitops/clusters/product-plane
 #
@@ -22,6 +23,7 @@ terraform {
     google     = { source = "hashicorp/google", version = "~> 7.0" }
     helm       = { source = "hashicorp/helm", version = "~> 3.0" }
     kubernetes = { source = "hashicorp/kubernetes", version = "~> 2.38" }
+    random     = { source = "hashicorp/random", version = "~> 3.6" }
   }
 }
 

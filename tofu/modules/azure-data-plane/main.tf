@@ -11,7 +11,9 @@
 #   keys.tf      Key Vault: the etcd key and the product's key (every catalog service encrypts with
 #                it), and the identity those services use to reach it
 #   identity.tf  federated credentials binding the platform's identities to their Kubernetes service
-#                accounts: Crossplane, db-logins, cert-manager, External Secrets
+#                accounts: Crossplane, db-logins, cert-manager, External Secrets, observability
+#   observability.tf  Application Insights, an Azure Monitor workspace and what OpenChoreo's
+#                observability plane presents (the plane's vault)
 #   dns.tf       the plane's public zone, delegated by the customer
 #   flux.tf      Flux, cluster-vars, and the sync to gitops/clusters/product-plane
 #
@@ -23,6 +25,7 @@ terraform {
   required_providers {
     azurerm    = { source = "hashicorp/azurerm", version = "~> 4.40" }
     helm       = { source = "hashicorp/helm", version = "~> 3.0" }
+    random     = { source = "hashicorp/random", version = "~> 3.6" }
     kubernetes = { source = "hashicorp/kubernetes", version = "~> 2.38" }
   }
 }

@@ -1,0 +1,10 @@
+# GCP's and Azure's modules read the alert webhook's shared secret from a Secret (key `token`)
+# rather than from values, so the ExternalSecret writes that plain Secret instead of AWS's values file.
+- op: replace
+  path: /spec/target
+  value:
+    name: observability-webhook-token
+    template:
+      engineVersion: v2
+      data:
+        token: "{{ .sharedSecret }}"

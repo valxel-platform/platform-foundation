@@ -1,0 +1,39 @@
+# OpenChoreo's observability plane (gitops/openchoreo/observability-plane) on an Azure product plane:
+# the same observer, with this plane's ID and Azure's modules in place of AWS's. AKS's monitoring
+# agent already sends container logs to the plane's Log Analytics workspace; traces go to Application
+# Insights through the module's collector (which gitops/apps/product-telemetry/azure exports to) and
+# metrics are read from the plane's Azure Monitor workspace. The adapters run as valxel-observability
+# (Workload Identity); the observer's secrets and Application Insights' connection string come from
+# the plane's Key Vault (tofu/modules/azure-data-plane/observability.tf).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../../openchoreo/observability-plane
+  - modules.yaml
+  - appinsights.yaml
+patches:
+  - path: ../../shared/observability-plane/drop-aws-modules.yaml
+  - path: ../../shared/observability-plane/webhook-token.yaml
+    target: { kind: ExternalSecret, name: observability-webhook }
+  - target: { kind: ExternalSecret, name: "^(observer-secret|observability-webhook)$" }
+    patch: |
+      - op: replace
+        path: /spec/data/0/remoteRef/key
+        value: valxel--${cluster_name}--openchoreo--clients
+  - target: { kind: HelmRelease, name: openchoreo-observability-plane }
+    patch: |
+      - op: replace
+        path: /spec/values/clusterAgent/planeID
+        value: ${plane_id}
+      - op: replace
+        path: /spec/values/gateway/infrastructure/annotations
+        value: {}
+      - op: replace
+        path: /spec/values/observer/logsAdapter/url
+        value: http://logs-adapter-azure-loganalytics:8080
+      - op: replace
+        path: /spec/values/observer/tracingAdapter/url
+        value: http://tracing-adapter-azure-appinsights:9100
+      - op: replace
+        path: /spec/values/observer/extraEnvs/1/value
+        value: http://metrics-adapter-azure-monitor:9099
