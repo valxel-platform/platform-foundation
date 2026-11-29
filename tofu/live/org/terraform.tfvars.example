@@ -4,6 +4,10 @@ accounts = {
   tools    = { name = "valxel-platform", email = "aws+tools@valxel.com", ou = "platform" }
   nonprod  = { name = "valxel-nonprod", email = "aws+nonprod@valxel.com", ou = "nonprod" }
   prod     = { name = "valxel-prod", email = "aws+prod@valxel.com", ou = "prod" }
+  # Staging and the sandbox customer (docs/staging-runs.md): test data only.
+  # staging         = { name = "valxel-staging", email = "aws+staging@valxel.com", ou = "sandbox" }
+  # sandbox-nonprod = { name = "valxel-sandbox-nonprod", email = "aws+sandbox-nonprod@valxel.com", ou = "sandbox" }
+  # sandbox-prod    = { name = "valxel-sandbox-prod", email = "aws+sandbox-prod@valxel.com", ou = "sandbox" }
   # Later (docs/strategy.md, Build order):
   # prod-phi      = { name = "valxel-prod-phi", email = "aws+prod-phi@valxel.com", ou = "prod" }
   # prod-payments = { name = "valxel-prod-payments", email = "aws+prod-payments@valxel.com", ou = "prod" }
