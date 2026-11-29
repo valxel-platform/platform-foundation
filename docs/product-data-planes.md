@@ -13,10 +13,12 @@ Google Cloud and Azure path.
 | Connect each one, full mode | the customer, once per project or subscription | agentic-sdlc `deploy/gcp-connect` or `deploy/azure-connect` (Cloud Shell) |
 | Build the plane | the SDLC tool, at the product gate | this repo's `tofu/stacks/product-plane-<cloud>`, in the `plane-builder` image, as the connection's deploy identity |
 | Everything on the cluster | Flux, from `gitops/clusters/product-plane` | cluster-vars written by the stack |
-| Register the plane with OpenChoreo | the SDLC tool | the plane's agent CA, as `scripts/register-plane.sh` does by hand |
+| Register the plane with OpenChoreo | the SDLC tool | the agent CAs of the plane's data and observability planes, as `scripts/register-plane.sh` does by hand |
 
 The connect template makes the platform's identities **with their roles** (Crossplane, db-logins,
-cert-manager, External Secrets, the GKE nodes or the AKS cluster) and a state bucket or account. The
+cert-manager, External Secrets, observability, telemetry, the GKE nodes or the AKS cluster) and a
+state bucket or account. A project or subscription connected before the observability and telemetry
+identities existed needs its connect step run again before its plane is built or rebuilt. The
 deploy identity that applies the stack can bind those identities to the new cluster, but can't give
 any identity a broader role: on Google Cloud it holds no project IAM, and on Azure it may grant only
 the catalog's data roles. That keeps constitution VX-20: the tool reaches the customer's cloud only
@@ -51,7 +53,30 @@ then everything else, and prints the `plane` output.
 Crossplane, Istio ambient, kgateway (each bound to its identity); certificate issuers (DNS-01 in the
 plane's zone) and the secret store `default` (Secret Manager or the plane's Key Vault); the catalog's
 providers, their `ClusterProviderConfig` (Workload Identity) and the real `EnvironmentConfig`; the
-XRDs and the cloud's Compositions; the db-logins controller; OpenChoreo's data plane.
+XRDs and the cloud's Compositions; the db-logins controller; OpenChoreo's data plane; OpenChoreo's
+observability plane; the products' collectors (`gitops/apps/product-telemetry/<cloud>`).
+
+## Observability
+
+Each plane has its own OpenChoreo observability plane, so the console's views and the tool's incident
+triage read the plane's logs, traces and metrics through its observer (`observer.<plane domain>`), the
+same calls as on AWS. The observer and its adapters are OpenChoreo's community modules, reading the
+cloud's own stores, in the customer's project or subscription:
+
+| | Google Cloud | Azure |
+| --- | --- | --- |
+| Logs | Cloud Logging (GKE sends container logs) | the plane's Log Analytics workspace (AKS's monitoring agent) |
+| Traces | Cloud Trace, through the module's collector | Application Insights on that workspace, through the module's collector |
+| Metrics | Cloud Monitoring | an Azure Monitor workspace (managed Prometheus) |
+| Adapters read as | `valxel-observability` | `valxel-observability` |
+| Collectors write as | `valxel-telemetry` (traces and metrics) | the connection string (traces), `valxel-telemetry` (metrics) |
+
+The products' sampler exports to the module's trace collector, whose own tail sampling is off: traces
+arrive already sampled a whole trace at a time. The stack keeps what the observability plane presents
+in the plane's own secret store (`valxel__<cluster>__openchoreo__clients` in Secret Manager, the
+`valxel--<cluster>--openchoreo--clients` secret in the plane's Key Vault): the alert webhook's token,
+which the stack makes, and the observer's client secret, passed in as `TF_VAR_observer_client_secret`.
+On Google Cloud the deploy identity may write only secrets named `valxel__…`.
 
 ## By hand
 
@@ -72,5 +97,8 @@ Then delegate the domain to `plane.name_servers` and register the plane
 
 - Applied to a real project or subscription: needs the GCP and Azure sandboxes (GATE 1, GATE 4).
 - AWS products' planes still go through `ProductCluster` files.
+- The observer's client at OpenChoreo's identity provider, one per plane: the tool doesn't register
+  it yet, so `observer_client_secret` is empty and the observer can't resolve who a caller is until
+  it's set.
 - The gitops repo is read anonymously, as on AWS; a private fork needs Flux's deploy key in the
   customer's cluster.

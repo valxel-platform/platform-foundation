@@ -9,6 +9,13 @@ locals {
     db_logins        = { account = var.service_accounts.db_logins, ksa = "valxel-db-logins/db-logins" }
     cert_manager     = { account = var.service_accounts.cert_manager, ksa = "cert-manager/cert-manager" }
     external_secrets = { account = var.service_accounts.external_secrets, ksa = "external-secrets/external-secrets" }
+    # OpenChoreo's observability plane reads the plane's logs, traces and metrics (its adapters);
+    # its trace collector and the product metrics collector write them.
+    logs_adapter    = { account = var.service_accounts.observability, ksa = "openchoreo-observability-plane/logs-adapter-gcp-cloudlogging" }
+    tracing_adapter = { account = var.service_accounts.observability, ksa = "openchoreo-observability-plane/tracing-adapter-gcp-cloudtrace" }
+    metrics_adapter = { account = var.service_accounts.observability, ksa = "openchoreo-observability-plane/metrics-adapter-gcp-cloudmonitoring" }
+    trace_collector = { account = var.service_accounts.telemetry, ksa = "openchoreo-observability-plane/otel-collector-gcp" }
+    otel_metrics    = { account = var.service_accounts.telemetry, ksa = "observability/otel-metrics" }
   }
 }
 

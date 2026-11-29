@@ -202,3 +202,54 @@ spec:
     substituteFrom:
       - kind: ConfigMap
         name: cluster-vars
+---
+# OpenChoreo's observability plane: the observer, and this cloud's modules reading the plane's logs,
+# traces and metrics from the cloud's own stores (Cloud Logging, Trace and Monitoring; Log Analytics,
+# Application Insights and Azure Monitor). Its agent dials the control plane; the SDLC tool registers
+# it, and the incident triage reads through it (gitops/product-plane/<cloud>/observability-plane).
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: openchoreo-observability-plane
+  namespace: flux-system
+spec:
+  interval: 30m
+  retryInterval: 2m
+  timeout: 20m
+  prune: true
+  wait: true
+  sourceRef:
+    kind: GitRepository
+    name: platform
+  path: ./gitops/product-plane/${cloud_provider}/observability-plane
+  dependsOn:
+    - name: configs
+  postBuild:
+    substituteFrom:
+      - kind: ConfigMap
+        name: cluster-vars
+---
+# Products' traces and metrics: the collector every component sends OTLP to, the sampler that keeps
+# or drops each trace once, and the metrics collector, sending on to the observability plane's trace
+# collector and this cloud's metrics store (gitops/apps/product-telemetry, docs/product-telemetry.md).
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: product-telemetry
+  namespace: flux-system
+spec:
+  interval: 30m
+  retryInterval: 2m
+  timeout: 10m
+  prune: true
+  wait: true
+  sourceRef:
+    kind: GitRepository
+    name: platform
+  path: ./gitops/apps/product-telemetry/${cloud_provider}
+  dependsOn:
+    - name: openchoreo-observability-plane
+  postBuild:
+    substituteFrom:
+      - kind: ConfigMap
+        name: cluster-vars

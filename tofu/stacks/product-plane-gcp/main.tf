@@ -17,6 +17,7 @@ terraform {
     google     = { source = "hashicorp/google", version = "~> 7.0" }
     helm       = { source = "hashicorp/helm", version = "~> 3.0" }
     kubernetes = { source = "hashicorp/kubernetes", version = "~> 2.38" }
+    random     = { source = "hashicorp/random", version = "~> 3.6" }
   }
 }
 
@@ -43,7 +44,9 @@ provider "helm" {
 
 # The connect template's accounts (deploy/gcp-connect, full mode), named the same in every project.
 locals {
-  service_accounts = { for k in ["nodes", "crossplane", "db-logins", "cert-manager", "external-secrets"] :
+  # observability and telemetry came later: a project connected before them needs connect re-run.
+  service_accounts = { for k in ["nodes", "crossplane", "db-logins", "cert-manager", "external-secrets",
+    "observability", "telemetry"] :
   replace(k, "-", "_") => "valxel-${k}@${var.project}.iam.gserviceaccount.com" }
 }
 
@@ -63,6 +66,8 @@ module "plane" {
   acme_email           = var.acme_email
   cluster_vars         = var.cluster_vars
   gitops_branch        = var.gitops_branch
+
+  observer_client_secret = var.observer_client_secret
 }
 
 output "plane" {

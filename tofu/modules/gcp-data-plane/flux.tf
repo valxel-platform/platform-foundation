@@ -39,6 +39,8 @@ resource "kubernetes_config_map_v1" "cluster_vars" {
     db_logins_sa         = var.service_accounts.db_logins
     cert_manager_sa      = var.service_accounts.cert_manager
     external_secrets_sa  = var.service_accounts.external_secrets
+    observability_sa     = var.service_accounts.observability
+    telemetry_identity   = var.service_accounts.telemetry
     acme_email           = var.acme_email
   }, var.cluster_vars)
   depends_on = [helm_release.flux]

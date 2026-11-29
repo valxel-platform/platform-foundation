@@ -1,0 +1,22 @@
+# The base release (gitops/openchoreo/observability-plane) carries AWS's modules; a GCP or Azure
+# product plane installs its own cloud's instead.
+$patch: delete
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: observability-logs-aws-cloudwatch
+  namespace: openchoreo-observability-plane
+---
+$patch: delete
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: observability-metrics-aws-cloudwatch
+  namespace: openchoreo-observability-plane
+---
+$patch: delete
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: observability-tracing-aws-xray
+  namespace: openchoreo-observability-plane
