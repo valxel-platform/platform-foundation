@@ -1,0 +1,66 @@
+name: staging-sweep
+# Every night: each staging plane goes back to what STAGING_LIFECYCLE leaves between runs (a run
+# that failed before its `down`, or one kept up by hand, doesn't stay up overnight), and a database
+# that started itself again is stopped (Azure PostgreSQL restarts after seven days stopped).
+# docs/staging-runs.md. Skips a cloud whose variables aren't set yet.
+on:
+  schedule: [{ cron: "17 9 * * *" }]   # 03:17 Central
+  workflow_dispatch:
+permissions:
+  contents: read
+  id-token: write
+env:
+  TOFU_VERSION: 1.13.9
+
+jobs:
+  sweep:
+    runs-on: ubuntu-latest
+    environment: staging
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        cloud: [gcp, azure]
+    concurrency:
+      group: staging-${{ matrix.cloud }}
+      cancel-in-progress: false
+    env:
+      LIFECYCLE: ${{ vars.STAGING_LIFECYCLE || 'teardown' }}
+      CONFIGURED: ${{ matrix.cloud == 'gcp' && vars.GCP_RELEASE_SERVICE_ACCOUNT || vars.AZURE_RELEASE_CLIENT_ID }}
+    steps:
+      - if: env.CONFIGURED == ''
+        run: 'echo "::notice::${{ matrix.cloud }} staging is not set up yet (docs/staging-runs.md), nothing to sweep"'
+      - if: env.CONFIGURED != ''
+        uses: actions/checkout@v5
+      - if: env.CONFIGURED != ''
+        uses: opentofu/setup-opentofu@v1
+        with:
+          tofu_version: ${{ env.TOFU_VERSION }}
+          tofu_wrapper: false
+      - if: env.CONFIGURED != '' && matrix.cloud == 'gcp'
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_RELEASE_SERVICE_ACCOUNT }}
+      - if: env.CONFIGURED != '' && matrix.cloud == 'azure'
+        uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_RELEASE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_STAGING_SUBSCRIPTION }}
+      - if: env.CONFIGURED != ''
+        name: Down and enforce
+        env:
+          TFVARS_TEXT: ${{ matrix.cloud == 'gcp' && secrets.STAGING_GCP_TFVARS || secrets.STAGING_AZURE_TFVARS }}
+          BACKEND_TEXT: ${{ matrix.cloud == 'gcp' && secrets.STAGING_GCP_BACKEND || secrets.STAGING_AZURE_BACKEND }}
+          ARM_USE_OIDC: "true"
+          ARM_CLIENT_ID: ${{ vars.AZURE_RELEASE_CLIENT_ID }}
+          ARM_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+          ARM_SUBSCRIPTION_ID: ${{ vars.AZURE_STAGING_SUBSCRIPTION }}
+        run: |
+          umask 077
+          printf '%s\n' "$TFVARS_TEXT" > "$RUNNER_TEMP/staging.tfvars"
+          printf '%s\n' "$BACKEND_TEXT" > "$RUNNER_TEMP/backend.hcl"
+          export TFVARS="$RUNNER_TEMP/staging.tfvars" BACKEND_HCL="$RUNNER_TEMP/backend.hcl"
+          scripts/staging.sh "${{ matrix.cloud }}" down
+          BACKEND_HCL='' scripts/staging.sh "${{ matrix.cloud }}" enforce

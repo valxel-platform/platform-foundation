@@ -1,0 +1,98 @@
+# Staging runs (internal)
+
+Internal: this describes Valxel's own hosted planes. Every release of the SDLC tool proves itself on
+each cloud's staging plane before it reaches that cloud's production. Staging exists to show that
+the tool connects to a customer's non-production and production accounts and works there, its
+scripts included. It runs only when a release is ready, not on every merge: a release run brings
+it up, runs the checks, and brings it down.
+
+The design, with diagrams and costs: the "Valxel cloud sandboxes and staging: architecture" doc.
+
+## What stays and what doesn't
+
+Each cloud has three kinds of account: **staging** (the tool), and two **sandbox** accounts standing
+in for a customer workspace's shared non-production and production accounts. Between runs:
+
+| | Stays | Goes (lifecycle `teardown`) |
+|---|---|---|
+| Staging plane (`tofu/live/<cloud>-staging`) | Network, database (stopped), keys and the imported GitHub App keys, archives (one-day retention), identities, DNS; on Azure also the Key Vaults' private endpoints and the egress address | The cluster and its nodes, the file share; on Azure the NAT gateway |
+| Sandbox (`tofu/live/<cloud>-sandbox`, applied once by hand) | GitHub's trust, the nightly checks' test resources, the billing export | Nothing: nothing in it runs |
+
+Keeping the database (stopped) means its logins and the secrets that hold them carry over, and each
+run installs the release over the last one's data, as production will.
+
+### Lifecycle: teardown or idle
+
+Who installs staging picks what `down` leaves, with `LIFECYCLE` (the `STAGING_LIFECYCLE` repository
+variable for the workflows):
+
+| | `teardown` (the default) | `idle` |
+|---|---|---|
+| After a run | The cluster and file share are destroyed; the database is stopped | The cluster stays with no nodes (Azure: stopped); the database is stopped |
+| Ready for the next run in | About 20 to 30 minutes | A few minutes |
+| What a run also proves | The tool installs on a new cluster | The release upgrades a running install in place |
+
+The database is stopped in both. Azure PostgreSQL starts itself again after seven days stopped;
+`staging-sweep.yml` stops it again every night.
+
+## Bringing a plane up and down
+
+```sh
+LIFECYCLE=teardown scripts/staging.sh gcp up       # or azure
+scripts/staging.sh gcp status
+scripts/staging.sh gcp down
+```
+
+The script starts the database before any `tofu apply` and stops it after, so OpenTofu only ever
+sees it running. From GitHub: the `staging` workflow (Actions, Run workflow: cloud, up or down), in
+the protected `staging` environment.
+
+`staging-sweep.yml` runs every night: each plane goes back `down` (a run that failed before its
+own `down`, or a plane left up by hand, doesn't stay up overnight), and `enforce` stops a database
+that started itself.
+
+## GitHub's access: OIDC, no keys
+
+The workflows sign in with GitHub's OIDC token, never a stored key:
+
+1. GitHub signs a short-lived token for the job, naming its repository, branch or environment and
+   workflow.
+2. The cloud's token service checks GitHub's signature and the trust in `tofu/live/<cloud>-sandbox`.
+3. It returns an hour's credentials for one identity.
+
+| Identity | Trusted subject | May |
+|---|---|---|
+| `release` | `repo:valxel-platform/platform-foundation:environment:staging` | Owner of the staging project or subscription (it applies the staging stack); Editor or Contributor on the sandbox accounts |
+| `nightly` | `repo:valxel-platform/agentic-sdlc:ref:refs/heads/main` | The test resources in the sandbox non-production account, read its inventory and costs |
+
+On Google Cloud the pool's provider also pins the organization and the two repositories by numeric
+ID, so a renamed or re-created repository doesn't inherit the trust. On Azure each identity is a
+managed identity with one federated credential per subject.
+
+## Setting it up, once
+
+1. Create the accounts (the architecture doc's setup list): on Google Cloud a `valxel-sandbox`
+   folder with the staging and two sandbox projects; on Azure a `valxel-sandbox` management group
+   with three subscriptions; a budget alert on each.
+2. Apply each sandbox stack by hand, with Owner on its accounts:
+   `tofu/live/gcp-sandbox`, `tofu/live/azure-sandbox` (copy `terraform.tfvars.example`).
+3. Apply each staging stack by hand the first time (docs/gcp-staging.md, docs/azure-staging.md):
+   import the GitHub App keys, make the database logins.
+4. Set the repository variables both sandbox stacks print:
+   `tofu output -json agentic_sdlc_variables` for agentic-sdlc and
+   `tofu output -json platform_foundation_variables` for this repository, e.g.
+   `gh variable set GCP_WIF_PROVIDER -R valxel-platform/platform-foundation -b <value>`.
+5. In this repository, make the `staging` environment (deployment branches: `main` only; a required
+   reviewer if runs should wait for one) and its secrets `STAGING_GCP_TFVARS`,
+   `STAGING_GCP_BACKEND`, `STAGING_AZURE_TFVARS`, `STAGING_AZURE_BACKEND`.
+
+## Not done yet
+
+- **Installing the release in a run.** A new cluster needs OpenChoreo's control plane, Agent
+  Sandbox, Strimzi, Gateway API and TLS before the tool. Today docs/gcp-staging.md and
+  docs/azure-staging.md install them by hand; a release run will do it through Flux, as the AWS
+  `tools` cluster does, with the candidate's digests.
+- **The run's checks after gate 1 and 4**: connecting the sandbox accounts, building their shared
+  clusters, the pilot product end to end, the dedicated `phi` case, recording the result against
+  the release's digests for the promotion pull request, and removing the sandbox clusters.
+- **AWS**: `tofu/live/aws-staging`, with its own GitOps folder and release pins.

@@ -2,12 +2,15 @@
 
 Internal. How the SDLC tool's staging plane on Azure is brought up, and how gate 4 is checked:
 **the tool installs on AKS and passes strict mode.** The stack is `tofu/live/azure-staging`, built
-from `tofu/modules/azure`. It isn't in apply.yml's matrix yet: it is applied by hand until the Azure
-plane has its own CI identity.
+from `tofu/modules/azure` with staging's sizes (the Free tier, a 100 GiB share). GitHub's trust and
+the nightly checks' resources are `tofu/live/azure-sandbox`. Apply both by hand the first time;
+afterwards the plane comes up for a release run and goes down after it with `scripts/staging.sh`
+(docs/staging-runs.md).
 
 ## Before you start
 
-- A staging subscription under the Valxel tenant, with a budget alert.
+- Three subscriptions in the Valxel tenant's `valxel-sandbox` management group, with a budget
+  alert: staging, sandbox non-production and sandbox production.
 - An Entra ID group for the plane's admins (`admin_group_object_id`): it administers the cluster
   (Azure RBAC, no local accounts), the database (Entra admin) and the Key Vaults.
 - `az`, `tofu` 1.13, `kubectl`, `kubelogin` and `helm`, and Owner on the subscription for the first

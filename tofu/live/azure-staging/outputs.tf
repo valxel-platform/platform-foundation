@@ -27,3 +27,13 @@ output "egress_ip" {
   description = "The plane's fixed egress address."
   value       = module.plane.egress_ip
 }
+
+output "names" {
+  description = "What scripts/staging.sh starts and stops."
+  value = {
+    resource_group = "valxel-staging"
+    cluster        = "valxel-staging"
+    database       = split(".", module.plane.database)[0]
+    subscription   = var.subscription
+  }
+}

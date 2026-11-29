@@ -35,3 +35,9 @@ variable "github_app_key_versions" {
   type        = object({ delivery = optional(string, ""), provisioner = optional(string, "") })
   default     = {}
 }
+
+variable "mode" {
+  description = "up, idle or down (tofu/modules: var.mode). scripts/staging.sh sets it; don't apply this stack any other way between runs."
+  type        = string
+  default     = "up"
+}

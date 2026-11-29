@@ -34,9 +34,12 @@ account and cluster so that a broken product cluster never takes down the thing 
 
 ```
 tofu/modules/   org, account-baseline, network, cluster, database, environment, trace-store;
-                gcp, gcp-billing-export (the tool's plane on Google Cloud, docs/gcp-staging.md)
+                gcp, gcp-billing-export (the tool's plane on Google Cloud, docs/gcp-staging.md);
+                gcp-github-oidc, azure-github-oidc, gcp-conformance, azure-conformance
+                (GitHub's keyless sign-in and the nightly checks' resources, docs/staging-runs.md)
 tofu/live/      org, security, tools, nonprod, prod   (one state per stack);
-                gcp-staging (applied by hand for now)
+                gcp-staging, azure-staging (up for release runs: scripts/staging.sh,
+                docs/staging-runs.md); gcp-sandbox, azure-sandbox (GitHub's trust, nightly checks)
 tofu/modules/   gcp-data-plane, azure-data-plane: products' own clusters on those clouds
 tofu/stacks/    product-plane-gcp, product-plane-azure: what the SDLC tool applies at the product
                 gate, in the customer's project or subscription (docs/product-data-planes.md)

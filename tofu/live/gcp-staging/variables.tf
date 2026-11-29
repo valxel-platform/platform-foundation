@@ -15,11 +15,12 @@ variable "domain" {
 }
 
 variable "admin_cidrs" {
-  description = "Who may reach the cluster's control plane."
+  description = "Who may reach the cluster's control plane (the release run's runner reaches it through the GKE DNS endpoint or an allowed range)."
   type        = map(string)
 }
 
-variable "customer_project" {
-  description = "The sandbox customer project: its billing export and, in phase 2, the connect template's roles."
+variable "mode" {
+  description = "up, idle or down (tofu/modules: var.mode). scripts/staging.sh sets it; don't apply this stack any other way between runs."
   type        = string
+  default     = "up"
 }

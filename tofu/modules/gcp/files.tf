@@ -2,6 +2,7 @@
 # StorageClass of the Filestore CSI driver that names this instance's network; or this instance
 # directly, through a PersistentVolume, when its size should stay fixed.
 resource "google_filestore_instance" "artifacts" {
+  count    = local.run
   project  = var.project
   name     = "${var.name}-artifacts"
   location = var.filestore_tier == "BASIC_HDD" || var.filestore_tier == "BASIC_SSD" ? "${var.region}-a" : var.region

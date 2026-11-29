@@ -1,0 +1,12 @@
+# Valxel's Google Cloud sandbox, kept between release runs (docs/staging-runs.md).
+staging_project = "<staging project id>"
+sandbox_projects = {
+  nonprod = "<sandbox non-production project id>"
+  prod    = "<sandbox production project id>"
+}
+github_owner_id = "350815377" # gh api repos/valxel-platform/agentic-sdlc --jq .owner.id
+repository_ids = {
+  agentic-sdlc        = "1441110431"
+  platform-foundation = "1452194669"
+}
+staging_tool_service_account = "valxel-staging-tool@<staging project id>.iam.gserviceaccount.com"

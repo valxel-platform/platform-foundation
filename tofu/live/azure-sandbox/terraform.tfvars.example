@@ -1,0 +1,7 @@
+# Valxel's Azure sandbox, kept between release runs (docs/staging-runs.md).
+staging_subscription = "00000000-0000-0000-0000-000000000000"
+sandbox_subscriptions = {
+  nonprod = "00000000-0000-0000-0000-000000000000"
+  prod    = "00000000-0000-0000-0000-000000000000"
+}
+location = "eastus2"

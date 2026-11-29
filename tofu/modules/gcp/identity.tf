@@ -17,11 +17,14 @@ resource "google_service_account" "workloads" {
   display_name = "${var.name}: ${each.value.about}"
 }
 
+# The project's workload pool (<project>.svc.id.goog) appears with its first GKE cluster, so these
+# bindings belong to the run layer.
 resource "google_service_account_iam_member" "workload_identity" {
-  for_each           = local.accounts
+  for_each           = var.mode == "down" ? {} : local.accounts
   service_account_id = google_service_account.workloads[each.key].name
   role               = "roles/iam.workloadIdentityUser"
   member             = "serviceAccount:${var.project}.svc.id.goog[${var.namespace}/${each.value.ksa}]"
+  depends_on         = [google_container_cluster.plane]
 }
 
 resource "google_kms_crypto_key_iam_member" "signers" {

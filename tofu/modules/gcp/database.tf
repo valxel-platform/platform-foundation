@@ -7,7 +7,7 @@ resource "google_sql_database_instance" "plane" {
   region              = var.region
   database_version    = "POSTGRES_17"
   encryption_key_name = google_kms_crypto_key.keys["database"].id
-  deletion_protection = true
+  deletion_protection = var.deletion_protection
 
   settings {
     tier              = var.database_tier
@@ -77,6 +77,12 @@ resource "google_sql_database_instance" "plane" {
       name  = "cloudsql.enable_pgaudit"
       value = "on"
     }
+  }
+
+  # A staging plane's database is stopped between runs (activation policy NEVER) by
+  # scripts/staging.sh, outside OpenTofu, which only ever sees it running.
+  lifecycle {
+    ignore_changes = [settings[0].activation_policy]
   }
 
   depends_on = [google_service_networking_connection.services, google_kms_crypto_key_iam_member.cloudsql]

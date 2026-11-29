@@ -1,0 +1,35 @@
+variable "staging_project" {
+  description = "The staging plane's project: GitHub's pool and identities live here."
+  type        = string
+}
+
+variable "sandbox_projects" {
+  description = "The sandbox customer's two projects, standing in for a workspace's shared accounts."
+  type = object({
+    nonprod = string
+    prod    = string
+  })
+}
+
+variable "region" {
+  type    = string
+  default = "us-central1"
+}
+
+variable "github_owner_id" {
+  description = "valxel-platform's numeric ID: gh api orgs/valxel-platform --jq .id"
+  type        = string
+}
+
+variable "repository_ids" {
+  description = "agentic-sdlc's and platform-foundation's numeric IDs: gh api repos/valxel-platform/<repo> --jq .id"
+  type = object({
+    agentic-sdlc        = string
+    platform-foundation = string
+  })
+}
+
+variable "staging_tool_service_account" {
+  description = "The staging tool's service account (tofu/live/gcp-staging: valxel-staging-tool@<project>.iam.gserviceaccount.com), which reads the billing export."
+  type        = string
+}
