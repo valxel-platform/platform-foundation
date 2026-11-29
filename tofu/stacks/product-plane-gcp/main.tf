@@ -43,7 +43,9 @@ provider "helm" {
 
 # The connect template's accounts (deploy/gcp-connect, full mode), named the same in every project.
 locals {
-  service_accounts = { for k in ["nodes", "crossplane", "db-logins", "cert-manager", "external-secrets"] :
+  # observability and telemetry came later: a project connected before them needs connect re-run.
+  service_accounts = { for k in ["nodes", "crossplane", "db-logins", "cert-manager", "external-secrets",
+    "observability", "telemetry"] :
   replace(k, "-", "_") => "valxel-${k}@${var.project}.iam.gserviceaccount.com" }
 }
 

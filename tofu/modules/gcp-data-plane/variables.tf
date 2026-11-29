@@ -58,6 +58,8 @@ variable "service_accounts" {
     db_logins        = string
     cert_manager     = string
     external_secrets = string
+    observability    = string # reads logs, traces and metrics for OpenChoreo's observer
+    telemetry        = string # writes the products' traces and metrics
   })
 }
 
