@@ -77,3 +77,23 @@ variable "grafana_role_arn" {
   type        = string
   default     = ""
 }
+
+variable "span_retention_days" {
+  description = "How long aws/spans keeps the trace spans Transaction Search stores (X-Ray's own traces last 30 days)"
+  type        = number
+  default     = 30
+  validation {
+    condition     = contains([1, 3, 5, 7, 14, 30, 60, 90, 120, 150, 180, 365], var.span_retention_days)
+    error_message = "span_retention_days must be a CloudWatch Logs retention period: 1, 3, 5, 7, 14, 30, 60, 90, 120, 150, 180 or 365."
+  }
+}
+
+variable "span_indexing_percent" {
+  description = "Share of the spans that arrive that Transaction Search indexes as trace summaries. The collectors already sample, so 100 keeps every kept trace openable by id; lower it to save cost (1 is free)."
+  type        = number
+  default     = 100
+  validation {
+    condition     = var.span_indexing_percent > 0 && var.span_indexing_percent <= 100
+    error_message = "span_indexing_percent must be more than 0 and at most 100."
+  }
+}

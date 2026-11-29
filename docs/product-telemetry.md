@@ -50,6 +50,12 @@ Products can't point their telemetry elsewhere: the type sets it, not their conf
   (`tracingCollectorCustomizations.tailSampling.enabled: false`), so it doesn't drop parts of the
   traces the sampler kept.
 
+On AWS, CloudWatch Transaction Search is on in every account (`tofu/modules/account-baseline`,
+transaction-search.tf): X-Ray keeps the spans the collectors send in the `aws/spans` log group
+(30 days, `span_retention_days`) and indexes them as trace summaries (`span_indexing_percent`,
+default 100, since the collectors have already sampled), so any kept trace opens by its id. The
+Valxel SDLC links to it from `GET /api/traces/{id}` (its docs/operators.md).
+
 One W3C trace id runs from the browser to the agents, and every store keeps it. X-Ray writes it
 as `1-<first 8>-<other 24>`.
 
