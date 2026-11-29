@@ -3,22 +3,50 @@
 From an empty AWS management account to a product deployed in development. Each step is run
 once; after it, changes go through PRs.
 
-You need: the AWS CLI with SSO profiles for each account as it appears, OpenTofu 1.10 or later,
-kubectl, and admin rights in the GitHub organization `valxel-platform`.
+You need: the AWS CLI with an SSO profile for the management account, and one for each account as
+it appears; OpenTofu 1.10 or later; kubectl; and admin rights in the GitHub organization
+`valxel-platform`.
 
 ## 1. The organization
 
+From your laptop, signed in to the **management account** (the organization stack isn't in CI):
+
 ```bash
-scripts/bootstrap-state.sh org                      # with the management account's credentials
+aws sso login --profile <management>
+export AWS_PROFILE=<management>
+aws sts get-caller-identity                         # the management account's ID
+
+scripts/bootstrap-state.sh org                      # the state bucket, and backend.hcl
 cd tofu/live/org
 cp terraform.tfvars.example terraform.tfvars        # root emails: distribution lists you own
 tofu init -backend-config=backend.hcl && tofu apply
 ```
 
-This creates the OUs, the four accounts, the guardrail SCP, the tag policy, and hands GuardDuty
-and Security Hub to the security account. Set up IAM Identity Center (permission sets
+This creates the OUs (`security`, `platform`, `nonprod`, `prod` and `sandbox`), the accounts listed
+in `terraform.tfvars`, the guardrail SCP on every OU but `security`, the tag policy, and hands
+GuardDuty and Security Hub to the security account. The example lists the four accounts the
+platform needs; the three sandbox accounts (staging and the sandbox customer, docs/staging-runs.md)
+are commented out until you set staging up. Set up IAM Identity Center (permission sets
 `AdministratorAccess` and `ReadOnlyAccess`, assigned per account) by hand; it is not worth
 coding for a handful of people.
+
+`terraform.tfvars` and `backend.hcl` aren't in git: keep them somewhere safe (the team's password
+manager). `backend.hcl` can be written again any time by `scripts/bootstrap-state.sh org`, which
+finds the existing bucket.
+
+### Adding accounts later
+
+Run the same stack again, from the management account, with the **same** `terraform.tfvars` and the
+new accounts added to `accounts`. Before applying, read the plan: it should only add (the new
+accounts, and an OU or policy attachment if the code added one) and change or destroy nothing.
+
+If `terraform.tfvars` is lost, rebuild its `accounts` from
+`aws organizations list-accounts --query 'Accounts[].[Name,Email,Id]' --output table`: each
+existing account with its exact name, email and OU. An account missing from it isn't closed: the
+accounts are protected (`prevent_destroy`), so the plan stops with an error instead. A plan that
+wants to create accounts that already exist means the state is missing or new: stop and import
+them (`tofu import 'module.org.aws_organizations_account.account["tools"]' <account id>`) rather
+than apply.
 
 ## 2. Security
 
