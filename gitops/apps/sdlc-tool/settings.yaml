@@ -40,8 +40,8 @@ data:
   # (VALXEL_OIDC_SIGNING_KEY, VALXEL_OIDC_CLIENTS) are in sdlc-env.
   VALXEL_OIDC_ISSUER: "https://sdlc.${domain}/api/oidc"
   VALXEL_GRAFANA_URL: "https://grafana.${domain}"
-  # A product's MLflow on a plane, e.g. https://mlflow-{product}.{plane}.example.com ({product} in
-  # lower case): mlflow-<product>.<that plane's domain>. Empty: no MLflow links.
+  # A cluster's MLflow, e.g. https://mlflow.{cluster}.example.com: each product cluster's is at
+  # mlflow.<its domain> (docs/mlflow.md). Empty: no MLflow links.
   VALXEL_MLFLOW_URL: "${mlflow_url:=}"
   # Agent sessions in sandboxes of their own (gitops/apps/agent-sessions). Stays local
   # until a session has been watched end to end in a sandbox; then set kubernetes.
