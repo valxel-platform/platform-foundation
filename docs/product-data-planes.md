@@ -71,6 +71,11 @@ cloud's own stores, in the customer's project or subscription:
 | Adapters read as | `valxel-observability` | `valxel-observability` |
 | Collectors write as | `valxel-telemetry` (traces and metrics) | the connection string (traces), `valxel-telemetry` (metrics) |
 
+The observer has no gateway of its own: `observer.<plane domain>` is a route on the data plane's
+`gateway-default` in the same cluster (`gitops/openchoreo/observability-plane/route.yaml`), under its
+wildcard certificate, so a plane runs one load balancer, not two. The route carries the REST API and
+MCP (`/mcp`, streamable HTTP), with the chart's streaming timeouts (no request timeout, 24 hours idle).
+
 The products' sampler exports to the module's trace collector, whose own tail sampling is off: traces
 arrive already sampled a whole trace at a time. The stack keeps what the observability plane presents
 in the plane's own secret store (`valxel__<cluster>__openchoreo__clients` in Secret Manager, the
@@ -97,6 +102,8 @@ Then delegate the domain to `plane.name_servers` and register the plane
 
 - Applied to a real project or subscription: needs the GCP and Azure sandboxes (GATE 1, GATE 4).
 - AWS products' planes still go through `ProductCluster` files.
+- DNS records on Google Cloud and Azure planes: the stack makes the zone, but nothing writes the
+  gateway's records yet (`apps.<domain>`, `observer.<domain>`); AWS uses external-dns from the routes.
 - The observer's client at OpenChoreo's identity provider, one per plane: the tool doesn't register
   it yet, so `observer_client_secret` is empty and the observer can't resolve who a caller is until
   it's set.

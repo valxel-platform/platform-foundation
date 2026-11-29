@@ -24,9 +24,6 @@ patches:
         path: /spec/values/clusterAgent/planeID
         value: ${plane_id}
       - op: replace
-        path: /spec/values/gateway/infrastructure/annotations
-        value: { cloud.google.com/l4-rbs: enabled }
-      - op: replace
         path: /spec/values/observer/logsAdapter/url
         value: http://logs-adapter-gcp-cloudlogging:9098
       - op: replace

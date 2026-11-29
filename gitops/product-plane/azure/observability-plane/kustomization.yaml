@@ -26,9 +26,6 @@ patches:
         path: /spec/values/clusterAgent/planeID
         value: ${plane_id}
       - op: replace
-        path: /spec/values/gateway/infrastructure/annotations
-        value: {}
-      - op: replace
         path: /spec/values/observer/logsAdapter/url
         value: http://logs-adapter-azure-loganalytics:8080
       - op: replace
