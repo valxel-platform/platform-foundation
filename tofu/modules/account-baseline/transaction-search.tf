@@ -7,6 +7,8 @@
 resource "aws_cloudwatch_log_group" "spans" {
   name              = "aws/spans"
   retention_in_days = var.span_retention_days
+  kms_key_id        = aws_kms_key.platform.arn # its policy lets CloudWatch Logs use it (main.tf)
+  depends_on        = [aws_kms_key_policy.platform]
 }
 
 resource "aws_cloudwatch_log_resource_policy" "transaction_search" {
