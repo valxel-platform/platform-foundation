@@ -3,7 +3,7 @@ kind: Kustomization
 namespace: openchoreo-observability-plane   # also places the shared cluster-gateway-ca ConfigMap
 resources:
   - namespace.yaml
-  - certificate.yaml
   - secrets.yaml
   - release.yaml
+  - route.yaml
   - ../shared/cluster-gateway-ca

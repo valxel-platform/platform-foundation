@@ -1,0 +1,40 @@
+# The observer at https://observer.${domain}, through the data plane's gateway-default in this
+# cluster: its HTTPS listener (*.${domain}, certificate data-plane-tls) admits routes from any
+# namespace. One route carries the REST API and MCP (/mcp, streamable HTTP, stateless). On AWS,
+# external-dns publishes the name from this route.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: observer
+  namespace: openchoreo-observability-plane
+spec:
+  parentRefs:
+    - name: gateway-default
+      namespace: openchoreo-data-plane
+      sectionName: https
+  hostnames:
+    - observer.${domain}
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      backendRefs:
+        - name: observer
+          port: 8080
+---
+# What the chart's own policy sets (templates/observer/traffic-policy.yaml): MCP's responses stream,
+# so no request timeout and a long idle one.
+apiVersion: gateway.kgateway.dev/v1alpha1
+kind: TrafficPolicy
+metadata:
+  name: observer-mcp-timeout
+  namespace: openchoreo-observability-plane
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: observer
+  timeouts:
+    request: "0s"
+    streamIdle: "24h"
