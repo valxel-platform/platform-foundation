@@ -24,8 +24,9 @@ resource "aws_organizations_organization" "this" {
 
 locals {
   root = aws_organizations_organization.this.roots[0].id
-  # Organizational units: security tooling, the platform's own tools, and workloads by environment.
-  ous = ["security", "platform", "nonprod", "prod"]
+  # Organizational units: security tooling, the platform's own tools, workloads by environment, and
+  # the sandbox where a release proves itself before production (docs/staging-runs.md).
+  ous = ["security", "platform", "nonprod", "prod", "sandbox"]
 }
 
 resource "aws_organizations_organizational_unit" "ou" {
@@ -134,7 +135,7 @@ resource "aws_organizations_policy" "guardrails" {
 }
 
 resource "aws_organizations_policy_attachment" "workloads" {
-  for_each  = toset(["platform", "nonprod", "prod"])
+  for_each  = toset(["platform", "nonprod", "prod", "sandbox"])
   policy_id = aws_organizations_policy.guardrails.id
   target_id = aws_organizations_organizational_unit.ou[each.key].id
 }
