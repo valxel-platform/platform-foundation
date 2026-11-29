@@ -1,8 +1,11 @@
-# The SDLC tool's internal staging plane on Google Cloud (agentic-sdlc ADR 0010; tracker CP-109,
-# CP-114): where gate 1 is checked (the tool installs on GKE and passes strict mode), and a sandbox
-# "customer" project whose billing export the cost work reads (CP-114, phase 2).
+# The SDLC tool's internal staging plane on Google Cloud (agentic-sdlc ADR 0010; tracker CP-109): the
+# tool on GKE, where a release proves itself before production (docs/staging-runs.md). Up for a
+# release run only (scripts/staging.sh gcp up|down): between runs, by default, the cluster and the
+# file share are destroyed and the database is stopped; the network, keys, archives, identities and
+# DNS stay, so the next run is one apply and the database's logins carry over (var.mode).
 #
-# Not in apply.yml's matrix yet: applied by hand from a workstation, docs/gcp-staging.md.
+# What outlives the plane in the sandbox projects (GitHub's trust, the nightly checks' resources,
+# the billing export) is tofu/live/gcp-sandbox, applied once by hand.
 
 terraform {
   required_version = ">= 1.10"
@@ -25,43 +28,15 @@ module "plane" {
   name              = "valxel-staging"
   domain            = var.domain
   admin_cidrs       = var.admin_cidrs
-  database_ha       = false
   labels            = { "valxel-environment" = "staging" }
+  mode              = var.mode
   sandbox_max_nodes = 2
-}
 
-# The sandbox customer's billing data, made early: the export only collects from the day it is turned
-# on, and phase 2's cost checks need some history (CP-114).
-resource "google_kms_key_ring" "billing" {
-  project  = var.customer_project
-  name     = "valxel-billing"
-  location = "us"
-}
-
-resource "google_kms_crypto_key" "billing" {
-  name            = "billing-export"
-  key_ring        = google_kms_key_ring.billing.id
-  rotation_period = "7776000s"
-  lifecycle {
-    prevent_destroy = true
-  }
-}
-
-data "google_project" "customer" {
-  project_id = var.customer_project
-}
-
-resource "google_kms_crypto_key_iam_member" "bigquery" {
-  crypto_key_id = google_kms_crypto_key.billing.id
-  role          = "roles/cloudkms.cryptoKeyEncrypterDecrypter"
-  member        = "serviceAccount:bq-${data.google_project.customer.number}@bigquery-encryption.iam.gserviceaccount.com"
-}
-
-module "billing_export" {
-  source     = "../../modules/gcp-billing-export"
-  project    = var.customer_project
-  location   = "US"
-  kms_key    = google_kms_crypto_key.billing.id
-  readers    = ["serviceAccount:${module.plane.tool_service_account}"]
-  depends_on = [google_kms_crypto_key_iam_member.bigquery]
+  # Staging sizes (docs/staging-runs.md, cost): one zone, two system nodes, no HA, no deletion
+  # protection. Archives keep test records for a day, not six years.
+  zonal               = true
+  system_nodes        = 2
+  database_ha         = false
+  deletion_protection = false
+  retention_days      = 1
 }

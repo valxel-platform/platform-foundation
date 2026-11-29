@@ -2,29 +2,36 @@
 
 Internal. How the SDLC tool's staging plane on Google Cloud is brought up, and how gate 1 is checked:
 **the tool installs on GKE and passes strict mode.** The stack is `tofu/live/gcp-staging`, built
-from `tofu/modules/gcp` (the plane) and `tofu/modules/gcp-billing-export` (the sandbox customer's
-cost data). It isn't in apply.yml's matrix yet: it is applied by hand until the GCP plane has its own
-CI identity.
+from `tofu/modules/gcp`, with staging's sizes (one zone, two system nodes). The sandbox projects'
+side (GitHub's trust, the nightly checks' resources, the sandbox customer's billing export) is
+`tofu/live/gcp-sandbox`. Apply both by hand the first time; afterwards the plane comes up for a
+release run and goes down after it with `scripts/staging.sh` (docs/staging-runs.md).
 
 ## Before you start
 
-- Two projects under the Valxel organization, both on the staging billing account with a budget alert:
-  - the **staging project** for the plane;
-  - the **sandbox customer project**, standing in for a customer in phase 2.
-- `gcloud`, `tofu` 1.13, `kubectl` and `helm`, and Owner on both projects for the first apply.
+- Three projects in the Valxel organization's `valxel-sandbox` folder, on the staging billing
+  account with a budget alert: the **staging project** for the plane, and the **sandbox
+  non-production** and **sandbox production** projects, standing in for a customer.
+- `gcloud`, `tofu` 1.13, `kubectl` and `helm`, and Owner on the three projects for the first apply.
 - A GCS bucket for state, versioned, in the staging project.
 
 ## 1. Apply the stack
 
 ```sh
 cd tofu/live/gcp-staging
-cp terraform.tfvars.example terraform.tfvars   # fill in the projects, domain and admin ranges
+cp terraform.tfvars.example terraform.tfvars   # fill in the project, domain and admin ranges
 tofu init -backend-config="bucket=<state bucket>" -backend-config="prefix=gcp-staging"
+tofu plan -out plan && tofu apply plan
+
+cd ../gcp-sandbox
+cp terraform.tfvars.example terraform.tfvars   # the three projects; the IDs are filled in
+tofu init -backend-config="bucket=<state bucket>" -backend-config="prefix=gcp-sandbox"
 tofu plan -out plan && tofu apply plan
 ```
 
 The first apply takes about 30 minutes, mostly the cluster and Cloud SQL. Delegate the domain to
-`plane.name_servers`.
+`plane.name_servers`. Then set the repository variables `gcp-sandbox` prints
+(docs/staging-runs.md, setting it up).
 
 ## 2. Import the GitHub Apps' keys into Cloud KMS
 
@@ -66,7 +73,7 @@ Values from `tofu output -json plane`, plus the staging overlay:
 
 Google has no API for it. A billing account administrator opens Billing, then Billing export, then
 BigQuery export, and turns on **Standard usage cost** and **Detailed usage cost** into the dataset in
-`billing_dataset`. Data collects from that day, and the first rows take up to a day. Do this
+`gcp-sandbox`'s `agentic_sdlc_variables.GCP_BILLING_DATASET`. Data collects from that day, and the first rows take up to a day. Do this
 early: phase 2's cost checks (gate 2, Feb 5) need some history.
 
 ## 6. Gate 1: strict mode

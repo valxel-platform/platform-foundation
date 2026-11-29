@@ -19,10 +19,10 @@ resource "azurerm_user_assigned_identity" "workloads" {
 }
 
 resource "azurerm_federated_identity_credential" "workloads" {
-  for_each                  = local.accounts
+  for_each                  = var.mode == "down" ? {} : local.accounts
   name                      = "${var.namespace}-${each.value.ksa}"
   user_assigned_identity_id = azurerm_user_assigned_identity.workloads[each.key].id
-  issuer                    = azurerm_kubernetes_cluster.plane.oidc_issuer_url
+  issuer                    = azurerm_kubernetes_cluster.plane[0].oidc_issuer_url
   subject                   = "system:serviceaccount:${var.namespace}:${each.value.ksa}"
   audience                  = ["api://AzureADTokenExchange"]
 }

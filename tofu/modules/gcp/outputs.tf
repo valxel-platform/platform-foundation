@@ -1,10 +1,10 @@
 output "cluster" {
   description = "The GKE cluster: name, location and endpoint."
-  value = {
-    name     = google_container_cluster.plane.name
-    location = google_container_cluster.plane.location
-    endpoint = google_container_cluster.plane.endpoint
-  }
+  value = var.mode != "down" ? {
+    name     = one(google_container_cluster.plane[*].name)
+    location = one(google_container_cluster.plane[*].location)
+    endpoint = one(google_container_cluster.plane[*].endpoint)
+  } : null
 }
 
 output "database" {
@@ -22,10 +22,10 @@ output "network" {
 
 output "filestore" {
   description = "The artifacts share: address and share name."
-  value = {
-    ip    = google_filestore_instance.artifacts.networks[0].ip_addresses[0]
-    share = google_filestore_instance.artifacts.file_shares[0].name
-  }
+  value = var.mode != "down" ? {
+    ip    = one(google_filestore_instance.artifacts[*].networks[0].ip_addresses[0])
+    share = one(google_filestore_instance.artifacts[*].file_shares[0].name)
+  } : null
 }
 
 output "name_servers" {

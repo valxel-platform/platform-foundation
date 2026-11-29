@@ -63,10 +63,6 @@ resource "azurerm_postgresql_flexible_server" "plane" {
     }
   }
 
-  lifecycle {
-    prevent_destroy = true
-  }
-
   depends_on = [azurerm_private_dns_zone_virtual_network_link.zones, azurerm_role_assignment.database_key]
 }
 
@@ -97,4 +93,14 @@ resource "azurerm_postgresql_flexible_server_database" "dbs" {
   server_id = azurerm_postgresql_flexible_server.plane.id
   charset   = "UTF8"
   collation = "en_US.utf8"
+}
+
+# What prevent_destroy did, as a lock a staging plane can do without. A staging plane keeps its
+# database between runs too (stopped: scripts/staging.sh), so its logins and secrets carry over.
+resource "azurerm_management_lock" "database" {
+  count      = var.deletion_protection ? 1 : 0
+  name       = "${var.name}-database"
+  scope      = azurerm_postgresql_flexible_server.plane.id
+  lock_level = "CanNotDelete"
+  notes      = "The tool's records. Lift this lock on purpose (var.deletion_protection) before deleting."
 }

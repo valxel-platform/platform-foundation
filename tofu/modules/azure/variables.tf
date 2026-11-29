@@ -132,3 +132,35 @@ variable "log_retention_days" {
     error_message = "Log Analytics keeps 30 to 730 days."
   }
 }
+
+variable "mode" {
+  description = "up or idle: everything exists (idle is the cluster and the database stopped, by scripts/staging.sh: Azure has no switch for it here). down: the NAT gateway, the cluster and the file share are gone; the database (stopped), network, Key Vaults, archives, identities, DNS and the egress address stay. A production plane stays up."
+  type        = string
+  default     = "up"
+  validation {
+    condition     = contains(["up", "idle", "down"], var.mode)
+    error_message = "up, idle or down."
+  }
+}
+
+variable "sku_tier" {
+  description = "AKS tier: Standard (uptime SLA, about $73 a month) or Free (staging)."
+  type        = string
+  default     = "Standard"
+  validation {
+    condition     = contains(["Free", "Standard"], var.sku_tier)
+    error_message = "Free or Standard."
+  }
+}
+
+variable "files_quota_gb" {
+  description = "The artifacts share's provisioned size (premium Files bills on it; 100 is the minimum)."
+  type        = number
+  default     = 1024
+}
+
+variable "deletion_protection" {
+  description = "A delete lock on the database. Off for staging, whose plane is rebuilt around it."
+  type        = bool
+  default     = true
+}

@@ -19,12 +19,14 @@ resource "azurerm_role_assignment" "cluster_network" {
 }
 
 resource "azurerm_kubernetes_cluster" "plane" {
+  #checkov:skip=CKV_AZURE_170:Staging runs on the Free tier (no uptime SLA, no fee); var.sku_tier is Standard everywhere else
+  count               = local.run
   name                = var.name
   location            = var.location
   resource_group_name = azurerm_resource_group.plane.name
   dns_prefix          = var.name
   kubernetes_version  = var.kubernetes_version
-  sku_tier            = "Standard"
+  sku_tier            = var.sku_tier
   tags                = local.tags
 
   automatic_upgrade_channel = "stable"
@@ -106,8 +108,9 @@ resource "azurerm_kubernetes_cluster" "plane" {
 # Agent sessions run in Kata VMs (Pod Sandboxing): each pod has its own kernel. Tainted, so only
 # the sessions' SandboxTemplate (which tolerates it) lands here.
 resource "azurerm_kubernetes_cluster_node_pool" "sandbox" {
+  count                   = local.run
   name                    = "sandbox"
-  kubernetes_cluster_id   = azurerm_kubernetes_cluster.plane.id
+  kubernetes_cluster_id   = azurerm_kubernetes_cluster.plane[0].id
   vm_size                 = var.sandbox_vm_size
   vnet_subnet_id          = azurerm_subnet.nodes.id
   os_sku                  = "AzureLinux"

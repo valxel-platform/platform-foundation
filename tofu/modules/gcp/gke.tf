@@ -1,7 +1,8 @@
 resource "google_container_cluster" "plane" {
+  count    = local.run
   project  = var.project
   name     = var.name
-  location = var.region
+  location = local.location
 
   network         = google_compute_network.plane.id
   subnetwork      = google_compute_subnetwork.nodes.id
@@ -73,7 +74,7 @@ resource "google_container_cluster" "plane" {
   }
   remove_default_node_pool = true
   initial_node_count       = 1
-  deletion_protection      = true
+  deletion_protection      = var.deletion_protection
 
   depends_on = [google_kms_crypto_key_iam_member.gke_secrets]
 }
@@ -93,11 +94,12 @@ resource "google_project_iam_member" "nodes" {
 }
 
 resource "google_container_node_pool" "system" {
+  count      = local.run
   project    = var.project
   name       = "system"
-  location   = var.region
-  cluster    = google_container_cluster.plane.name
-  node_count = 1
+  location   = local.location
+  cluster    = google_container_cluster.plane[0].name
+  node_count = var.mode == "up" ? var.system_nodes : 0
   management {
     auto_repair  = true
     auto_upgrade = true
@@ -121,10 +123,11 @@ resource "google_container_node_pool" "system" {
 # Agent sessions run here only: GKE Sandbox (gVisor), tainted so nothing else lands on it. GKE makes
 # the RuntimeClass `gvisor`, the chart's default (sessions.runtimeClassName).
 resource "google_container_node_pool" "sandbox" {
+  count    = local.run
   project  = var.project
   name     = "sandbox"
-  location = var.region
-  cluster  = google_container_cluster.plane.name
+  location = local.location
+  cluster  = google_container_cluster.plane[0].name
   autoscaling {
     min_node_count = 0
     max_node_count = var.sandbox_max_nodes

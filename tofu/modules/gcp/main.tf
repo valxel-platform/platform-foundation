@@ -23,7 +23,9 @@ terraform {
 }
 
 locals {
-  labels = merge(var.labels, { "valxel-managed-by" = "platform-foundation", "valxel-plane" = var.name })
+  run      = var.mode == "down" ? 0 : 1
+  location = var.zonal ? "${var.region}-a" : var.region
+  labels   = merge(var.labels, { "valxel-managed-by" = "platform-foundation", "valxel-plane" = var.name })
   apis = [
     "compute.googleapis.com", "container.googleapis.com", "sqladmin.googleapis.com",
     "servicenetworking.googleapis.com", "cloudkms.googleapis.com", "secretmanager.googleapis.com",

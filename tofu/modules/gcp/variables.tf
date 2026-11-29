@@ -120,3 +120,31 @@ variable "log_retention_days" {
     error_message = "Cloud Logging keeps 1 to 3650 days."
   }
 }
+
+variable "mode" {
+  description = "up: everything runs. idle: the cluster stays with no nodes. down: the cluster and the file share are gone; the database, keys, archives, identities, network and DNS stay. (scripts/staging.sh stops the database in both.) scripts/staging.sh sets it for a staging plane; a production plane stays up."
+  type        = string
+  default     = "up"
+  validation {
+    condition     = contains(["up", "idle", "down"], var.mode)
+    error_message = "up, idle or down."
+  }
+}
+
+variable "zonal" {
+  description = "One zone (<region>-a) instead of the region: no zone-outage tolerance, but GKE's free-tier credit covers a zonal cluster's fee. Staging only."
+  type        = bool
+  default     = false
+}
+
+variable "system_nodes" {
+  description = "Nodes in the system pool, per zone."
+  type        = number
+  default     = 1
+}
+
+variable "deletion_protection" {
+  description = "Refuse to destroy the cluster and the database. Off for staging, whose cluster is destroyed after each run."
+  type        = bool
+  default     = true
+}

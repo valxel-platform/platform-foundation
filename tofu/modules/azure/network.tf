@@ -60,7 +60,8 @@ resource "azurerm_subnet_network_security_group_association" "subnets" {
   network_security_group_id = azurerm_network_security_group.subnets[each.key].id
 }
 
-# Egress through a NAT gateway with a fixed address (customers can allowlist it).
+# Egress through a NAT gateway with a fixed address (customers can allowlist it). The address
+# outlives a staging run; the gateway, billed by the hour, goes with the cluster (var.mode down).
 resource "azurerm_public_ip" "egress" {
   name                = "${var.name}-egress"
   location            = var.location
@@ -72,6 +73,7 @@ resource "azurerm_public_ip" "egress" {
 }
 
 resource "azurerm_nat_gateway" "egress" {
+  count               = local.run
   name                = var.name
   location            = var.location
   resource_group_name = azurerm_resource_group.plane.name
@@ -80,13 +82,15 @@ resource "azurerm_nat_gateway" "egress" {
 }
 
 resource "azurerm_nat_gateway_public_ip_association" "egress" {
-  nat_gateway_id       = azurerm_nat_gateway.egress.id
+  count                = local.run
+  nat_gateway_id       = azurerm_nat_gateway.egress[0].id
   public_ip_address_id = azurerm_public_ip.egress.id
 }
 
 resource "azurerm_subnet_nat_gateway_association" "nodes" {
+  count          = local.run
   subnet_id      = azurerm_subnet.nodes.id
-  nat_gateway_id = azurerm_nat_gateway.egress.id
+  nat_gateway_id = azurerm_nat_gateway.egress[0].id
 }
 
 # Private DNS zones, linked to the VNet: the plane's PostgreSQL, Key Vault and files, and the

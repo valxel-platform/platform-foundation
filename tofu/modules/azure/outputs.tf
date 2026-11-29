@@ -1,10 +1,10 @@
 output "cluster" {
   description = "The AKS cluster: name, resource group and OIDC issuer."
-  value = {
-    name           = azurerm_kubernetes_cluster.plane.name
+  value = var.mode != "down" ? {
+    name           = one(azurerm_kubernetes_cluster.plane[*].name)
     resource_group = azurerm_resource_group.plane.name
-    oidc_issuer    = azurerm_kubernetes_cluster.plane.oidc_issuer_url
-  }
+    oidc_issuer    = one(azurerm_kubernetes_cluster.plane[*].oidc_issuer_url)
+  } : null
 }
 
 output "database" {
@@ -14,11 +14,11 @@ output "database" {
 
 output "files" {
   description = "The artifacts share: storage account, share and NFS path (<account>.file.core.windows.net:/<account>/artifacts)."
-  value = {
-    account = azurerm_storage_account.files.name
-    share   = azurerm_storage_share.artifacts.name
-    path    = "${azurerm_storage_account.files.name}.file.core.windows.net:/${azurerm_storage_account.files.name}/${azurerm_storage_share.artifacts.name}"
-  }
+  value = var.mode != "down" ? {
+    account = one(azurerm_storage_account.files[*].name)
+    share   = one(azurerm_storage_share.artifacts[*].name)
+    path    = "${one(azurerm_storage_account.files[*].name)}.file.core.windows.net:/${one(azurerm_storage_account.files[*].name)}/artifacts"
+  } : null
 }
 
 output "egress_ip" {
@@ -55,7 +55,7 @@ output "helm_values" {
       region           = var.location
       subscription     = data.azurerm_client_config.current.subscription_id
       keyVault         = trimsuffix(azurerm_key_vault.vaults["tool"].vault_uri, "/")
-      federationIssuer = azurerm_kubernetes_cluster.plane.oidc_issuer_url
+      federationIssuer = one(azurerm_kubernetes_cluster.plane[*].oidc_issuer_url)
     }
     archives = {
       checkpointBucket   = "${local.blob}/checkpoints"
@@ -79,7 +79,7 @@ output "data_plane" {
     location                = var.location
     keyVaultKeyId           = azurerm_key_vault_key.keys["products"].versionless_id
     cmkIdentityId           = azurerm_user_assigned_identity.products_cmk.id
-    oidcIssuer              = azurerm_kubernetes_cluster.plane.oidc_issuer_url
+    oidcIssuer              = one(azurerm_kubernetes_cluster.plane[*].oidc_issuer_url)
     privateEndpointSubnetId = azurerm_subnet.endpoints.id
     privateDnsZones         = { for k in ["cosmos", "blob", "eventhub"] : k => azurerm_private_dns_zone.zones[k].id }
     postgresSubnetId        = azurerm_subnet.postgres.id

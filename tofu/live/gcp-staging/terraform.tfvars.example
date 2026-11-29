@@ -1,8 +1,7 @@
-# The internal staging plane on Google Cloud (docs/gcp-staging.md).
-project          = "<staging project id>"
-region           = "us-central1"
-domain           = "sdlc.staging-gcp.valxel.dev"
-customer_project = "<sandbox customer project id>"
+# The internal staging plane on Google Cloud (docs/gcp-staging.md). scripts/staging.sh sets mode.
+project = "<staging project id>"
+region  = "us-central1"
+domain  = "sdlc.staging-gcp.valxel.dev"
 admin_cidrs = {
   office = "<office egress range>/32"
 }

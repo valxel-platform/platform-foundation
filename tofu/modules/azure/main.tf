@@ -30,6 +30,7 @@ terraform {
 data "azurerm_client_config" "current" {}
 
 locals {
+  run  = var.mode == "down" ? 0 : 1
   tags = merge(var.tags, { "valxel:managed-by" = "platform-foundation", "valxel:plane" = var.name })
   # Globally unique names (Key Vault, storage) take a short hash of the subscription and name.
   suffix = substr(sha256("${data.azurerm_client_config.current.subscription_id}/${var.name}"), 0, 6)

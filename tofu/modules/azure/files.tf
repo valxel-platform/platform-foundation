@@ -3,6 +3,7 @@
 # own; the share is reachable only inside the VNet. Mount it with a static PersistentVolume (Azure
 # Files CSI, protocol nfs: docs/azure-staging.md).
 resource "azurerm_storage_account" "files" {
+  count                             = local.run
   name                              = "${substr(local.short, 0, 12)}file${local.suffix}"
   location                          = var.location
   resource_group_name               = azurerm_resource_group.plane.name
@@ -41,13 +42,15 @@ resource "azurerm_storage_account" "files" {
 }
 
 resource "azurerm_storage_share" "artifacts" {
+  count              = local.run
   name               = "artifacts"
-  storage_account_id = azurerm_storage_account.files.id
-  quota              = 1024
+  storage_account_id = azurerm_storage_account.files[0].id
+  quota              = var.files_quota_gb
   enabled_protocol   = "NFS"
 }
 
 resource "azurerm_private_endpoint" "files" {
+  count               = local.run
   name                = "${var.name}-files"
   location            = var.location
   resource_group_name = azurerm_resource_group.plane.name
@@ -55,7 +58,7 @@ resource "azurerm_private_endpoint" "files" {
   tags                = local.tags
   private_service_connection {
     name                           = "file"
-    private_connection_resource_id = azurerm_storage_account.files.id
+    private_connection_resource_id = azurerm_storage_account.files[0].id
     subresource_names              = ["file"]
     is_manual_connection           = false
   }
