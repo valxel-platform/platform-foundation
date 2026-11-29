@@ -68,6 +68,7 @@ resource "random_password" "alert_webhook" {
 }
 
 resource "azurerm_key_vault_secret" "openchoreo_clients" {
+  #checkov:skip=CKV_AZURE_41:Written by each apply of the plane and read by External Secrets; an expiry would stop the sync of a value nothing rotates on a date
   name         = "valxel--${azurerm_kubernetes_cluster.plane.name}--openchoreo--clients"
   key_vault_id = azurerm_key_vault.plane.id
   content_type = "application/json"
@@ -78,6 +79,7 @@ resource "azurerm_key_vault_secret" "openchoreo_clients" {
 }
 
 resource "azurerm_key_vault_secret" "appinsights" {
+  #checkov:skip=CKV_AZURE_41:Application Insights' connection string, written by each apply; it has no lifetime to expire
   name         = "valxel--${azurerm_kubernetes_cluster.plane.name}--appinsights"
   key_vault_id = azurerm_key_vault.plane.id
   content_type = "text/plain"
