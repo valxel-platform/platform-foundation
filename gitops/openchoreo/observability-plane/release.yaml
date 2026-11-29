@@ -46,16 +46,20 @@ spec:
     clusterAgent:
       serverUrl: wss://cluster-gateway.${control_plane_domain}/ws
       planeID: ${env}
+    # No gateway of its own: the observer is reached through the data plane's gateway-default in
+    # the same cluster (route.yaml), with its wildcard certificate, so the plane needs no second
+    # load balancer, Envoy or certificate. That also drops the chart's own route and timeout policy;
+    # route.yaml carries both.
     gateway:
-      infrastructure:
-        annotations:
-          service.beta.kubernetes.io/aws-load-balancer-type: nlb
-          service.beta.kubernetes.io/aws-load-balancer-scheme: internet-facing
-      tls:
-        enabled: true
-        hostname: observer.${domain}
-        certificateRefs:
-          - name: observer-tls
+      enabled: false
+    # The chart admits only this namespace's pods; the observer's callers now arrive through the
+    # data plane gateway's proxy, which runs in openchoreo-data-plane.
+    networkPolicy:
+      additionalIngress:
+        - from:
+            - namespaceSelector:
+                matchLabels:
+                  kubernetes.io/metadata.name: openchoreo-data-plane
 ---
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
