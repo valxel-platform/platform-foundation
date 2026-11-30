@@ -82,10 +82,18 @@ managed identity with one federated credential per subject.
 1. Create the accounts (the architecture doc's setup list): on Google Cloud a `valxel-sandbox`
    folder with the staging and two sandbox projects; on Azure a `valxel-sandbox` management group
    with three subscriptions; a budget alert on each.
-   On Google Cloud, steps 2 to 4 are one script, from your laptop or Cloud Shell, once the three
-   projects exist: `scripts/bootstrap-gcp-sandbox.sh --suffix <suffix>` (`--help` for the options).
-   It checks your sign-ins, makes the state bucket, writes the settings files, applies both stacks
-   (showing each plan and asking first) and saves the Actions secrets.
+   Steps 2 to 4 are one script per cloud, from your laptop. Each checks your sign-ins, writes the
+   settings files, applies its stacks (showing each plan and asking first) and saves the Actions
+   secrets; `--help` for the options:
+   - Google Cloud, once the three projects exist: `scripts/bootstrap-gcp-sandbox.sh --suffix <suffix>`
+     (it also makes the state bucket)
+   - Azure, once the three subscriptions exist: `scripts/bootstrap-azure-sandbox.sh --budget-email <address>`
+     (it also makes the management group, the admin group, the budgets and the state storage, and
+     registers the resource providers)
+   - AWS, once `tofu/live/org` has made the sandbox OU's accounts:
+     `scripts/bootstrap-aws-sandbox.sh --budget-email <address> [--sso-user <name>]` (the nightly
+     checks' role and resources, the budget, and Identity Center access; staging itself comes with
+     `tofu/live/aws-staging`, CP-133)
 2. Apply each sandbox stack by hand, with Owner on its accounts:
    `tofu/live/gcp-sandbox`, `tofu/live/azure-sandbox` (copy `terraform.tfvars.example`).
 3. Apply each staging stack by hand the first time (docs/gcp-staging.md, docs/azure-staging.md):
