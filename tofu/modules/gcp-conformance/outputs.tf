@@ -6,3 +6,8 @@ output "variables" {
     GCP_CONFORMANCE_KEY    = "${google_kms_crypto_key.signing.id}/cryptoKeyVersions/1"
   }
 }
+
+output "apis_ready" {
+  description = "Done once the project's APIs answer: depend on it for anything else in the project."
+  value       = time_sleep.apis.id
+}
