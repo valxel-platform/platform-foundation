@@ -95,13 +95,13 @@ module "database" {
     aws    = aws
     aws.dr = aws.dr
   }
-  name                      = "valxel-${var.env}-${each.key}"
-  database                  = each.value.database
-  instance_class            = each.value.instance_class
-  multi_az                  = var.production
-  backup_days               = var.production ? 14 : 7
-  vpc_id                    = module.network.vpc_id
-  subnet_group              = module.network.database_subnet_group
+  name           = "valxel-${var.env}-${each.key}"
+  database       = each.value.database
+  instance_class = each.value.instance_class
+  multi_az       = var.production
+  backup_days    = var.production ? 14 : 7
+  vpc_id         = module.network.vpc_id
+  subnet_group   = module.network.database_subnet_group
   # One output, not the whole module: the cluster's settings include the databases' endpoints.
   client_security_group_ids = compact([try(module.cluster[0].node_security_group_id, "")])
   kms_key_arn               = module.baseline.platform_kms_key_arn
