@@ -49,6 +49,14 @@ module "github" {
   }
 }
 
+# Cloud Asset Inventory bills its quota to the caller's own project, the staging project where
+# gh-nightly lives, so the nightly inventory check needs the API on there too.
+resource "google_project_service" "staging_cloudasset" {
+  project            = var.staging_project
+  service            = "cloudasset.googleapis.com"
+  disable_on_destroy = false
+}
+
 resource "google_project_iam_member" "release_staging" {
   project = var.staging_project
   role    = "roles/owner"
