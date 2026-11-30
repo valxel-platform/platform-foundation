@@ -1,5 +1,5 @@
 variable "subjects" {
-  description = "GitHub token subjects that may assume the nightly role, e.g. repo:valxel-platform/agentic-sdlc:ref:refs/heads/main."
+  description = "GitHub token subjects that may assume the nightly role, e.g. repo:valxel-platform@<org id>/agentic-sdlc@<repo id>:ref:refs/heads/main."
   type        = list(string)
 }
 

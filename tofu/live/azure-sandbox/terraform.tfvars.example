@@ -5,3 +5,12 @@ sandbox_subscriptions = {
   prod    = "00000000-0000-0000-0000-000000000000"
 }
 location = "eastus2"
+
+# The GitHub organization's and repositories' numeric IDs (gh api orgs/<org> --jq .id; gh api
+# repos/<org>/<repo> --jq .id), for the subjects GitHub's tokens carry. github_subject_ids = false
+# if the organization doesn't use immutable subject claims.
+github_owner_id = "000000000"
+repository_ids = {
+  agentic-sdlc        = "000000000"
+  platform-foundation = "000000000"
+}

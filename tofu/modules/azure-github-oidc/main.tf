@@ -1,6 +1,6 @@
 # GitHub Actions signs in to Azure without a secret (docs/staging-runs.md): each identity here is a
 # user-assigned managed identity with a federated credential per token subject it accepts, e.g.
-# repo:valxel-platform/agentic-sdlc:ref:refs/heads/main. Entra ID checks GitHub's signature, the
+# repo:valxel-platform@<org id>/agentic-sdlc@<repo id>:ref:refs/heads/main. Entra ID checks GitHub's signature, the
 # issuer, the audience and the exact subject before it issues a token.
 
 terraform {

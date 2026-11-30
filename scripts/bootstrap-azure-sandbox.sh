@@ -206,6 +206,11 @@ sandbox_subscriptions = {
   prod    = "$sub_prod"
 }
 location = "$location"
+github_owner_id = "$(gh api "orgs/$org" --jq .id)"
+repository_ids = {
+  agentic-sdlc        = "$(gh api "repos/$org/agentic-sdlc" --jq .id)"
+  platform-foundation = "$(gh api "repos/$org/platform-foundation" --jq .id)"
+}
 EOF
   say "wrote tofu/live/azure-sandbox/terraform.tfvars"
 else

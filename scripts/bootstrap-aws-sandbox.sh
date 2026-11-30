@@ -127,6 +127,11 @@ region             = "$region"
 github_org         = "$org"
 budget_email       = "$budget_email"
 monthly_budget_usd = $budget
+github_owner_id = "$(gh api "orgs/$org" --jq .id)"
+repository_ids = {
+  agentic-sdlc        = "$(gh api "repos/$org/agentic-sdlc" --jq .id)"
+  platform-foundation = "$(gh api "repos/$org/platform-foundation" --jq .id)"
+}
 EOF
   )
   say "wrote tofu/live/aws-sandbox/terraform.tfvars"

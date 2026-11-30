@@ -2,8 +2,9 @@
 # for each job naming its repository, branch or environment and workflow; this pool's provider
 # accepts tokens from the organization's listed repositories only, and each service account here
 # may be impersonated only by a token with one of its exact subjects, e.g.
-# repo:valxel-platform/agentic-sdlc:ref:refs/heads/main or
-# repo:valxel-platform/platform-foundation:environment:staging.
+# repo:valxel-platform@<org id>/agentic-sdlc@<repo id>:ref:refs/heads/main or
+# repo:valxel-platform@<org id>/platform-foundation@<repo id>:environment:staging (the organization
+# uses GitHub's immutable subject claims; the stacks build these).
 
 terraform {
   required_version = ">= 1.10"

@@ -31,6 +31,10 @@ provider "azurerm" {
 }
 
 locals {
+  # GitHub's token subject for each repository: repo:<org>@<org id>/<repo>@<repo id> when the
+  # organization uses immutable subject claims (var.github_subject_ids), else repo:<org>/<repo>.
+  repo = { for name, id in var.repository_ids : name => (var.github_subject_ids ?
+  "repo:${local.org}@${var.github_owner_id}/${name}@${id}" : "repo:${local.org}/${name}") }
   org  = "valxel-platform"
   tags = { "valxel:managed-by" = "platform-foundation", "valxel:stack" = "azure-sandbox" }
 }
@@ -49,11 +53,11 @@ module "github" {
   identities = {
     nightly = {
       description = "agentic-sdlc's nightly cloud checks"
-      subjects    = ["repo:${local.org}/agentic-sdlc:ref:refs/heads/main"]
+      subjects    = ["${local.repo["agentic-sdlc"]}:ref:refs/heads/main"]
     }
     release = {
       description = "platform-foundation's staging release runs"
-      subjects    = ["repo:${local.org}/platform-foundation:environment:staging"]
+      subjects    = ["${local.repo["platform-foundation"]}:environment:staging"]
     }
   }
 }
