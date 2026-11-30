@@ -26,7 +26,7 @@ jobs:
       cancel-in-progress: false
     env:
       LIFECYCLE: ${{ vars.STAGING_LIFECYCLE || 'teardown' }}
-      CONFIGURED: ${{ matrix.cloud == 'gcp' && vars.GCP_RELEASE_SERVICE_ACCOUNT || vars.AZURE_RELEASE_CLIENT_ID }}
+      CONFIGURED: ${{ matrix.cloud == 'gcp' && secrets.GCP_RELEASE_SERVICE_ACCOUNT || secrets.AZURE_RELEASE_CLIENT_ID }}
     steps:
       - if: env.CONFIGURED == ''
         run: 'echo "::notice::${{ matrix.cloud }} staging is not set up yet (docs/staging-runs.md), nothing to sweep"'
@@ -40,23 +40,23 @@ jobs:
       - if: env.CONFIGURED != '' && matrix.cloud == 'gcp'
         uses: google-github-actions/auth@v2
         with:
-          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
-          service_account: ${{ vars.GCP_RELEASE_SERVICE_ACCOUNT }}
+          workload_identity_provider: ${{ secrets.GCP_WIF_PROVIDER }}
+          service_account: ${{ secrets.GCP_RELEASE_SERVICE_ACCOUNT }}
       - if: env.CONFIGURED != '' && matrix.cloud == 'azure'
         uses: azure/login@v2
         with:
-          client-id: ${{ vars.AZURE_RELEASE_CLIENT_ID }}
-          tenant-id: ${{ vars.AZURE_TENANT_ID }}
-          subscription-id: ${{ vars.AZURE_STAGING_SUBSCRIPTION }}
+          client-id: ${{ secrets.AZURE_RELEASE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_STAGING_SUBSCRIPTION }}
       - if: env.CONFIGURED != ''
         name: Down and enforce
         env:
           TFVARS_TEXT: ${{ matrix.cloud == 'gcp' && secrets.STAGING_GCP_TFVARS || secrets.STAGING_AZURE_TFVARS }}
           BACKEND_TEXT: ${{ matrix.cloud == 'gcp' && secrets.STAGING_GCP_BACKEND || secrets.STAGING_AZURE_BACKEND }}
           ARM_USE_OIDC: "true"
-          ARM_CLIENT_ID: ${{ vars.AZURE_RELEASE_CLIENT_ID }}
-          ARM_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
-          ARM_SUBSCRIPTION_ID: ${{ vars.AZURE_STAGING_SUBSCRIPTION }}
+          ARM_CLIENT_ID: ${{ secrets.AZURE_RELEASE_CLIENT_ID }}
+          ARM_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+          ARM_SUBSCRIPTION_ID: ${{ secrets.AZURE_STAGING_SUBSCRIPTION }}
         run: |
           umask 077
           printf '%s\n' "$TFVARS_TEXT" > "$RUNNER_TEMP/staging.tfvars"

@@ -30,7 +30,7 @@ tofu plan -out plan && tofu apply plan
 ```
 
 The first apply takes about 30 minutes, mostly the cluster and Cloud SQL. Delegate the domain to
-`plane.name_servers`. Then set the repository variables `gcp-sandbox` prints
+`plane.name_servers`. Then save the Actions secrets `gcp-sandbox` prints
 (docs/staging-runs.md, setting it up).
 
 ## 2. Import the GitHub Apps' keys into Cloud KMS
@@ -73,7 +73,7 @@ Values from `tofu output -json plane`, plus the staging overlay:
 
 Google has no API for it. A billing account administrator opens Billing, then Billing export, then
 BigQuery export, and turns on **Standard usage cost** and **Detailed usage cost** into the dataset in
-`gcp-sandbox`'s `agentic_sdlc_variables.GCP_BILLING_DATASET`. Data collects from that day, and the first rows take up to a day. Do this
+`gcp-sandbox`'s `agentic_sdlc_secrets.GCP_BILLING_DATASET`. Data collects from that day, and the first rows take up to a day. Do this
 early: phase 2's cost checks (gate 2, Feb 5) need some history.
 
 ## 6. Gate 1: strict mode

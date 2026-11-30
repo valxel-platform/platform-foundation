@@ -84,7 +84,8 @@ the running one runs it from there: it needs only the standard library and the i
 | The PR check reads the report as | `valxel-foundation-plan` (`AWS_ACCOUNT_TOOLS`) | `GCP_WORKLOAD_IDENTITY_PROVIDER` and `GCP_REHEARSAL_READER` (a reader on the bucket), `REHEARSAL_BUCKET` | `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID` (Storage Blob Data Reader), `REHEARSAL_BUCKET` |
 
 The cluster's `cloud_provider` (cluster-vars) picks the setup (`setup/aws`, `setup/gcp` or
-`setup/azure`); the check's `CLOUD_PROVIDER` repository variable says where to read reports
+`setup/azure`); the IDs above are Actions secrets (the repository's run logs are public), and the
+check's `CLOUD_PROVIDER` repository variable says where to read reports
 (`aws` if unset). This repo builds AWS clusters only; a GKE or AKS tools cluster sets the
 variables above itself.
 
