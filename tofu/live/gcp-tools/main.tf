@@ -1,0 +1,43 @@
+# The production SDLC tool on Google Cloud (docs/bootstrap-gcp.md): the same plane as
+# tofu/live/gcp-staging, at production sizes, always up, in the tools project tofu/live/gcp-org made.
+#
+# Not applied yet. When it is, only by promotion: .github/workflows/apply.yml's gcp-tools job, from
+# platform-foundation's protected gcp-tools environment (a named approver), acting as gh-production,
+# once the same release has passed its staging run (docs/staging-runs.md) and its rehearsal against
+# a copy of this database (.github/workflows/rehearsal.yml). The first apply is by hand, like
+# staging's, for the GitHub Apps' key import (docs/gcp-staging.md).
+
+terraform {
+  required_version = ">= 1.10"
+  backend "gcs" {}
+  required_providers {
+    google = { source = "hashicorp/google", version = "~> 7.0" }
+  }
+}
+
+provider "google" {
+  project        = var.project
+  region         = var.region
+  default_labels = { "valxel-managed-by" = "platform-foundation", "valxel-stack" = "gcp-tools" }
+}
+
+module "plane" {
+  source      = "../../modules/gcp"
+  project     = var.project
+  region      = var.region
+  name        = "valxel-tools"
+  domain      = var.domain
+  admin_cidrs = var.admin_cidrs
+  labels      = { "valxel-environment" = "production" }
+
+  # Production sizes, where staging trims (tofu/live/gcp-staging): regional (a system node in each
+  # of three zones), Cloud SQL with a standby in another zone, deletion protection, archives kept
+  # six years (the module's default), and always up: no var.mode here.
+  mode                = "up"
+  zonal               = false
+  system_nodes        = 1
+  database_ha         = true
+  database_tier       = var.database_tier
+  deletion_protection = true
+  sandbox_max_nodes   = var.sandbox_max_nodes
+}

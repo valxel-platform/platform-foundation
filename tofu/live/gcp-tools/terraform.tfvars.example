@@ -1,0 +1,11 @@
+# The production tool on Google Cloud (docs/bootstrap-gcp.md). git ignores terraform.tfvars; keep it
+# in your password manager, and in platform-foundation's TFVARS_GCP_TOOLS secret for the apply job.
+project = "valxel-tools-<suffix>"
+region  = "us-central1"
+domain  = "sdlc.gcp.valxel.dev"
+admin_cidrs = {
+  office = "<office egress range>/32"
+}
+# backend.hcl (and the BACKEND_HCL_GCP_TOOLS secret):
+#   bucket = "valxel-tools-<suffix>-tfstate"
+#   prefix = "gcp-tools"

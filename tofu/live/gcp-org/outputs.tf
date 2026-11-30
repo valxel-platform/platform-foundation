@@ -13,5 +13,6 @@ output "platform_foundation_secrets" {
     GCP_PRODUCTION_WIF_PROVIDER    = module.github.provider
     GCP_PRODUCTION_SERVICE_ACCOUNT = module.github.service_accounts["production"]
     GCP_TOOLS_PROJECT              = module.org.projects["tools"]
+    GCP_TOOLS_STATE_BUCKET         = google_storage_bucket.tools_state.name
   }
 }
