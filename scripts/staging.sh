@@ -40,22 +40,25 @@ apply() { # mode
   tf apply -input=false -auto-approve -lock-timeout=10m "${varfile[@]}" -var "mode=$1" >&2
 }
 
-name() { tf output -json names | jq -r ".$1"; }
+# What the stack named (empty before its first apply).
+name() { tf output -json names 2>/dev/null | jq -r ".$1 // empty" 2>/dev/null || true; }
 
 # ---------------------------------------------------------------- Azure's start and stop (no tofu switch)
 
 az_cluster_state() { # Running | Stopped | absent
+  [ -n "$(name cluster)" ] || { echo absent; return; }
   az aks show -g "$(name resource_group)" -n "$(name cluster)" --subscription "$(name subscription)" \
     --query powerState.code -o tsv 2>/dev/null || echo absent
 }
-az_db_state() { # Ready | Stopped | Starting | Stopping | ...
+az_db_state() { # Ready | Stopped | Starting | Stopping | ... | absent (before the first apply)
+  [ -n "$(name database)" ] || { echo absent; return; }
   az postgres flexible-server show -g "$(name resource_group)" -n "$(name database)" \
-    --subscription "$(name subscription)" --query state -o tsv
+    --subscription "$(name subscription)" --query state -o tsv 2>/dev/null || echo absent
 }
 az_db() { # start | stop
   local state; state=$(az_db_state)
   case "$1/$state" in
-    start/Ready | stop/Stopped) return 0 ;;
+    start/Ready | stop/Stopped | */absent) return 0 ;;
   esac
   say "database: $1 ($state)"
   az postgres flexible-server "$1" -g "$(name resource_group)" -n "$(name database)" \
@@ -65,15 +68,17 @@ az_db() { # start | stop
 # ---------------------------------------------------------------- Google Cloud's state (tofu switches it)
 
 gcp_cluster_nodes() { # node count, or "absent"
+  [ -n "$(name cluster)" ] || { echo absent; return; }
   gcloud container clusters describe "$(name cluster)" --location "$(name location)" \
     --project "$(name project)" --format 'value(currentNodeCount)' 2>/dev/null || echo absent
 }
-gcp_db_policy() { # ALWAYS | NEVER
+gcp_db_policy() { # ALWAYS | NEVER | absent (before the first apply)
+  [ -n "$(name database)" ] || { echo absent; return; }
   gcloud sql instances describe "$(name database)" --project "$(name project)" \
-    --format 'value(settings.activationPolicy)'
+    --format 'value(settings.activationPolicy)' 2>/dev/null || echo absent
 }
 gcp_db() { # ALWAYS | NEVER: OpenTofu only ever sees the database running, so it starts first and stops last
-  [ "$(gcp_db_policy)" = "$1" ] && return 0
+  case "$(gcp_db_policy)" in "$1" | absent) return 0 ;; esac
   say "database: activation policy $1"
   gcloud sql instances patch "$(name database)" --project "$(name project)" --activation-policy "$1" --quiet >&2
 }
