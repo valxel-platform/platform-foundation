@@ -126,3 +126,7 @@ can't be scoped by product; a CloudWatch Logs reader would also have the platfor
 itself. Support reads them instead on the product's Support page in the SDLC tool, through each
 environment's OpenChoreo observer, pinned to the product's own namespace, project and components
 (agentic-sdlc docs/operators.md, "Support: Grafana and MLflow through the tool").
+
+The two meet at the dashboard: each panel links to the same window's logs on the product's Support
+page (component, environment and the time range shown), and the dashboard's header links to the
+page itself. The sync job writes the links when it knows the tool's address (`TOOL_URL`).

@@ -174,6 +174,18 @@ class Sync(unittest.TestCase):
         # Flux substitutes ${...} in every manifest, the sync's ConfigMap included.
         self.assertNotIn("${", (ROOT / "gitops/apps/grafana/sync/grafana_sync.py").read_text())
 
+    def test_panels_link_to_the_same_windows_logs_on_the_support_page(self) -> None:
+        d = sync.dashboard("aws", "PAY", "https://sdlc.example.com/")
+        link = d["panels"][0]["fieldConfig"]["defaults"]["links"][0]
+        self.assertEqual(link["url"], "https://sdlc.example.com/support?product=PAY&component=$component"
+                                      "&env=$environment&from=$__from&to=$__to")
+        self.assertTrue(link["targetBlank"])
+        self.assertEqual(d["links"][0]["url"], "https://sdlc.example.com/support?product=PAY")
+        # Without the tool's address, no links.
+        bare = sync.dashboard("aws")
+        self.assertEqual(bare["links"], [])
+        self.assertEqual(bare["panels"][0]["fieldConfig"]["defaults"]["links"], [])
+
     def test_the_job_reports_a_failed_product_and_syncs_the_rest(self) -> None:
         with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False) as f:
             json.dump([{**PAY, "product": "BAD", "planes": {"prod": {"region": "x"}}}, PAY], f)
