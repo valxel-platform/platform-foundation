@@ -3,7 +3,8 @@
 From an empty AWS account to a product deployed in development. Each step is run once, from your
 laptop; after step 6, changes go through pull requests.
 
-This builds the AWS foundation the SDLC tool and its products run on. Self-hosting? Follow it as it
+This builds the AWS foundation the SDLC tool and its products run on. Google Cloud's organization:
+[bootstrap-gcp.md](bootstrap-gcp.md). Self-hosting? Follow it as it
 is with your own names and emails: nothing here is specific to Valxel but the examples.
 
 ## Before you start
