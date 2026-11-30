@@ -94,12 +94,25 @@ if ! gh auth status >/dev/null 2>&1; then
 fi
 say "signed in to Google Cloud as $(gcloud auth list --filter=status:ACTIVE --format='value(account)' | head -1), to GitHub as $(gh api user --jq .login)"
 
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+
 # ---------------------------------------------------------------- 2. projects and the state bucket
 step "2. Projects and the state bucket"
 for p in "$staging" "$nonprod" "$prod"; do
   gcloud projects describe "$p" >/dev/null 2>&1 || stop "project $p doesn't exist or you can't see it (the runbook's Google Cloud steps 1 and 2)"
-  [ "$(gcloud billing projects describe "$p" --format='value(billingEnabled)')" = True ] ||
-    stop "project $p has no billing account (gcloud billing projects link $p --billing-account=...)"
+  # Cloud Billing's API meters gcloud's own shared project per minute, so it sometimes answers 429
+  # (quota exceeded) for reasons that aren't yours: ask again a few times before deciding billing
+  # is off.
+  billed="" err=""
+  for wait in 0 5 15 30; do
+    sleep "$wait"
+    if billed=$(gcloud billing projects describe "$p" --format='value(billingEnabled)' 2>"$tmp/billing.err"); then break; fi
+    err=$(tail -1 "$tmp/billing.err")
+    grep -q "429\|RESOURCE_EXHAUSTED\|Quota exceeded" "$tmp/billing.err" || break
+  done
+  [ "$billed" = True ] ||
+    stop "project $p has no billing account (gcloud billing projects link $p --billing-account=...)${err:+; gcloud said: $err}"
   say "$p: ok"
 done
 if gcloud storage buckets describe "gs://$bucket" >/dev/null 2>&1; then
