@@ -1,52 +1,115 @@
 # Bootstrap
 
-From an empty AWS management account to a product deployed in development. Each step is run
-once; after it, changes go through PRs.
+From an empty AWS account to a product deployed in development. Each step is run once, from your
+laptop; after step 6, changes go through pull requests.
 
-You need: the AWS CLI with an SSO profile for the management account, and one for each account as
-it appears; OpenTofu 1.10 or later; kubectl; and admin rights in the GitHub organization
-`valxel-platform`.
+This builds the AWS foundation the SDLC tool and its products run on. Self-hosting? Follow it as it
+is with your own names and emails: nothing here is specific to Valxel but the examples.
+
+## Before you start
+
+**An AWS account to be the management account.** A new account is best: it holds the organization
+and billing and runs nothing else. If your company already has an AWS organization, use its
+management account (the script below checks).
+
+**Lock down its root user.** Sign in as root once, turn on MFA (**Security credentials**, **Assign
+MFA**), and don't create access keys for it. If you already have, use them for this step only and
+delete them after.
+
+**A way for the CLI to sign in to it**, one of:
+
+- **IAM Identity Center (recommended).** In the console, in us-east-1: **IAM Identity Center**,
+  **Enable** (this also creates the organization). Create your user, a permission set
+  `AdministratorAccess`, and assign both to this account. Then:
+  ```bash
+  aws configure sso          # start URL from Identity Center's settings; region us-east-1;
+                             # pick this account and AdministratorAccess; name the profile, e.g. management
+  ```
+- **An IAM user's access keys.** An IAM user with the `AdministratorAccess` policy, then
+  `aws configure --profile management`. Delete the keys once CI takes over (step 6).
+
+**Tools:** the AWS CLI v2, OpenTofu 1.10 or later, `jq`, `git` and (from step 3) `kubectl`. On a Mac:
+`brew install awscli opentofu jq git kubectl`. On Windows, use WSL.
+
+**Root emails, one per account,** that no AWS account uses or has used: AWS never reuses a closed
+account's email. One mailbox with `+` aliases works (`you+aws-security@example.com`).
 
 ## 1. The organization
 
-From your laptop, signed in to the **management account** (the organization stack isn't in CI):
-
 ```bash
-aws sso login --profile <management>
-export AWS_PROFILE=<management>
-aws sts get-caller-identity                         # the management account's ID
+export AWS_PROFILE=management                      # your management account's profile
+aws sts get-caller-identity                        # the account you expect
+git clone https://github.com/valxel-platform/platform-foundation && cd platform-foundation
 
-scripts/bootstrap-state.sh org                      # the state bucket, and backend.hcl
-cd tofu/live/org
-cp terraform.tfvars.example terraform.tfvars        # root emails: distribution lists you own
-tofu init -backend-config=backend.hcl && tofu apply
+scripts/bootstrap-org.sh                           # first run: writes terraform.tfvars and stops
+$EDITOR tofu/live/org/terraform.tfvars             # names and root emails
+scripts/bootstrap-org.sh                           # checks, adopts what exists, writes a plan
+
+tofu -chdir=tofu/live/org show plan.bin            # read it
+tofu -chdir=tofu/live/org apply plan.bin
+tofu -chdir=tofu/live/org output account_ids
 ```
 
-This creates the OUs (`security`, `platform`, `nonprod`, `prod` and `sandbox`), the accounts listed
-in `terraform.tfvars`, the guardrail SCP on every OU but `security`, the tag policy, and hands
-GuardDuty and Security Hub to the security account. The example lists the four accounts the
-platform needs; the three sandbox accounts (staging and the sandbox customer, docs/staging-runs.md)
-are commented out until you set staging up. Set up IAM Identity Center (permission sets
-`AdministratorAccess` and `ReadOnlyAccess`, assigned per account) by hand; it is not worth
-coding for a handful of people.
+`scripts/bootstrap-org.sh` applies nothing. It:
 
-`terraform.tfvars` and `backend.hcl` aren't in git: keep them somewhere safe (the team's password
-manager). `backend.hcl` can be written again any time by `scripts/bootstrap-state.sh org`, which
-finds the existing bucket.
+- checks you're signed in to the management account (or a new account that will become it), and
+  warns about root keys;
+- makes the state bucket and `backend.hcl` (`scripts/bootstrap-state.sh`);
+- checks `terraform.tfvars`: no example addresses left, no address of a closed account in this
+  organization, no address used twice;
+- adopts what already exists instead of creating it again: an organization the console made, and
+  any account in `terraform.tfvars` that already exists (matched by email);
+- writes `plan.bin` and stops if it would remove or replace anything, or switch off a trusted
+  service the organization uses.
+
+The apply creates the OUs (`security`, `platform`, `nonprod`, `prod` and `sandbox`), the accounts
+in `terraform.tfvars`, the guardrail SCP on every OU but `security`, the tag policy, and hands
+GuardDuty and Security Hub to the security account. An organization the console made keeps what
+the console turned on: resource control policies, and the trusted services `account-access`,
+`account`, `notifications` and `sso`. The example lists the four accounts the platform needs; the
+three sandbox accounts (staging and the sandbox customer, docs/staging-runs.md) are commented out
+until you set staging up.
+
+**After the apply:**
+
+- Keep `tofu/live/org/terraform.tfvars` and `backend.hcl` in your password manager: they aren't in
+  git, and the next change to the organization needs the same `terraform.tfvars`.
+  (`bootstrap-state.sh` can write `backend.hcl` again.)
+- In IAM Identity Center, assign yourself `AdministratorAccess` on the new accounts (and
+  `ReadOnlyAccess` where that's enough), and add a CLI profile for each (`aws configure sso`). By
+  hand: it is not worth coding for a handful of people. Until then, the management account's admins
+  reach any new account through the role AWS makes in it:
+  ```ini
+  # ~/.aws/config
+  [profile security]
+  role_arn       = arn:aws:iam::<security account id>:role/OrganizationAccountAccessRole
+  source_profile = management
+  region         = us-east-1
+  ```
+- Budgets: the workload accounts get theirs from their own stacks (`monthly_budget_usd`); for the
+  sandbox accounts, make one in the management account (**Billing and Cost Management**, **Budgets**,
+  filtered to their linked accounts).
 
 ### Adding accounts later
 
-Run the same stack again, from the management account, with the **same** `terraform.tfvars` and the
-new accounts added to `accounts`. Before applying, read the plan: it should only add (the new
-accounts, and an OU or policy attachment if the code added one) and change or destroy nothing.
+Add them to the same `terraform.tfvars` and run `scripts/bootstrap-org.sh` again: the plan should
+only add. If `terraform.tfvars` is lost, rebuild its `accounts` from
+`aws organizations list-accounts --query 'Accounts[].[Name,Email,Id]' --output table`, each with
+its exact email and OU; the script adopts accounts it finds by email. An account missing from
+`terraform.tfvars` isn't closed: the accounts are protected (`prevent_destroy`), so the plan stops.
 
-If `terraform.tfvars` is lost, rebuild its `accounts` from
-`aws organizations list-accounts --query 'Accounts[].[Name,Email,Id]' --output table`: each
-existing account with its exact name, email and OU. An account missing from it isn't closed: the
-accounts are protected (`prevent_destroy`), so the plan stops with an error instead. A plan that
-wants to create accounts that already exist means the state is missing or new: stop and import
-them (`tofu import 'module.org.aws_organizations_account.account["tools"]' <account id>`) rather
-than apply.
+### If something goes wrong
+
+| What you see | Why | What to do |
+| --- | --- | --- |
+| `waiting for Organizations Organization policy (RESOURCE_CONTROL_POLICY) disable` | An older copy of the module: it tried to turn off resource control policies, which new organizations have on | `git pull`; the module keeps them on |
+| `disabling AWS Service Access (...) You have delegated administrator/s for this service`, or the script's "switches off trusted services" warning | The organization trusts a service the module doesn't list | Add it to `aws_service_access_principals` in `tofu/modules/org/main.tf`, by pull request |
+| GuardDuty `BadRequestException ... invalid or out-of-range value`, or Security Hub `... is already a member under another account`, right after accounts are created | The new security account is still being set up | Wait 15 minutes, run the script again, apply |
+| `ACCOUNT_NUMBER_LIMIT_EXCEEDED` | New organizations start with a low account limit | Ask for more in **Service Quotas** (AWS Organizations, default maximum number of accounts), or apply with fewer accounts first |
+| `EMAIL_ALREADY_EXISTS` | Another AWS account, maybe in another organization or closed, used that email | Another address (a different `+` alias) |
+| `Each account's ou must be one of ...` | An OU name the module doesn't have | Use one of the five, or add an OU to `local.ous` and the validation |
+| `Instance cannot be destroyed` (`prevent_destroy`) | An existing account is missing from `terraform.tfvars` | Put it back, exactly as it is |
+| The plan wants to create accounts you already have | The state is new or lost, and their emails in `terraform.tfvars` don't match | Make the emails match; the script adopts them |
 
 ## 2. Security
 
