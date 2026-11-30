@@ -7,6 +7,7 @@ terraform {
   required_version = ">= 1.10"
   required_providers {
     google = { source = "hashicorp/google", version = "~> 7.0" }
+    time   = { source = "hashicorp/time", version = "~> 0.12" }
   }
 }
 
@@ -21,6 +22,13 @@ resource "google_project_service" "apis" {
   project            = var.project
   service            = each.value
   disable_on_destroy = false
+}
+
+# An API answers a minute or two after it's turned on in a new project ("has not been used in
+# project ... before or it is disabled"): everything else waits for this.
+resource "time_sleep" "apis" {
+  create_duration = "90s"
+  triggers        = { apis = join(",", sort(keys(google_project_service.apis))) }
 }
 
 data "google_project" "this" {
@@ -49,7 +57,7 @@ resource "google_storage_bucket" "locked" {
       type = "Delete"
     }
   }
-  depends_on = [google_project_service.apis]
+  depends_on = [time_sleep.apis]
 }
 
 resource "google_storage_bucket_iam_member" "locked" {
@@ -62,7 +70,7 @@ resource "google_kms_key_ring" "conformance" {
   project    = var.project
   name       = "valxel-conformance"
   location   = var.kms_location
-  depends_on = [google_project_service.apis]
+  depends_on = [time_sleep.apis]
 }
 
 resource "google_kms_crypto_key" "signing" {

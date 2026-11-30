@@ -67,9 +67,10 @@ module "conformance" {
 # The sandbox customer's billing data, made early: the export only collects from the day it is
 # turned on, and the cost checks need some history (CP-114).
 resource "google_kms_key_ring" "billing" {
-  project  = var.sandbox_projects.nonprod
-  name     = "valxel-billing"
-  location = "us"
+  project    = var.sandbox_projects.nonprod
+  name       = "valxel-billing"
+  location   = "us"
+  depends_on = [module.conformance.apis_ready] # turns on Cloud KMS in the project
 }
 
 resource "google_kms_crypto_key" "billing" {
@@ -81,14 +82,17 @@ resource "google_kms_crypto_key" "billing" {
   }
 }
 
-data "google_project" "nonprod" {
-  project_id = var.sandbox_projects.nonprod
+# BigQuery's encryption service agent only exists once something asks for it; this data source
+# does, so the key grant doesn't fail with "does not exist" in a new project.
+data "google_bigquery_default_service_account" "nonprod" {
+  project    = var.sandbox_projects.nonprod
+  depends_on = [module.conformance.apis_ready]
 }
 
 resource "google_kms_crypto_key_iam_member" "bigquery" {
   crypto_key_id = google_kms_crypto_key.billing.id
   role          = "roles/cloudkms.cryptoKeyEncrypterDecrypter"
-  member        = "serviceAccount:bq-${data.google_project.nonprod.number}@bigquery-encryption.iam.gserviceaccount.com"
+  member        = data.google_bigquery_default_service_account.nonprod.member
 }
 
 module "billing_export" {
