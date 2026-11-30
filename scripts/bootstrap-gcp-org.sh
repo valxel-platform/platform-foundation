@@ -14,7 +14,10 @@
 #      public address), so enforcing them breaks nothing
 #   6. writes tofu/live/gcp-org's terraform.tfvars and backend.hcl (git ignores them: keep copies in
 #      your password manager)
-#   7. applies tofu/live/gcp-org: folders security, platform, nonprod and prod; projects security,
+#   7. links the four projects to billing where the billing account's quota allows (a new account
+#      takes only a few projects; the rest wait, and you ask Google for more), adopts the
+#      organization policies Google already set (new organizations get some by default), then
+#      applies tofu/live/gcp-org: folders security, platform, nonprod and prod; projects security,
 #      tools, nonprod and prod with budget alerts; the organization policies; the audit log sink;
 #      GitHub's promotion identity in the tools project
 #   8. saves its outputs as Actions secrets in <org>/platform-foundation
@@ -182,9 +185,61 @@ else
   say "keeping tofu/live/gcp-org/terraform.tfvars"
 fi
 
-# ---------------------------------------------------------------- 7. apply
+# ---------------------------------------------------------------- 7. billing, adoption, apply
 step "7. The organization (tofu/live/gcp-org)"
 tofu -chdir="$dir" init -input=false -backend-config=backend.hcl >/dev/null
+
+# Billing: link each project that exists, in order of need, until the billing account's quota
+# stops it. The stack then keeps exactly those linked (billed_projects).
+billed="" quota=""
+for role in security tools nonprod prod; do
+  p="$name-$role-$suffix"
+  if ! gcloud projects describe "$p" >/dev/null 2>&1; then
+    billed="$billed \"$role\","; continue # the apply makes it, billed
+  fi
+  if [ -z "$quota" ] && [ "$(retry gcloud billing projects describe "$p" --format='value(billingEnabled)')" != True ]; then
+    if ! retry gcloud billing projects link "$p" --billing-account="$billing" >/dev/null 2>"$tmp/link.err"; then
+      if grep -qi "billing quota" "$tmp/err" "$tmp/link.err" 2>/dev/null; then
+        quota=1
+      else
+        cat "$tmp/link.err" >&2
+        stop "couldn't link $p to billing"
+      fi
+    fi
+  fi
+  if [ "$(retry gcloud billing projects describe "$p" --format='value(billingEnabled)')" = True ]; then
+    billed="$billed \"$role\","
+  fi
+done
+grep -v '^billed_projects' "$dir/terraform.tfvars" >"$tmp/tfvars" && cat "$tmp/tfvars" >"$dir/terraform.tfvars"
+printf 'billed_projects = [%s ]\n' "${billed%,}" >>"$dir/terraform.tfvars"
+if [ -n "$quota" ]; then
+  say "billing account $billing is at its project quota: billed now:${billed%,}"
+  say "  ask Google for more (https://support.google.com/code/contact/billing_quota_increase, usually a day"
+  say "  or two), then run this again: the rest join billing, and the audit logs start once security has it"
+fi
+
+# A failed create (the billing link) leaves a project marked for replacement; the project is fine.
+for role in security tools nonprod prod; do
+  tofu -chdir="$dir" untaint "module.org.google_project.projects[\"$role\"]" >/dev/null 2>&1 || true
+done
+
+# Organization policies Google already set: adopted, not made again.
+for c in iam.disableServiceAccountKeyCreation iam.disableServiceAccountKeyUpload \
+  iam.automaticIamGrantsForDefaultServiceAccounts storage.publicAccessPrevention storage.uniformBucketLevelAccess \
+  compute.requireOsLogin compute.skipDefaultNetworkCreation compute.disableSerialPortAccess sql.restrictPublicIp \
+  gcp.resourceLocations iam.allowedPolicyMemberDomains; do
+  case "$c" in
+    gcp.resourceLocations) key='module.org.google_org_policy_policy.locations' ;;
+    iam.allowedPolicyMemberDomains) key='module.org.google_org_policy_policy.domains[0]' ;;
+    *) key="module.org.google_org_policy_policy.boolean[\"$c\"]" ;;
+  esac
+  tofu -chdir="$dir" state list 2>/dev/null | grep -qxF "$key" && continue
+  gcloud org-policies describe "$c" --organization="$org_id" >/dev/null 2>&1 || continue
+  if tofu -chdir="$dir" import -input=false "$key" "organizations/$org_id/policies/$c" >/dev/null 2>&1; then
+    say "adopted Google's existing $c"
+  fi
+done
 tofu -chdir="$dir" plan -input=false -out=plan.bin >/dev/null
 summary=$(tofu -chdir="$dir" show -json plan.bin | jq -r '[.resource_changes[].change.actions | join("+")] |
   "\(map(select(. == "create")) | length) to add, \(map(select(. == "update")) | length) to change, \(map(select(test("delete"))) | length) to destroy or replace"')
@@ -198,7 +253,7 @@ rm -f "$dir/plan.bin"
 
 # ---------------------------------------------------------------- 8. GitHub secrets
 step "8. Actions secrets (secrets, not variables: the repository's run logs are public)"
-tofu -chdir="$dir" output -json platform_foundation_secrets | jq -r 'to_entries[] | "\(.key)\t\(.value)"' |
+tofu -chdir="$dir" output -json platform_foundation_secrets | jq -r 'to_entries[] | select(.value != null) | "\(.key)\t\(.value)"' |
   while IFS=$'\t' read -r key value; do
     gh secret set "$key" -R "$gh_org/platform-foundation" -b "$value" >/dev/null
     say "  $gh_org/platform-foundation: $key"
