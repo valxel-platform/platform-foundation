@@ -34,12 +34,16 @@ resource "aws_security_group" "this" {
   name        = "${var.name}-postgres"
   description = "PostgreSQL from the cluster's nodes and pods"
   vpc_id      = var.vpc_id
-  ingress {
-    description     = "PostgreSQL from the cluster"
-    from_port       = 5432
-    to_port         = 5432
-    protocol        = "tcp"
-    security_groups = var.client_security_group_ids
+  # None while staging's cluster is down (the database waits, stopped, for the next run).
+  dynamic "ingress" {
+    for_each = length(var.client_security_group_ids) > 0 ? [1] : []
+    content {
+      description     = "PostgreSQL from the cluster"
+      from_port       = 5432
+      to_port         = 5432
+      protocol        = "tcp"
+      security_groups = var.client_security_group_ids
+    }
   }
   tags = var.tags
 }

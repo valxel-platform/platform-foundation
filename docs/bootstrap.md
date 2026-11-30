@@ -4,7 +4,8 @@ From an empty AWS account to a product deployed in development. Each step is run
 laptop; after step 6, changes go through pull requests.
 
 This builds the AWS foundation the SDLC tool and its products run on. Google Cloud's organization:
-[bootstrap-gcp.md](bootstrap-gcp.md). Self-hosting? Follow it as it
+[bootstrap-gcp.md](bootstrap-gcp.md); Azure's: [bootstrap-azure.md](bootstrap-azure.md); all three
+side by side, and the production lock: [clouds.md](clouds.md). Self-hosting? Follow it as it
 is with your own names and emails: nothing here is specific to Valxel but the examples.
 
 ## Before you start
@@ -124,6 +125,9 @@ again: the organization trail now writes to the locked bucket.
 
 ## 3. tools
 
+**The production tool: locked** ([clouds.md](clouds.md), the production lock). Do this step only
+once a release has passed AWS staging (docs/staging-runs.md) and you mean production to run.
+
 ```bash
 scripts/bootstrap-state.sh tools
 cd tofu/live/tools
@@ -195,6 +199,8 @@ Create the environments `tools`, `nonprod`, `prod` in the repository with a requ
 the Actions secrets `AWS_ACCOUNT_TOOLS`, `AWS_ACCOUNT_NONPROD`, `AWS_ACCOUNT_PROD` (secrets, not
 variables: the repository and its run logs are public, and a secret is masked in them), and the
 repository variable `AWS_FOUNDATION_CI` set to `on`, which turns the plan, apply and drift jobs on.
+The tools account's apply has its own switch, `AWS_TOOLS_CI`: leave it off until production is
+meant to run ([clouds.md](clouds.md), the production lock).
 Copy each stack's `terraform.tfvars` and `backend.hcl` into repository secrets `TFVARS_<STACK>`
 and `BACKEND_HCL_<STACK>` (the PR plan reads them without an environment, so its token carries
 the read-only role's subject). From now on, nobody applies from a laptop.

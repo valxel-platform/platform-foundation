@@ -54,6 +54,15 @@ variable "github_repo" {
   default     = "valxel-platform/platform-foundation"
 }
 
+variable "github_repo_ids" {
+  description = "The organization's and repository's numeric IDs (gh api orgs/<org> --jq .id; gh api repos/<org>/<repo> --jq .id), for GitHub's immutable subject claims: repo:<org>@<org id>/<repo>@<repo id>:... . null for an organization with plain subjects. GitHub's IDs aren't secret."
+  type = object({
+    owner      = string
+    repository = string
+  })
+  default = { owner = "350815377", repository = "1452194669" } # valxel-platform/platform-foundation
+}
+
 variable "trail_for_organization" {
   description = "Security account only: the organization id whose trail this account keeps."
   type        = string

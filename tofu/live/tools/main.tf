@@ -1,4 +1,5 @@
-# The tools account (docs/bootstrap.md). Sizes and names are in terraform.tfvars.
+# The tools account (docs/bootstrap.md): the production SDLC tool on AWS. Sizes and names are in
+# terraform.tfvars. Locked until AWS_TOOLS_CI is on (docs/clouds.md, the production lock).
 
 terraform {
   required_version = ">= 1.10"

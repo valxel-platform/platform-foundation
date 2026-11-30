@@ -23,7 +23,7 @@ in for a customer workspace's shared non-production and production accounts. Bet
 
 | | Stays | Goes (lifecycle `teardown`) |
 |---|---|---|
-| Staging plane (`tofu/live/<cloud>-staging`) | Network, database (stopped), keys and the imported GitHub App keys, archives (one-day retention), identities, DNS; on Azure also the Key Vaults' private endpoints and the egress address | The cluster and its nodes, the file share; on Azure the NAT gateway |
+| Staging plane (`tofu/live/<cloud>-staging`) | Network, database (stopped), keys and the imported GitHub App keys, archives (one-day retention), identities, DNS; on Azure also the Key Vaults' private endpoints and the egress address; on AWS the account baseline and its NAT gateway | The cluster and its nodes, the file share (on AWS the EFS file system); on Azure the NAT gateway |
 | Sandbox (`tofu/live/<cloud>-sandbox`, applied once by hand) | GitHub's trust, the nightly checks' test resources, the billing export | Nothing: nothing in it runs |
 
 Keeping the database (stopped) means its logins and the secrets that hold them carry over, and each
@@ -96,9 +96,9 @@ managed identity with one federated credential per subject.
      (it also makes the management group, the admin group, the budgets and the state storage, and
      registers the resource providers)
    - AWS, once `tofu/live/org` has made the sandbox OU's accounts:
-     `scripts/bootstrap-aws-sandbox.sh --budget-email <address> [--sso-user <name>]` (the nightly
-     checks' role and resources, the budget, and Identity Center access; staging itself comes with
-     `tofu/live/aws-staging`, CP-133)
+     `scripts/bootstrap-aws-sandbox.sh --budget-email <address> [--sso-user <name>]` (staging's
+     first apply, left down, in the staging account; the nightly checks' role and resources; the
+     release role's reach into the sandbox accounts; the budget; Identity Center access)
 2. Apply each sandbox stack by hand, with Owner on its accounts:
    `tofu/live/gcp-sandbox`, `tofu/live/azure-sandbox` (copy `terraform.tfvars.example`).
 3. Apply each staging stack by hand the first time (docs/gcp-staging.md, docs/azure-staging.md):
@@ -110,8 +110,9 @@ managed identity with one federated credential per subject.
    `gh secret set GCP_WIF_PROVIDER -R valxel-platform/platform-foundation -b <value>`. Only
    `STAGING_LIFECYCLE` (teardown or idle) is a variable.
 5. In this repository, make the `staging` environment (deployment branches: `main` only; a required
-   reviewer if runs should wait for one) and its secrets `STAGING_GCP_TFVARS`,
-   `STAGING_GCP_BACKEND`, `STAGING_AZURE_TFVARS`, `STAGING_AZURE_BACKEND`.
+   reviewer if runs should wait for one) and its secrets `STAGING_<CLOUD>_TFVARS` and
+   `STAGING_<CLOUD>_BACKEND` for gcp, azure and aws (AWS's without the `assume_role` lines, which
+   are for a laptop in the management account).
 
 ## Not done yet
 
@@ -122,4 +123,5 @@ managed identity with one federated credential per subject.
 - **The run's checks after gate 1 and 4**: connecting the sandbox accounts, building their shared
   clusters, the pilot product end to end, the dedicated `phi` case, recording the result against
   the release's digests for the promotion pull request, and removing the sandbox clusters.
-- **AWS**: `tofu/live/aws-staging`, with its own GitOps folder and release pins.
+- **AWS staging's GitOps folder** (`gitops/clusters/staging`) and release pins: `tofu/live/aws-staging`
+  points Flux at it, as `tools` does; until it exists, Flux there has nothing to apply.

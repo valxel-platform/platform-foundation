@@ -1,7 +1,8 @@
 # The production SDLC tool on Google Cloud (docs/bootstrap-gcp.md): the same plane as
 # tofu/live/gcp-staging, at production sizes, always up, in the tools project tofu/live/gcp-org made.
 #
-# Not applied yet. When it is, only by promotion: .github/workflows/apply.yml's gcp-tools job, from
+# Not applied yet, and locked until GCP_TOOLS_CI is on (docs/clouds.md, the production lock). Then
+# only by promotion: .github/workflows/apply.yml's gcp-tools job, from
 # platform-foundation's protected gcp-tools environment (a named approver), acting as gh-production,
 # once the same release has passed its staging run (docs/staging-runs.md) and its rehearsal against
 # a copy of this database (.github/workflows/rehearsal.yml). The first apply is by hand, like
