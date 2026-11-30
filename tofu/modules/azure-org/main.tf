@@ -20,8 +20,6 @@ terraform {
   }
 }
 
-data "azurerm_client_config" "current" {}
-
 locals {
   groups = {
     security = "The organization's audit logs; no workloads"
