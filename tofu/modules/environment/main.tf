@@ -102,7 +102,8 @@ module "database" {
   backup_days               = var.production ? 14 : 7
   vpc_id                    = module.network.vpc_id
   subnet_group              = module.network.database_subnet_group
-  client_security_group_ids = module.cluster[*].node_security_group_id
+  # One output, not the whole module: the cluster's settings include the databases' endpoints.
+  client_security_group_ids = compact([try(module.cluster[0].node_security_group_id, "")])
   kms_key_arn               = module.baseline.platform_kms_key_arn
   dr_kms_key_arn            = var.dr_kms_key_arn
   tags                      = local.tags

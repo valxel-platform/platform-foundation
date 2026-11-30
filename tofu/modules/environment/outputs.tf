@@ -1,13 +1,13 @@
 output "cluster_name" {
-  value = one(module.cluster[*].name)
+  value = try(module.cluster[0].name, null)
 }
 
 output "cluster_endpoint" {
-  value = one(module.cluster[*].endpoint)
+  value = try(module.cluster[0].endpoint, null)
 }
 
 output "cluster_ca" {
-  value = one(module.cluster[*].certificate_authority_data)
+  value = try(module.cluster[0].certificate_authority_data, null)
 }
 
 output "zone_name_servers" {
