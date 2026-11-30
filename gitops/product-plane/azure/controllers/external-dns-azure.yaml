@@ -1,0 +1,15 @@
+# external-dns's Azure settings: which zone it may write, and to sign in through Workload Identity
+# (no credentials in here; the identity is the service account's client ID).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: external-dns-azure
+  namespace: external-dns
+data:
+  azure.json: |
+    {
+      "tenantId": "${tenant_id}",
+      "subscriptionId": "${subscription}",
+      "resourceGroup": "${dns_zone_resource_group}",
+      "useWorkloadIdentityExtension": true
+    }

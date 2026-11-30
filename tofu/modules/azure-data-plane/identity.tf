@@ -5,6 +5,7 @@ locals {
     crossplane       = { id = var.identities.crossplane.id, ksa = "crossplane-system:provider-azure" }
     db_logins        = { id = var.identities.db_logins.id, ksa = "valxel-db-logins:db-logins" }
     cert_manager     = { id = var.identities.cert_manager.id, ksa = "cert-manager:cert-manager" }
+    external_dns     = { id = var.identities.cert_manager.id, ksa = "external-dns:external-dns", credential = "${var.name}-external-dns" } # same zone, same writer
     external_secrets = { id = var.identities.external_secrets.id, ksa = "external-secrets:external-secrets" }
     # OpenChoreo's observability plane: its adapters read, the product metrics collector writes.
     logs_adapter    = { id = var.identities.observability.id, ksa = "openchoreo-observability-plane:logs-adapter-azure-loganalytics", credential = "${var.name}-logs-adapter" }

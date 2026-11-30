@@ -9,6 +9,7 @@ resources:
   - ../../../infrastructure/crossplane
   - ../../../infrastructure/istio
   - ../../../infrastructure/kgateway
+  - ../../../infrastructure/external-dns
 patches:
   - target: { kind: HelmRelease, name: cert-manager }
     patch: |
@@ -20,3 +21,22 @@ patches:
       - op: add
         path: /spec/values/serviceAccount/annotations
         value: { iam.gke.io/gcp-service-account: "${external_secrets_sa}" }
+  # The gateway's records (apps' hosts, observer.<domain>) in the plane's own zone, from the routes, as
+  # on AWS. It writes as valxel-cert-manager, which already holds DNS Administrator for the domain
+  # proofs: the project's only zone is the plane's.
+  - target: { kind: HelmRelease, name: external-dns }
+    patch: |
+      - op: replace
+        path: /spec/values/provider
+        value: { name: google }
+      - op: replace
+        path: /spec/values/env
+        value: []
+      - op: add
+        path: /spec/values/extraArgs
+        value: ["--google-project=${project}", "--google-zone-visibility=public"]
+      - op: replace
+        path: /spec/values/serviceAccount
+        value:
+          name: external-dns
+          annotations: { iam.gke.io/gcp-service-account: "${cert_manager_sa}" }
