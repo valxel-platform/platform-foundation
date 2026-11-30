@@ -25,7 +25,8 @@ resource "aws_organizations_organization" "this" {
 locals {
   root = aws_organizations_organization.this.roots[0].id
   # Organizational units: security tooling, the platform's own tools, workloads by environment, and
-  # the sandbox where a release proves itself before production (docs/staging-runs.md).
+  # the sandbox where a release proves itself before production (docs/staging-runs.md). Keep
+  # var.accounts' ou validation (variables.tf) in step.
   ous = ["security", "platform", "nonprod", "prod", "sandbox"]
 }
 

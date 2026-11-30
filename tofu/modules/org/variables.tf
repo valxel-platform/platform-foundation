@@ -6,8 +6,9 @@ variable "accounts" {
     ou    = string
   }))
   validation {
-    condition     = alltrue([for a in values(var.accounts) : contains(["security", "platform", "nonprod", "prod"], a.ou)])
-    error_message = "Each account's ou must be one of security, platform, nonprod, prod."
+    # The same list as local.ous in main.tf.
+    condition     = alltrue([for a in values(var.accounts) : contains(["security", "platform", "nonprod", "prod", "sandbox"], a.ou)])
+    error_message = "Each account's ou must be one of security, platform, nonprod, prod, sandbox."
   }
   validation {
     condition     = contains(keys(var.accounts), "security")
