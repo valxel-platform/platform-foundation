@@ -19,7 +19,9 @@ resource "aws_organizations_organization" "this" {
     "sso.amazonaws.com",
     "account.amazonaws.com",
   ]
-  enabled_policy_types = ["SERVICE_CONTROL_POLICY", "TAG_POLICY"]
+  # Resource control policies are on by default in new organizations; listing them keeps OpenTofu
+  # from trying to turn them off (which also trips the provider's wait). None is attached yet.
+  enabled_policy_types = ["SERVICE_CONTROL_POLICY", "RESOURCE_CONTROL_POLICY", "TAG_POLICY"]
 }
 
 locals {
