@@ -1,0 +1,12 @@
+# scripts/bootstrap-gcp-org.sh writes terraform.tfvars; git ignores it. Keep it in your password manager.
+org_id          = "000000000000"
+admin_project   = "valxel-admin-xxxxxx"
+billing_account = "000000-000000-000000"
+suffix          = "xxxxxx"
+# monthly_budgets_usd = { security = 20, tools = 400, nonprod = 50, prod = 50 }
+# allowed_customer_ids = ["C0xxxxxxx"]   # gcloud organizations list: DIRECTORY_CUSTOMER_ID
+# lock_audit_bucket = true               # for good; once the retention is right
+github_owner_id = "000000000"
+repository_ids = {
+  platform-foundation = "000000000"
+}
