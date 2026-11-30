@@ -118,6 +118,11 @@ The admin account signs in only through the API: the login form is off. The sync
   `http_server_requests_seconds`, with `_count` for rates, and the `project` label.
 - The signer's image tag (`public.ecr.aws/aws-observability/aws-sigv4-proxy:1.13.1`, from its
   v1.13.1 release).
-- Logs and request traces aren't in Grafana yet: on a shared plane they need the same per-product
-  separation (logs per product's log group with a reader scoped to it; X-Ray can't be scoped by
-  product), which is still to design.
+
+## Logs and request traces
+
+These aren't in Grafana, by design. A shared plane would need them separated per product, and X-Ray
+can't be scoped by product; a CloudWatch Logs reader would also have the platform read log events
+itself. Support reads them instead on the product's Support page in the SDLC tool, through each
+environment's OpenChoreo observer, pinned to the product's own namespace, project and components
+(agentic-sdlc docs/operators.md, "Support: Grafana and MLflow through the tool").
