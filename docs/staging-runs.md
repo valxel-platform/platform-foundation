@@ -8,6 +8,14 @@ it up, runs the checks, and brings it down.
 
 The design, with diagrams and costs: the "Valxel cloud sandboxes and staging: architecture" doc.
 
+## Keeping the accounts out of public view
+
+This repository is public. Account, project and subscription IDs, role ARNs and identity provider
+names are never committed: they live in the git-ignored `terraform.tfvars` files (and your password
+manager), and the workflows read them from Actions secrets, which are masked in the public run
+logs. They aren't credentials (the clouds trust GitHub's token only from this repository's branch
+or environment), but there's no need to publish them.
+
 ## What stays and what doesn't
 
 Each cloud has three kinds of account: **staging** (the tool), and two **sandbox** accounts standing
@@ -78,10 +86,12 @@ managed identity with one federated credential per subject.
    `tofu/live/gcp-sandbox`, `tofu/live/azure-sandbox` (copy `terraform.tfvars.example`).
 3. Apply each staging stack by hand the first time (docs/gcp-staging.md, docs/azure-staging.md):
    import the GitHub App keys, make the database logins.
-4. Set the repository variables both sandbox stacks print:
-   `tofu output -json agentic_sdlc_variables` for agentic-sdlc and
-   `tofu output -json platform_foundation_variables` for this repository, e.g.
-   `gh variable set GCP_WIF_PROVIDER -R valxel-platform/platform-foundation -b <value>`.
+4. Save what both sandbox stacks print as **Actions secrets**, not variables: this repository and
+   agentic-sdlc are public, and so are their run logs, where a variable's value shows and a
+   secret's is masked. `tofu output -json agentic_sdlc_secrets` for agentic-sdlc and
+   `tofu output -json platform_foundation_secrets` for this repository, e.g.
+   `gh secret set GCP_WIF_PROVIDER -R valxel-platform/platform-foundation -b <value>`. Only
+   `STAGING_LIFECYCLE` (teardown or idle) is a variable.
 5. In this repository, make the `staging` environment (deployment branches: `main` only; a required
    reviewer if runs should wait for one) and its secrets `STAGING_GCP_TFVARS`,
    `STAGING_GCP_BACKEND`, `STAGING_AZURE_TFVARS`, `STAGING_AZURE_BACKEND`.

@@ -26,10 +26,10 @@ jobs:
         env:
           BRANCH: ${{ github.head_ref }}
           CLOUD: ${{ vars.CLOUD_PROVIDER || 'aws' }}
-          AWS_ACCOUNT: ${{ vars.AWS_ACCOUNT_TOOLS }}
-          GCP_PROVIDER: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
-          AZURE_CLIENT: ${{ vars.AZURE_CLIENT_ID }}
-          BUCKET: ${{ vars.REHEARSAL_BUCKET }}
+          AWS_ACCOUNT: ${{ secrets.AWS_ACCOUNT_TOOLS }}
+          GCP_PROVIDER: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          AZURE_CLIENT: ${{ secrets.AZURE_CLIENT_ID }}
+          BUCKET: ${{ secrets.REHEARSAL_BUCKET }}
         run: |
           # The cluster rehearses the release branch (the tool's, or one made by hand). A revert is a
           # rollback to images that already ran: it isn't rehearsed, and shouldn't wait.
@@ -52,20 +52,20 @@ jobs:
       - if: steps.which.outputs.run == 'true' && steps.which.outputs.cloud == 'aws'
         uses: aws-actions/configure-aws-credentials@v5
         with:
-          role-to-assume: arn:aws:iam::${{ vars.AWS_ACCOUNT_TOOLS }}:role/valxel-foundation-plan
+          role-to-assume: arn:aws:iam::${{ secrets.AWS_ACCOUNT_TOOLS }}:role/valxel-foundation-plan
           aws-region: us-east-1
           role-duration-seconds: 3600
       - if: steps.which.outputs.run == 'true' && steps.which.outputs.cloud == 'gcp'
         uses: google-github-actions/auth@v2
         with:
-          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
-          service_account: ${{ vars.GCP_REHEARSAL_READER }}
+          workload_identity_provider: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ secrets.GCP_REHEARSAL_READER }}
       - if: steps.which.outputs.run == 'true' && steps.which.outputs.cloud == 'azure'
         uses: azure/login@v2
         with:
-          client-id: ${{ vars.AZURE_CLIENT_ID }}
-          tenant-id: ${{ vars.AZURE_TENANT_ID }}
-          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
       - name: Wait for the report
         if: steps.which.outputs.run == 'true'
         env:

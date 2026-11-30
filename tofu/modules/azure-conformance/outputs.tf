@@ -1,5 +1,5 @@
 output "variables" {
-  description = "agentic-sdlc's repository variables for the nightly job's Azure resources."
+  description = "agentic-sdlc's Actions secrets for the nightly job's Azure resources."
   value = {
     AZURE_CONFORMANCE_VAULT     = azurerm_key_vault.conformance.vault_uri
     AZURE_CONFORMANCE_KEY       = azurerm_key_vault_key.signing.id # versioned: the signer names a version

@@ -1,5 +1,5 @@
-output "agentic_sdlc_variables" {
-  description = "agentic-sdlc's repository variables for the nightly job: gh variable set <NAME> -R valxel-platform/agentic-sdlc -b <value>"
+output "agentic_sdlc_secrets" {
+  description = "agentic-sdlc's Actions secrets for the nightly job (secrets: the repository and its run logs are public): gh secret set <NAME> -R valxel-platform/agentic-sdlc -b <value>"
   value = merge(module.conformance.variables, {
     GCP_WIF_PROVIDER    = module.github.provider
     GCP_SERVICE_ACCOUNT = module.github.service_accounts["nightly"]
@@ -7,8 +7,8 @@ output "agentic_sdlc_variables" {
   })
 }
 
-output "platform_foundation_variables" {
-  description = "platform-foundation's repository variables for release runs."
+output "platform_foundation_secrets" {
+  description = "platform-foundation's Actions secrets for release runs: gh secret set <NAME> -R valxel-platform/platform-foundation -b <value>"
   value = {
     GCP_WIF_PROVIDER            = module.github.provider
     GCP_RELEASE_SERVICE_ACCOUNT = module.github.service_accounts["release"]

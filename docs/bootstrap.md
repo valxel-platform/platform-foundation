@@ -191,7 +191,9 @@ Multi-AZ Keycloak with three instances, deletion protection, and backups replica
 Each workload account has `valxel-foundation-plan` (read-only, any PR or main) and
 `valxel-foundation-apply` (admin, only from the GitHub environment named after the stack).
 Create the environments `tools`, `nonprod`, `prod` in the repository with a required reviewer,
-and the repository variables `AWS_ACCOUNT_TOOLS`, `AWS_ACCOUNT_NONPROD`, `AWS_ACCOUNT_PROD`.
+the Actions secrets `AWS_ACCOUNT_TOOLS`, `AWS_ACCOUNT_NONPROD`, `AWS_ACCOUNT_PROD` (secrets, not
+variables: the repository and its run logs are public, and a secret is masked in them), and the
+repository variable `AWS_FOUNDATION_CI` set to `on`, which turns the plan, apply and drift jobs on.
 Copy each stack's `terraform.tfvars` and `backend.hcl` into repository secrets `TFVARS_<STACK>`
 and `BACKEND_HCL_<STACK>` (the PR plan reads them without an environment, so its token carries
 the read-only role's subject). From now on, nobody applies from a laptop.

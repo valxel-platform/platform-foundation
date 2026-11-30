@@ -4,10 +4,12 @@ name: staging
 # tofu/live/{gcp,azure}-sandbox trust only from this repository's protected `staging` environment:
 # no cloud key is stored here.
 #
-# Repository variables (from tofu/live/*-sandbox's platform_foundation_variables output):
+# Secrets, not variables: this repository is public and so are its run logs, where a variable's
+# value shows and a secret's is masked (docs/staging-runs.md). From tofu/live/*-sandbox's
+# platform_foundation_secrets output:
 #   GCP_WIF_PROVIDER, GCP_RELEASE_SERVICE_ACCOUNT
 #   AZURE_RELEASE_CLIENT_ID, AZURE_TENANT_ID, AZURE_STAGING_SUBSCRIPTION
-#   STAGING_LIFECYCLE   teardown (the default) or idle: what `down` leaves
+# Repository variable: STAGING_LIFECYCLE, teardown (the default) or idle: what `down` leaves
 # Environment secrets (in `staging`), as apply.yml's: STAGING_<CLOUD>_TFVARS (terraform.tfvars)
 # and STAGING_<CLOUD>_BACKEND (the backend config: bucket and prefix, or storage account).
 on:
@@ -51,14 +53,14 @@ jobs:
       - if: inputs.cloud == 'gcp'
         uses: google-github-actions/auth@v2
         with:
-          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
-          service_account: ${{ vars.GCP_RELEASE_SERVICE_ACCOUNT }}
+          workload_identity_provider: ${{ secrets.GCP_WIF_PROVIDER }}
+          service_account: ${{ secrets.GCP_RELEASE_SERVICE_ACCOUNT }}
       - if: inputs.cloud == 'azure'
         uses: azure/login@v2
         with:
-          client-id: ${{ vars.AZURE_RELEASE_CLIENT_ID }}
-          tenant-id: ${{ vars.AZURE_TENANT_ID }}
-          subscription-id: ${{ vars.AZURE_STAGING_SUBSCRIPTION }}
+          client-id: ${{ secrets.AZURE_RELEASE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_STAGING_SUBSCRIPTION }}
       - name: Stack settings
         env:
           TFVARS: ${{ inputs.cloud == 'gcp' && secrets.STAGING_GCP_TFVARS || secrets.STAGING_AZURE_TFVARS }}
@@ -73,7 +75,7 @@ jobs:
         env:
           # The azurerm provider and backend sign in with the same OIDC token azure/login used.
           ARM_USE_OIDC: "true"
-          ARM_CLIENT_ID: ${{ vars.AZURE_RELEASE_CLIENT_ID }}
-          ARM_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
-          ARM_SUBSCRIPTION_ID: ${{ vars.AZURE_STAGING_SUBSCRIPTION }}
+          ARM_CLIENT_ID: ${{ secrets.AZURE_RELEASE_CLIENT_ID }}
+          ARM_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+          ARM_SUBSCRIPTION_ID: ${{ secrets.AZURE_STAGING_SUBSCRIPTION }}
         run: scripts/staging.sh "${{ inputs.cloud }}" "${{ inputs.action }}"
