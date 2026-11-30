@@ -41,6 +41,58 @@ locals {
   "repo:${var.github_org}@${var.github_owner_id}/${name}@${id}" : "repo:${var.github_org}/${name}") }
 }
 
+provider "aws" {
+  alias  = "prod"
+  region = var.region
+  assume_role {
+    role_arn     = "arn:aws:iam::${var.accounts.prod}:role/OrganizationAccountAccessRole"
+    session_name = "aws-sandbox"
+  }
+  default_tags {
+    tags = { "valxel:managed-by" = "platform-foundation", "valxel:stack" = "aws-sandbox" }
+  }
+}
+
+# The release run's reach into the sandbox customer, as on Google Cloud (Editor) and Azure
+# (Contributor): the staging account's release role (valxel-foundation-apply, which only
+# platform-foundation's protected `staging` environment may assume) may assume valxel-release here,
+# to set up and remove what a test run puts in the customer's accounts. Nothing in production.
+data "aws_iam_policy_document" "release_trust" {
+  statement {
+    actions = ["sts:AssumeRole", "sts:TagSession"]
+    principals {
+      type        = "AWS"
+      identifiers = ["arn:aws:iam::${var.accounts.staging}:role/valxel-foundation-apply"]
+    }
+  }
+}
+
+resource "aws_iam_role" "release_nonprod" {
+  provider             = aws.nonprod
+  name                 = "valxel-release"
+  assume_role_policy   = data.aws_iam_policy_document.release_trust.json
+  max_session_duration = 3600
+}
+
+resource "aws_iam_role_policy_attachment" "release_nonprod" {
+  provider   = aws.nonprod
+  role       = aws_iam_role.release_nonprod.name
+  policy_arn = "arn:aws:iam::aws:policy/PowerUserAccess"
+}
+
+resource "aws_iam_role" "release_prod" {
+  provider             = aws.prod
+  name                 = "valxel-release"
+  assume_role_policy   = data.aws_iam_policy_document.release_trust.json
+  max_session_duration = 3600
+}
+
+resource "aws_iam_role_policy_attachment" "release_prod" {
+  provider   = aws.prod
+  role       = aws_iam_role.release_prod.name
+  policy_arn = "arn:aws:iam::aws:policy/PowerUserAccess"
+}
+
 module "conformance" {
   source    = "../../modules/aws-conformance"
   providers = { aws = aws.nonprod }

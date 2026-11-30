@@ -1,5 +1,5 @@
 variable "env" {
-  description = "tools, nonprod or prod: names the cluster (valxel-<env>) and its gitops directory."
+  description = "tools, nonprod, prod or staging: names the cluster (valxel-<env>) and its gitops directory."
   type        = string
 }
 
@@ -121,4 +121,14 @@ variable "shared_files" {
   description = "A shared, encrypted, backed-up EFS file system and the EFS CSI driver (the tools cluster: the SDLC tool's artifacts)."
   type        = bool
   default     = false
+}
+
+variable "mode" {
+  description = "up, idle or down (staging's lifecycle, docs/staging-runs.md): down removes the cluster and shared files, idle keeps the cluster with no system nodes. tools, nonprod and prod stay up."
+  type        = string
+  default     = "up"
+  validation {
+    condition     = contains(["up", "idle", "down"], var.mode)
+    error_message = "mode is up, idle or down."
+  }
 }

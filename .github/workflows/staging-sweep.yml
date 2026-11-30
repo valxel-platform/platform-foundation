@@ -1,7 +1,7 @@
 name: staging-sweep
 # Every night: each staging plane goes back to what STAGING_LIFECYCLE leaves between runs (a run
 # that failed before its `down`, or one kept up by hand, doesn't stay up overnight), and a database
-# that started itself again is stopped (Azure PostgreSQL restarts after seven days stopped).
+# that started itself again is stopped (Azure PostgreSQL and AWS RDS restart after seven days stopped).
 # docs/staging-runs.md. Skips a cloud whose variables aren't set yet.
 on:
   schedule: [{ cron: "17 9 * * *" }]   # 03:17 Central
@@ -20,13 +20,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        cloud: [gcp, azure]
+        cloud: [gcp, azure, aws]
     concurrency:
       group: staging-${{ matrix.cloud }}
       cancel-in-progress: false
     env:
       LIFECYCLE: ${{ vars.STAGING_LIFECYCLE || 'teardown' }}
-      CONFIGURED: ${{ matrix.cloud == 'gcp' && secrets.GCP_RELEASE_SERVICE_ACCOUNT || secrets.AZURE_RELEASE_CLIENT_ID }}
+      CONFIGURED: ${{ matrix.cloud == 'gcp' && secrets.GCP_RELEASE_SERVICE_ACCOUNT || matrix.cloud == 'azure' && secrets.AZURE_RELEASE_CLIENT_ID || secrets.AWS_STAGING_RELEASE_ROLE_ARN }}
     steps:
       - if: env.CONFIGURED == ''
         run: 'echo "::notice::${{ matrix.cloud }} staging is not set up yet (docs/staging-runs.md), nothing to sweep"'
@@ -48,11 +48,17 @@ jobs:
           client-id: ${{ secrets.AZURE_RELEASE_CLIENT_ID }}
           tenant-id: ${{ secrets.AZURE_TENANT_ID }}
           subscription-id: ${{ secrets.AZURE_STAGING_SUBSCRIPTION }}
+      - if: env.CONFIGURED != '' && matrix.cloud == 'aws'
+        uses: aws-actions/configure-aws-credentials@v5
+        with:
+          role-to-assume: ${{ secrets.AWS_STAGING_RELEASE_ROLE_ARN }}
+          aws-region: ${{ secrets.AWS_STAGING_REGION || 'us-east-1' }}
+          mask-aws-account-id: true
       - if: env.CONFIGURED != ''
         name: Down and enforce
         env:
-          TFVARS_TEXT: ${{ matrix.cloud == 'gcp' && secrets.STAGING_GCP_TFVARS || secrets.STAGING_AZURE_TFVARS }}
-          BACKEND_TEXT: ${{ matrix.cloud == 'gcp' && secrets.STAGING_GCP_BACKEND || secrets.STAGING_AZURE_BACKEND }}
+          TFVARS_TEXT: ${{ secrets[format('STAGING_{0}_TFVARS', matrix.cloud)] }}
+          BACKEND_TEXT: ${{ secrets[format('STAGING_{0}_BACKEND', matrix.cloud)] }}
           ARM_USE_OIDC: "true"
           ARM_CLIENT_ID: ${{ secrets.AZURE_RELEASE_CLIENT_ID }}
           ARM_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}

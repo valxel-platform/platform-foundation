@@ -1,7 +1,12 @@
 name: apply
-# Applies the workload stacks after a merge to main, one at a time: nonprod first, then tools,
-# then prod. Each waits for its environment's required reviewer, who sees the plan in the log
-# before approving. org and security are applied by hand (docs/bootstrap.md).
+# Applies the workload stacks after a merge to main. Each waits for its environment's required
+# reviewer, who sees the plan in the log before approving. org and security are applied by hand
+# (docs/bootstrap.md).
+#
+# The production lock (docs/clouds.md): each cloud's production tool stack (AWS tools, gcp-tools,
+# azure-tools) has its own job, off until that cloud's repository variable is on: AWS_TOOLS_CI,
+# GCP_TOOLS_CI, AZURE_TOOLS_CI. scripts/check-production-lock.py fails CI if a job could reach
+# one without it.
 on:
   push:
     branches: [main]
@@ -24,7 +29,7 @@ jobs:
       max-parallel: 1
       fail-fast: true
       matrix:
-        stack: [nonprod, tools, prod]
+        stack: [nonprod, prod]   # Valxel's own products' accounts; the tools account is aws-tools below
     environment: ${{ matrix.stack }}
     steps:
       - uses: actions/checkout@v5
@@ -47,8 +52,34 @@ jobs:
           tofu plan -input=false -no-color -out=plan.bin
           tofu apply -input=false -no-color plan.bin
 
-  # The production tool on Google Cloud (tofu/live/gcp-tools, docs/bootstrap-gcp.md): off until the
-  # repository variable GCP_TOOLS_CI is on. Waits for the gcp-tools environment's reviewer, who
+  # The production tool on AWS (tofu/live/tools): locked until AWS_TOOLS_CI is on.
+  aws-tools:
+    if: vars.AWS_FOUNDATION_CI == 'on' && vars.AWS_TOOLS_CI == 'on'
+    runs-on: ubuntu-latest
+    environment: tools
+    steps:
+      - uses: actions/checkout@v5
+      - uses: opentofu/setup-opentofu@v1
+        with:
+          tofu_version: ${{ env.TOFU_VERSION }}
+      - uses: aws-actions/configure-aws-credentials@v5
+        with:
+          role-to-assume: arn:aws:iam::${{ secrets.AWS_ACCOUNT_TOOLS }}:role/valxel-foundation-apply
+          aws-region: us-east-1
+      - name: Apply
+        working-directory: tofu/live/tools
+        env:
+          TFVARS: ${{ secrets.TFVARS_TOOLS }}
+          BACKEND_HCL: ${{ secrets.BACKEND_HCL_TOOLS }}
+        run: |
+          printf '%s\n' "$TFVARS" > terraform.tfvars
+          printf '%s\n' "$BACKEND_HCL" > backend.hcl
+          tofu init -input=false -backend-config=backend.hcl
+          tofu plan -input=false -no-color -out=plan.bin
+          tofu apply -input=false -no-color plan.bin
+
+  # The production tool on Google Cloud (tofu/live/gcp-tools, docs/bootstrap-gcp.md): locked until
+  # the repository variable GCP_TOOLS_CI is on. Waits for the gcp-tools environment's reviewer, who
   # approves a release that has passed its staging run and rehearsal; signs in as gh-production
   # (tofu/live/gcp-org) with GitHub's OIDC token, no key.
   gcp-tools:
@@ -69,6 +100,38 @@ jobs:
         env:
           TFVARS: ${{ secrets.TFVARS_GCP_TOOLS }}
           BACKEND_HCL: ${{ secrets.BACKEND_HCL_GCP_TOOLS }}
+        run: |
+          printf '%s\n' "$TFVARS" > terraform.tfvars
+          printf '%s\n' "$BACKEND_HCL" > backend.hcl
+          tofu init -input=false -backend-config=backend.hcl
+          tofu plan -input=false -no-color -out=plan.bin
+          tofu apply -input=false -no-color plan.bin
+
+  # The production tool on Azure (tofu/live/azure-tools, docs/bootstrap-azure.md): locked until
+  # AZURE_TOOLS_CI is on. Signs in as gh-production (tofu/live/azure-org) with GitHub's OIDC token.
+  azure-tools:
+    if: vars.AZURE_TOOLS_CI == 'on'
+    runs-on: ubuntu-latest
+    environment: azure-tools
+    steps:
+      - uses: actions/checkout@v5
+      - uses: opentofu/setup-opentofu@v1
+        with:
+          tofu_version: ${{ env.TOFU_VERSION }}
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_PRODUCTION_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_TOOLS_SUBSCRIPTION }}
+      - name: Apply
+        working-directory: tofu/live/azure-tools
+        env:
+          TFVARS: ${{ secrets.TFVARS_AZURE_TOOLS }}
+          BACKEND_HCL: ${{ secrets.BACKEND_HCL_AZURE_TOOLS }}
+          ARM_USE_OIDC: "true"
+          ARM_CLIENT_ID: ${{ secrets.AZURE_PRODUCTION_CLIENT_ID }}
+          ARM_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+          ARM_SUBSCRIPTION_ID: ${{ secrets.AZURE_TOOLS_SUBSCRIPTION }}
         run: |
           printf '%s\n' "$TFVARS" > terraform.tfvars
           printf '%s\n' "$BACKEND_HCL" > backend.hcl

@@ -1,0 +1,14 @@
+# The production tool on Azure (docs/bootstrap-azure.md). git ignores terraform.tfvars; keep it in
+# your password manager, and in platform-foundation's TFVARS_AZURE_TOOLS secret for the apply job.
+subscription          = "<tools subscription id>"
+location              = "eastus2"
+domain                = "sdlc.azure.valxel.dev"
+admin_cidrs           = { office = "<office egress range>/32" }
+admin_group_object_id = "<Entra group that administers production>"
+# backend.hcl (and the BACKEND_HCL_AZURE_TOOLS secret):
+#   subscription_id      = "<tools subscription id>"
+#   resource_group_name  = "valxel-tfstate"
+#   storage_account_name = "<azure-org's AZURE_TOOLS_STATE_ACCOUNT>"
+#   container_name       = "tfstate"
+#   key                  = "azure-tools.tfstate"
+#   use_azuread_auth     = true

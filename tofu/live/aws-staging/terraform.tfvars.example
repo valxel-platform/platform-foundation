@@ -1,0 +1,23 @@
+# The internal staging plane on AWS (docs/staging-runs.md), in the staging account. git ignores
+# terraform.tfvars; scripts/bootstrap-aws-sandbox.sh writes it. scripts/staging.sh sets mode.
+region          = "us-east-1"
+domain          = "staging-aws.valxel.com"
+vpc_cidr        = "10.40.0.0/16"
+data_plane      = false
+assume_role_arn = "arn:aws:iam::<staging account>:role/OrganizationAccountAccessRole" # from a laptop; empty in CI
+admin_role_arns = {
+  admins = "arn:aws:iam::<staging account>:role/OrganizationAccountAccessRole"
+}
+system_nodes = 2
+# The tools stack's databases, at their smallest.
+databases = {
+  sdlc        = { database = "valxel_sdlc", instance_class = "db.t4g.micro" }
+  langfuse    = { database = "langfuse", instance_class = "db.t4g.micro" }
+  audit       = { database = "valxel_audit", instance_class = "db.t4g.micro" }
+  llm-gateway = { database = "llm_gateway", instance_class = "db.t4g.micro" }
+  grafana     = { database = "grafana", instance_class = "db.t4g.micro" }
+}
+monthly_budget_usd = 150
+cluster_vars = {
+  control_plane_domain = "staging-aws.valxel.com"
+}

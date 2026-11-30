@@ -106,8 +106,15 @@ done
 
 # ---------------------------------------------------------------- 3. management group
 step "3. Management group $group"
-az account management-group show --name "$group" >/dev/null 2>&1 ||
-  az account management-group create --name "$group" --display-name "$group" >/dev/null
+# Under the organization's root group if scripts/bootstrap-azure-org.sh made it; else under the
+# tenant root, and that script moves it later.
+if ! az account management-group show --name "$group" >/dev/null 2>&1; then
+  if az account management-group show --name "$name" >/dev/null 2>&1; then
+    az account management-group create --name "$group" --display-name "$group" --parent "$name" >/dev/null
+  else
+    az account management-group create --name "$group" --display-name "$group" >/dev/null
+  fi
+fi
 for role in staging sandbox-nonprod sandbox-prod; do
   az account management-group subscription add --name "$group" --subscription "$(sub "$role")" >/dev/null
 done

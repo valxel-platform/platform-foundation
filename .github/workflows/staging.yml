@@ -1,7 +1,7 @@
 name: staging
 # Brings a staging plane up for a release run, or down after it (docs/staging-runs.md), with
 # scripts/staging.sh. Signs in with GitHub's OIDC token as the release identity that
-# tofu/live/{gcp,azure}-sandbox trust only from this repository's protected `staging` environment:
+# tofu/live/{gcp,azure}-sandbox (and on AWS the staging account baseline) trust only from this repository's protected `staging` environment:
 # no cloud key is stored here.
 #
 # Secrets, not variables: this repository is public and so are its run logs, where a variable's
@@ -9,6 +9,7 @@ name: staging
 # platform_foundation_secrets output:
 #   GCP_WIF_PROVIDER, GCP_RELEASE_SERVICE_ACCOUNT
 #   AZURE_RELEASE_CLIENT_ID, AZURE_TENANT_ID, AZURE_STAGING_SUBSCRIPTION
+#   AWS_STAGING_RELEASE_ROLE_ARN (arn:aws:iam::<staging>:role/valxel-foundation-apply), AWS_STAGING_REGION
 # Repository variable: STAGING_LIFECYCLE, teardown (the default) or idle: what `down` leaves
 # Environment secrets (in `staging`), as apply.yml's: STAGING_<CLOUD>_TFVARS (terraform.tfvars)
 # and STAGING_<CLOUD>_BACKEND (the backend config: bucket and prefix, or storage account).
@@ -18,7 +19,7 @@ on:
       cloud:
         description: Which plane
         type: choice
-        options: [gcp, azure]
+        options: [gcp, azure, aws]
       action:
         description: up for a run, down after it, status to look
         type: choice
@@ -61,10 +62,16 @@ jobs:
           client-id: ${{ secrets.AZURE_RELEASE_CLIENT_ID }}
           tenant-id: ${{ secrets.AZURE_TENANT_ID }}
           subscription-id: ${{ secrets.AZURE_STAGING_SUBSCRIPTION }}
+      - if: inputs.cloud == 'aws'
+        uses: aws-actions/configure-aws-credentials@v5
+        with:
+          role-to-assume: ${{ secrets.AWS_STAGING_RELEASE_ROLE_ARN }}
+          aws-region: ${{ secrets.AWS_STAGING_REGION || 'us-east-1' }}
+          mask-aws-account-id: true
       - name: Stack settings
         env:
-          TFVARS: ${{ inputs.cloud == 'gcp' && secrets.STAGING_GCP_TFVARS || secrets.STAGING_AZURE_TFVARS }}
-          BACKEND: ${{ inputs.cloud == 'gcp' && secrets.STAGING_GCP_BACKEND || secrets.STAGING_AZURE_BACKEND }}
+          TFVARS: ${{ secrets[format('STAGING_{0}_TFVARS', inputs.cloud)] }}
+          BACKEND: ${{ secrets[format('STAGING_{0}_BACKEND', inputs.cloud)] }}
         run: |
           umask 077
           printf '%s\n' "$TFVARS" > "$RUNNER_TEMP/staging.tfvars"

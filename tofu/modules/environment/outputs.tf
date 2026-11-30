@@ -1,13 +1,13 @@
 output "cluster_name" {
-  value = module.cluster.name
+  value = one(module.cluster[*].name)
 }
 
 output "cluster_endpoint" {
-  value = module.cluster.endpoint
+  value = one(module.cluster[*].endpoint)
 }
 
 output "cluster_ca" {
-  value = module.cluster.certificate_authority_data
+  value = one(module.cluster[*].certificate_authority_data)
 }
 
 output "zone_name_servers" {
@@ -16,7 +16,7 @@ output "zone_name_servers" {
 }
 
 output "pod_role_arns" {
-  value = module.cluster.pod_role_arns
+  value = try(module.cluster[0].pod_role_arns, {})
 }
 
 output "budget_topic_arn" {
@@ -36,5 +36,5 @@ output "platform_kms_key_arn" {
 }
 
 output "shared_files_id" {
-  value = var.shared_files ? aws_efs_file_system.shared[0].id : ""
+  value = local.shared_files ? aws_efs_file_system.shared[0].id : ""
 }

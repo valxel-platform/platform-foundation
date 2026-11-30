@@ -196,6 +196,13 @@ resource "aws_iam_openid_connect_provider" "github" {
   client_id_list = ["sts.amazonaws.com"]
 }
 
+locals {
+  # GitHub's token subject for the repository: with IDs when the organization uses immutable
+  # subject claims (valxel-platform does), else repo:<org>/<repo>.
+  github_subject = var.github_repo_ids == null ? "repo:${var.github_repo}" : format("repo:%s@%s/%s@%s",
+  split("/", var.github_repo)[0], var.github_repo_ids.owner, split("/", var.github_repo)[1], var.github_repo_ids.repository)
+}
+
 data "aws_iam_policy_document" "ci_trust" {
   for_each = { plan = "*", apply = "ref:refs/heads/main" }
   statement {
@@ -213,8 +220,8 @@ data "aws_iam_policy_document" "ci_trust" {
     condition {
       test     = "StringLike"
       variable = "token.actions.githubusercontent.com:sub"
-      values = each.key == "plan" ? ["repo:${var.github_repo}:pull_request", "repo:${var.github_repo}:ref:refs/heads/main"] : [
-        "repo:${var.github_repo}:environment:${var.env}",
+      values = each.key == "plan" ? ["${local.github_subject}:pull_request", "${local.github_subject}:ref:refs/heads/main"] : [
+        "${local.github_subject}:environment:${var.env}",
       ]
     }
   }

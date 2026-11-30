@@ -14,6 +14,18 @@ terraform {
 locals {
   cluster = "valxel-${var.env}"
   tags    = { "valxel:env" = var.env, "valxel:data-class" = var.data_class }
+  # var.mode (staging's lifecycle, docs/staging-runs.md): down removes the cluster and the shared
+  # file system; idle keeps the cluster with no system nodes. The baseline, network, databases
+  # (stopped by scripts/staging.sh) and keys stay. tools, nonprod and prod are always up.
+  run          = var.mode == "down" ? 0 : 1
+  system_nodes = var.mode == "idle" ? 0 : var.system_nodes
+  shared_files = var.shared_files && var.mode != "down"
+}
+
+# The cluster became optional (var.mode): the always-up stacks keep the one they have.
+moved {
+  from = module.cluster
+  to   = module.cluster[0]
 }
 
 module "baseline" {
@@ -40,6 +52,7 @@ module "network" {
 }
 
 module "cluster" {
+  count                 = local.run
   source                = "../cluster"
   name                  = local.cluster
   env                   = var.env
@@ -53,20 +66,20 @@ module "cluster" {
   kms_key_arn           = module.baseline.platform_kms_key_arn
   deletion_protection   = var.production
   system_instance_types = var.system_instance_types
-  system_nodes          = var.system_nodes
+  system_nodes          = local.system_nodes
   zone_id               = module.baseline.zone_id
   domain                = var.domain
   crossplane            = var.data_plane
   extra_pod_roles       = var.extra_pod_roles
-  efs_csi_driver        = var.shared_files
+  efs_csi_driver        = local.shared_files
   gitops_cluster_dir    = var.env
   cluster_vars = merge({
     # Karpenter: production stays on-demand; the other clusters run spot first.
-    capacity_types                          = var.production ? "[\"on-demand\"]" : "[\"spot\", \"on-demand\"]"
-    node_cpu_limit                          = tostring(var.node_cpu_limit)
-    cache_subnet_group                      = module.network.cache_subnet_group
-    keycloak_instances                      = var.production ? "3" : "1"
-    }, var.shared_files ? { shared_files_id = aws_efs_file_system.shared[0].id } : {}, var.cluster_vars, {
+    capacity_types                            = var.production ? "[\"on-demand\"]" : "[\"spot\", \"on-demand\"]"
+    node_cpu_limit                            = tostring(var.node_cpu_limit)
+    cache_subnet_group                        = module.network.cache_subnet_group
+    keycloak_instances                        = var.production ? "3" : "1"
+    }, local.shared_files ? { shared_files_id = aws_efs_file_system.shared[0].id } : {}, var.cluster_vars, {
     for name, db in module.database : "db_${replace(name, "-", "_")}_host" => db.endpoint
     }, {
     for name, db in module.database : "db_${replace(name, "-", "_")}_secret" => db.master_secret_arn
@@ -89,7 +102,7 @@ module "database" {
   backup_days               = var.production ? 14 : 7
   vpc_id                    = module.network.vpc_id
   subnet_group              = module.network.database_subnet_group
-  client_security_group_ids = [module.cluster.node_security_group_id]
+  client_security_group_ids = module.cluster[*].node_security_group_id
   kms_key_arn               = module.baseline.platform_kms_key_arn
   dr_kms_key_arn            = var.dr_kms_key_arn
   tags                      = local.tags
@@ -101,7 +114,7 @@ module "database" {
 # efs StorageClass): the SDLC tool's artifacts, which its API and worker pods share. Encrypted with
 # the platform key, backed up daily by AWS Backup, reachable over NFS from the cluster's nodes only.
 resource "aws_efs_file_system" "shared" {
-  count            = var.shared_files ? 1 : 0
+  count            = local.shared_files ? 1 : 0
   creation_token   = "${local.cluster}-shared"
   encrypted        = true
   kms_key_id       = module.baseline.platform_kms_key_arn
@@ -117,7 +130,7 @@ resource "aws_efs_file_system" "shared" {
 }
 
 resource "aws_efs_backup_policy" "shared" {
-  count          = var.shared_files ? 1 : 0
+  count          = local.shared_files ? 1 : 0
   file_system_id = aws_efs_file_system.shared[0].id
   backup_policy {
     status = "ENABLED"
@@ -126,7 +139,7 @@ resource "aws_efs_backup_policy" "shared" {
 
 # Only TLS, and only through an access point: nobody mounts the root of the file system.
 resource "aws_efs_file_system_policy" "shared" {
-  count          = var.shared_files ? 1 : 0
+  count          = local.shared_files ? 1 : 0
   file_system_id = aws_efs_file_system.shared[0].id
   policy = jsonencode({ Version = "2012-10-17", Statement = [
     { Sid = "TlsOnly", Effect = "Deny", Principal = { AWS = "*" }, Action = "*",
@@ -142,7 +155,7 @@ resource "aws_efs_file_system_policy" "shared" {
 }
 
 resource "aws_security_group" "shared_files" {
-  count       = var.shared_files ? 1 : 0
+  count       = local.shared_files ? 1 : 0
   name        = "${local.cluster}-shared-files"
   description = "The shared file system: NFS from the cluster's nodes only"
   vpc_id      = module.network.vpc_id
@@ -150,9 +163,9 @@ resource "aws_security_group" "shared_files" {
 }
 
 resource "aws_vpc_security_group_ingress_rule" "shared_files" {
-  count                        = var.shared_files ? 1 : 0
+  count                        = local.shared_files ? 1 : 0
   security_group_id            = aws_security_group.shared_files[0].id
-  referenced_security_group_id = module.cluster.node_security_group_id
+  referenced_security_group_id = module.cluster[0].node_security_group_id
   from_port                    = 2049
   to_port                      = 2049
   ip_protocol                  = "tcp"
@@ -160,7 +173,7 @@ resource "aws_vpc_security_group_ingress_rule" "shared_files" {
 }
 
 resource "aws_efs_mount_target" "shared" {
-  count           = var.shared_files ? length(module.network.private_subnets) : 0
+  count           = local.shared_files ? length(module.network.private_subnets) : 0
   file_system_id  = aws_efs_file_system.shared[0].id
   subnet_id       = module.network.private_subnets[count.index]
   security_groups = [aws_security_group.shared_files[0].id]
