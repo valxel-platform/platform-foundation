@@ -60,3 +60,27 @@ resource "google_project_iam_member" "production_tools" {
   role    = "roles/owner"
   member  = "serviceAccount:${module.github.service_accounts["production"]}"
 }
+
+# gcp-tools' state, in the tools project: gh-production (Owner there) can reach it, and nothing of
+# the organization's own state.
+resource "google_storage_bucket" "tools_state" {
+  #checkov:skip=CKV_GCP_62:A state bucket; its access is in the organization's audit logs
+  project                     = module.org.projects["tools"]
+  name                        = "${module.org.projects["tools"]}-tfstate"
+  location                    = "US"
+  uniform_bucket_level_access = true
+  public_access_prevention    = "enforced"
+  force_destroy               = false
+  versioning {
+    enabled = true
+  }
+  lifecycle_rule {
+    condition {
+      num_newer_versions = 20
+      with_state         = "ARCHIVED"
+    }
+    action {
+      type = "Delete"
+    }
+  }
+}

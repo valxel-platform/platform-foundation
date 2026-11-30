@@ -46,3 +46,32 @@ jobs:
           tofu init -input=false -backend-config=backend.hcl
           tofu plan -input=false -no-color -out=plan.bin
           tofu apply -input=false -no-color plan.bin
+
+  # The production tool on Google Cloud (tofu/live/gcp-tools, docs/bootstrap-gcp.md): off until the
+  # repository variable GCP_TOOLS_CI is on. Waits for the gcp-tools environment's reviewer, who
+  # approves a release that has passed its staging run and rehearsal; signs in as gh-production
+  # (tofu/live/gcp-org) with GitHub's OIDC token, no key.
+  gcp-tools:
+    if: vars.GCP_TOOLS_CI == 'on'
+    runs-on: ubuntu-latest
+    environment: gcp-tools
+    steps:
+      - uses: actions/checkout@v5
+      - uses: opentofu/setup-opentofu@v1
+        with:
+          tofu_version: ${{ env.TOFU_VERSION }}
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ secrets.GCP_PRODUCTION_WIF_PROVIDER }}
+          service_account: ${{ secrets.GCP_PRODUCTION_SERVICE_ACCOUNT }}
+      - name: Apply
+        working-directory: tofu/live/gcp-tools
+        env:
+          TFVARS: ${{ secrets.TFVARS_GCP_TOOLS }}
+          BACKEND_HCL: ${{ secrets.BACKEND_HCL_GCP_TOOLS }}
+        run: |
+          printf '%s\n' "$TFVARS" > terraform.tfvars
+          printf '%s\n' "$BACKEND_HCL" > backend.hcl
+          tofu init -input=false -backend-config=backend.hcl
+          tofu plan -input=false -no-color -out=plan.bin
+          tofu apply -input=false -no-color plan.bin

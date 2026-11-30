@@ -14,8 +14,21 @@ here is specific to Valxel but the defaults.
 | GuardDuty, Security Hub | Security Command Center, Standard tier: turned on in the console (free) |
 | `valxel-foundation-apply` role | `gh-production` in the tools project: only platform-foundation's protected `gcp-tools` environment may act as it |
 
-The projects are empty: the production tool plane goes into `tools` when there's a reason to run it
-on Google Cloud (`tofu/live/gcp-tools`, later).
+The projects start empty. The production tool plane is written but not applied:
+`tofu/live/gcp-tools`, the staging plane at production sizes (regional cluster, Cloud SQL with a
+standby, deletion protection, always up), with its state in the tools project's own bucket.
+
+## The production tool, when it's time
+
+Only after the release has passed staging (docs/staging-runs.md):
+
+1. `tofu/live/gcp-tools/terraform.tfvars` and `backend.hcl` from the examples (bucket
+   `valxel-tools-<suffix>-tfstate`), and the first apply by hand, for the GitHub Apps' key import
+   (docs/gcp-staging.md). About $300 to $500 a month from then on.
+2. In platform-foundation: the `gcp-tools` environment with a required reviewer, the secrets
+   `TFVARS_GCP_TOOLS` and `BACKEND_HCL_GCP_TOOLS` (the two files' contents), and the variable
+   `GCP_TOOLS_CI = on`. From then on `apply.yml`'s `gcp-tools` job applies it after a merge, once
+   the reviewer approves, as `gh-production`.
 
 ## Before you start
 
