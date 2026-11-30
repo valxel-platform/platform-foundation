@@ -59,10 +59,19 @@ resource "google_kms_crypto_key_iam_member" "gke_secrets" {
   member        = "serviceAccount:service-${data.google_project.this.number}@container-engine-robot.iam.gserviceaccount.com"
 }
 
+# Cloud SQL's service agent only exists once something asks for it: in a new project, enabling the
+# API isn't enough, and granting it the key fails with "does not exist". This makes it.
+resource "google_project_service_identity" "cloudsql" {
+  provider   = google-beta
+  project    = var.project
+  service    = "sqladmin.googleapis.com"
+  depends_on = [google_project_service.apis]
+}
+
 resource "google_kms_crypto_key_iam_member" "cloudsql" {
   crypto_key_id = google_kms_crypto_key.keys["database"].id
   role          = "roles/cloudkms.cryptoKeyEncrypterDecrypter"
-  member        = "serviceAccount:service-${data.google_project.this.number}@gcp-sa-cloud-sql.iam.gserviceaccount.com"
+  member        = "serviceAccount:${google_project_service_identity.cloudsql.email}"
 }
 
 data "google_storage_project_service_account" "gcs" {
