@@ -81,4 +81,6 @@ On the whole organization. None changes what already runs except public access, 
 |---|---|---|
 | `Quota exceeded ... cloudbilling.googleapis.com` (429) | gcloud's shared quota | The script retries; run it again |
 | `has not been used in project ... before or it is disabled` | An API turned on seconds ago | Wait a minute; run it again |
+| `Cloud billing quota exceeded` | A new billing account takes only a few projects | The script links what it can and leaves the rest without billing (`billed_projects`); ask Google for more at support.google.com/code/contact/billing_quota_increase, then run it again. The audit logs start once the security project has billing |
+| `A Policy of constraint ... already exist` (409) | New organizations get some of these policies from Google by default | The script adopts them; run it again |
 | `Constraint ... violated` on a later apply elsewhere | A guardrail doing its job | Change the resource to comply, or raise it by pull request |

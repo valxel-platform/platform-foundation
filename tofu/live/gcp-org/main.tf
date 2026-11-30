@@ -22,6 +22,7 @@ module "org" {
   source               = "../../modules/gcp-org"
   org_id               = var.org_id
   billing_account      = var.billing_account
+  billed_projects      = var.billed_projects
   suffix               = var.suffix
   monthly_budgets_usd  = var.monthly_budgets_usd
   allowed_locations    = var.allowed_locations
@@ -64,6 +65,7 @@ resource "google_project_iam_member" "production_tools" {
 # gcp-tools' state, in the tools project: gh-production (Owner there) can reach it, and nothing of
 # the organization's own state.
 resource "google_storage_bucket" "tools_state" {
+  count = contains(var.billed_projects, "tools") ? 1 : 0 # Cloud Storage needs billing
   #checkov:skip=CKV_GCP_62:A state bucket; its access is in the organization's audit logs
   project                     = module.org.projects["tools"]
   name                        = "${module.org.projects["tools"]}-tfstate"

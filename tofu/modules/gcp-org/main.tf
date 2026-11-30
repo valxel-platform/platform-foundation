@@ -46,11 +46,13 @@ resource "google_folder" "folders" {
 
 resource "google_project" "projects" {
   #checkov:skip=CKV2_GCP_5:Admin activity, system event and policy audit logs are always on and go to the security project; data-access logs are turned on per service where a stack needs them (volume and cost)
-  for_each            = local.projects
-  project_id          = "${var.name}-${each.key}-${var.suffix}"
-  name                = "${var.name}-${each.key}"
-  folder_id           = google_folder.folders[each.value].folder_id
-  billing_account     = var.billing_account
+  for_each   = local.projects
+  project_id = "${var.name}-${each.key}-${var.suffix}"
+  name       = "${var.name}-${each.key}"
+  folder_id  = google_folder.folders[each.value].folder_id
+  # A new billing account takes only a few projects (Google raises it on request): a project not
+  # in var.billed_projects is made without billing, and joins once it's listed.
+  billing_account     = contains(var.billed_projects, each.key) ? var.billing_account : null
   auto_create_network = false
   deletion_policy     = "PREVENT"
   labels              = merge(local.labels, { "valxel-account" = each.key })
@@ -79,14 +81,20 @@ resource "google_billing_budget" "projects" {
 }
 
 # ---------------------------------------------------------------- audit logs
+locals {
+  # The audit log bucket and sink wait for the security project's billing.
+  audit = contains(var.billed_projects, "security") ? 1 : 0
+}
+
 resource "google_project_service" "security" {
-  for_each           = toset(["logging.googleapis.com"])
+  for_each           = local.audit == 1 ? toset(["logging.googleapis.com"]) : toset([])
   project            = google_project.projects["security"].project_id
   service            = each.value
   disable_on_destroy = false
 }
 
 resource "google_logging_project_bucket_config" "audit" {
+  count          = local.audit
   project        = google_project.projects["security"].project_id
   location       = var.log_location
   bucket_id      = "org-audit"
@@ -98,10 +106,11 @@ resource "google_logging_project_bucket_config" "audit" {
 }
 
 resource "google_logging_organization_sink" "audit" {
+  count            = local.audit
   name             = "${var.name}-audit"
   org_id           = var.org_id
   include_children = true
-  destination      = "logging.googleapis.com/${google_logging_project_bucket_config.audit.id}"
+  destination      = "logging.googleapis.com/${google_logging_project_bucket_config.audit[0].id}"
   # Admin activity, system events and policy denials: every change and every refusal. Data-access
   # logs stay where they are (volume, and cost).
   filter = join(" OR ", [
@@ -112,9 +121,10 @@ resource "google_logging_organization_sink" "audit" {
 }
 
 resource "google_project_iam_member" "audit_writer" {
+  count   = local.audit
   project = google_project.projects["security"].project_id
   role    = "roles/logging.bucketWriter"
-  member  = google_logging_organization_sink.audit.writer_identity
+  member  = google_logging_organization_sink.audit[0].writer_identity
   condition {
     title      = "org-audit only"
     expression = "resource.name.endsWith(\"locations/${var.log_location}/buckets/org-audit\")"

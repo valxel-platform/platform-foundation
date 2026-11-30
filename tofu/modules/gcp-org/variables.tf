@@ -8,6 +8,12 @@ variable "billing_account" {
   type        = string
 }
 
+variable "billed_projects" {
+  description = "Projects linked to the billing account (security, tools, nonprod, prod). The security project needs it for its audit log bucket; the others until something runs in them don't."
+  type        = list(string)
+  default     = ["security", "tools", "nonprod", "prod"]
+}
+
 variable "name" {
   description = "The prefix for folders and projects."
   type        = string

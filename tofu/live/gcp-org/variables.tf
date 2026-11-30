@@ -13,6 +13,12 @@ variable "billing_account" {
   type        = string
 }
 
+variable "billed_projects" {
+  description = "Projects linked to the billing account; a new billing account takes only a few projects until Google raises its quota."
+  type        = list(string)
+  default     = ["security", "tools", "nonprod", "prod"]
+}
+
 variable "suffix" {
   description = "Project IDs are global: valxel-<project>-<suffix>."
   type        = string
