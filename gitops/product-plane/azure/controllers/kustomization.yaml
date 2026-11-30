@@ -9,6 +9,8 @@ resources:
   - ../../../infrastructure/crossplane
   - ../../../infrastructure/istio
   - ../../../infrastructure/kgateway
+  - ../../../infrastructure/external-dns
+  - external-dns-azure.yaml
 patches:
   - target: { kind: HelmRelease, name: cert-manager }
     patch: |
@@ -26,3 +28,27 @@ patches:
       - op: add
         path: /spec/values/podLabels
         value: { azure.workload.identity/use: "true" }
+  # The gateway's records (apps' hosts, observer.<domain>) in the plane's zone, from the routes, as on
+  # AWS, written as valxel-cert-manager (DNS Zone Contributor already, for the domain proofs).
+  - target: { kind: HelmRelease, name: external-dns }
+    patch: |
+      - op: replace
+        path: /spec/values/provider
+        value: { name: azure }
+      - op: replace
+        path: /spec/values/env
+        value: []
+      - op: replace
+        path: /spec/values/serviceAccount
+        value:
+          name: external-dns
+          annotations: { azure.workload.identity/client-id: "${cert_manager_client_id}" }
+      - op: add
+        path: /spec/values/podLabels
+        value: { azure.workload.identity/use: "true" }
+      - op: add
+        path: /spec/values/extraVolumes
+        value: [{ name: azure-config, configMap: { name: external-dns-azure } }]
+      - op: add
+        path: /spec/values/extraVolumeMounts
+        value: [{ name: azure-config, mountPath: /etc/kubernetes, readOnly: true }]

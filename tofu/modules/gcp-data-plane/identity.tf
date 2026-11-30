@@ -8,6 +8,7 @@ locals {
     crossplane       = { account = var.service_accounts.crossplane, ksa = "crossplane-system/provider-gcp" }
     db_logins        = { account = var.service_accounts.db_logins, ksa = "valxel-db-logins/db-logins" }
     cert_manager     = { account = var.service_accounts.cert_manager, ksa = "cert-manager/cert-manager" }
+    external_dns     = { account = var.service_accounts.cert_manager, ksa = "external-dns/external-dns" } # same zone, same writer
     external_secrets = { account = var.service_accounts.external_secrets, ksa = "external-secrets/external-secrets" }
     # OpenChoreo's observability plane reads the plane's logs, traces and metrics (its adapters);
     # its trace collector and the product metrics collector write them.

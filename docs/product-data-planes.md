@@ -53,7 +53,9 @@ then everything else, and prints the `plane` output.
 Crossplane, Istio ambient, kgateway (each bound to its identity); certificate issuers (DNS-01 in the
 plane's zone) and the secret store `default` (Secret Manager or the plane's Key Vault); the catalog's
 providers, their `ClusterProviderConfig` (Workload Identity) and the real `EnvironmentConfig`; the
-XRDs and the cloud's Compositions; the db-logins controller; OpenChoreo's data plane; OpenChoreo's
+XRDs and the cloud's Compositions; the db-logins controller; external-dns, writing the gateway's records
+(each route's host, `observer.<domain>`) into the plane's zone as the cert-manager identity, which
+already holds the zone for the domain proofs; OpenChoreo's data plane; OpenChoreo's
 observability plane; the products' collectors (`gitops/apps/product-telemetry/<cloud>`).
 
 ## Observability
@@ -80,7 +82,9 @@ The products' sampler exports to the module's trace collector, whose own tail sa
 arrive already sampled a whole trace at a time. The stack keeps what the observability plane presents
 in the plane's own secret store (`valxel__<cluster>__openchoreo__clients` in Secret Manager, the
 `valxel--<cluster>--openchoreo--clients` secret in the plane's Key Vault): the alert webhook's token,
-which the stack makes, and the observer's client secret, passed in as `TF_VAR_observer_client_secret`.
+which the stack makes, and the observer's client secret, passed in as `TF_VAR_observer_client_secret`
+from a Secret in the tool's namespace (the tool's `planes.observerSecret`: Thunder's
+`openchoreo-observer-resource-reader-client`, the same client the platform's own observers use).
 On Google Cloud the deploy identity may write only secrets named `valxel__…`.
 
 ## By hand
@@ -102,10 +106,5 @@ Then delegate the domain to `plane.name_servers` and register the plane
 
 - Applied to a real project or subscription: needs the GCP and Azure sandboxes (GATE 1, GATE 4).
 - AWS products' planes still go through `ProductCluster` files.
-- DNS records on Google Cloud and Azure planes: the stack makes the zone, but nothing writes the
-  gateway's records yet (`apps.<domain>`, `observer.<domain>`); AWS uses external-dns from the routes.
-- The observer's client at OpenChoreo's identity provider, one per plane: the tool doesn't register
-  it yet, so `observer_client_secret` is empty and the observer can't resolve who a caller is until
-  it's set.
 - The gitops repo is read anonymously, as on AWS; a private fork needs Flux's deploy key in the
   customer's cluster.
