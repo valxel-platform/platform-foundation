@@ -70,8 +70,13 @@ The workflows sign in with GitHub's OIDC token, never a stored key:
 
 | Identity | Trusted subject | May |
 |---|---|---|
-| `release` | `repo:valxel-platform/platform-foundation:environment:staging` | Owner of the staging project or subscription (it applies the staging stack); Editor or Contributor on the sandbox accounts |
-| `nightly` | `repo:valxel-platform/agentic-sdlc:ref:refs/heads/main` | The test resources in the sandbox non-production account, read its inventory and costs |
+| `release` | `repo:valxel-platform@<org id>/platform-foundation@<repo id>:environment:staging` | Owner of the staging project or subscription (it applies the staging stack); Editor or Contributor on the sandbox accounts |
+| `nightly` | `repo:valxel-platform@<org id>/agentic-sdlc@<repo id>:ref:refs/heads/main` | The test resources in the sandbox non-production account, read its inventory and costs |
+
+valxel-platform uses GitHub's immutable subject claims, so each subject carries the organization's
+and repository's numeric IDs; a renamed or re-created repository can't take over the trust. The
+sandbox stacks build the subjects from `github_owner_id` and `repository_ids` (the bootstrap scripts
+look them up). An organization with plain subjects sets `github_subject_ids = false`.
 
 On Google Cloud the pool's provider also pins the organization and the two repositories by numeric
 ID, so a renamed or re-created repository doesn't inherit the trust. On Azure each identity is a

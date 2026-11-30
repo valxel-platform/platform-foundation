@@ -34,10 +34,17 @@ provider "aws" {
   }
 }
 
+locals {
+  # GitHub's token subject for each repository: repo:<org>@<org id>/<repo>@<repo id> when the
+  # organization uses immutable subject claims (var.github_subject_ids), else repo:<org>/<repo>.
+  repo = { for name, id in var.repository_ids : name => (var.github_subject_ids ?
+  "repo:${var.github_org}@${var.github_owner_id}/${name}@${id}" : "repo:${var.github_org}/${name}") }
+}
+
 module "conformance" {
   source    = "../../modules/aws-conformance"
   providers = { aws = aws.nonprod }
-  subjects  = ["repo:${var.github_org}/agentic-sdlc:ref:refs/heads/main"]
+  subjects  = ["${local.repo["agentic-sdlc"]}:ref:refs/heads/main"]
 }
 
 resource "aws_budgets_budget" "sandbox" {

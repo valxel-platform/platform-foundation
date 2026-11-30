@@ -26,3 +26,22 @@ variable "monthly_budget_usd" {
   type    = number
   default = 150
 }
+
+variable "github_owner_id" {
+  description = "The GitHub organization's numeric ID: gh api orgs/<org> --jq .id"
+  type        = string
+}
+
+variable "repository_ids" {
+  description = "agentic-sdlc's and platform-foundation's numeric IDs: gh api repos/<org>/<repo> --jq .id"
+  type = object({
+    agentic-sdlc        = string
+    platform-foundation = string
+  })
+}
+
+variable "github_subject_ids" {
+  description = "Whether the GitHub organization's OIDC subjects carry IDs, repo:<org>@<org id>/<repo>@<repo id>:..., as valxel-platform's do (GitHub's immutable subject claims); false for the plain repo:<org>/<repo>:... ."
+  type        = bool
+  default     = true
+}

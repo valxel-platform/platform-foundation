@@ -33,3 +33,9 @@ variable "staging_tool_service_account" {
   description = "The staging tool's service account (tofu/live/gcp-staging: valxel-staging-tool@<project>.iam.gserviceaccount.com), which reads the billing export."
   type        = string
 }
+
+variable "github_subject_ids" {
+  description = "Whether the GitHub organization's OIDC subjects carry IDs, repo:<org>@<org id>/<repo>@<repo id>:..., as valxel-platform's do (GitHub's immutable subject claims); false for the plain repo:<org>/<repo>:... ."
+  type        = bool
+  default     = true
+}
