@@ -10,7 +10,12 @@ terraform {
 
 resource "aws_organizations_organization" "this" {
   feature_set = "ALL"
+  # OpenTofu switches off any trusted service not listed here, so this keeps what the console turns
+  # on when it creates an organization (account-access, account, notifications, sso) as well as
+  # what the platform needs.
   aws_service_access_principals = [
+    "account-access.amazonaws.com",
+    "notifications.amazonaws.com",
     "cloudtrail.amazonaws.com",
     "guardduty.amazonaws.com",
     "securityhub.amazonaws.com",
