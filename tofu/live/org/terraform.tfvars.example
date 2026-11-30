@@ -1,17 +1,19 @@
-# Copy to terraform.tfvars. Root emails are distribution lists you own (one per account).
+# Copy to terraform.tfvars (git ignores it; keep it in your password manager). Each account needs a
+# root email that no other AWS account uses, now or before: AWS never reuses a closed account's
+# email. A "+" alias of one mailbox works where your mail provider supports it (you+aws-security@...).
 accounts = {
-  security = { name = "valxel-security", email = "vallab76+aws_security@gmail.com", ou = "security" }
-  tools    = { name = "valxel-platform", email = "vallab76+aws_tools@gmail.com", ou = "platform" }
-  nonprod  = { name = "valxel-nonprod", email = "vallab76+aws_nonprod@gmail.com", ou = "nonprod" }
-  prod     = { name = "valxel-prod", email = "vallab76+aws_prod@gmail.com", ou = "prod" }
+  security = { name = "<org>-security", email = "you+aws-security@example.com", ou = "security" }
+  tools    = { name = "<org>-platform", email = "you+aws-tools@example.com", ou = "platform" }
+  nonprod  = { name = "<org>-nonprod", email = "you+aws-nonprod@example.com", ou = "nonprod" }
+  prod     = { name = "<org>-prod", email = "you+aws-prod@example.com", ou = "prod" }
   # Staging and the sandbox customer (docs/staging-runs.md): test data only.
-  staging         = { name = "valxel-staging", email = "vallab76+aws_staging@gmail.com", ou = "sandbox" }
-  sandbox-nonprod = { name = "valxel-sandbox-nonprod", email = "vallab76+aws_sandbox_nonprod@gmail.com", ou = "sandbox" }
-  sandbox-prod    = { name = "valxel-sandbox-prod", email = "vallab76+aws_sandbox_prod@gmail.com", ou = "sandbox" }
+  # staging         = { name = "<org>-staging", email = "you+aws-staging@example.com", ou = "sandbox" }
+  # sandbox-nonprod = { name = "<org>-sandbox-nonprod", email = "you+aws-sandbox-nonprod@example.com", ou = "sandbox" }
+  # sandbox-prod    = { name = "<org>-sandbox-prod", email = "you+aws-sandbox-prod@example.com", ou = "sandbox" }
   # Later (docs/strategy.md, Build order):
-  # prod-phi      = { name = "valxel-prod-phi", email = "vallab76+aws_prod-phi@gmail.com", ou = "prod" }
-  # prod-payments = { name = "valxel-prod-payments", email = "vallab76+aws_prod-payments@gmail.com", ou = "prod" }
+  # prod-phi      = { name = "<org>-prod-phi", email = "you+aws-prod-phi@example.com", ou = "prod" }
+  # prod-payments = { name = "<org>-prod-payments", email = "you+aws-prod-payments@example.com", ou = "prod" }
 }
-# Second apply, after live/security:
-# trail_bucket      = "valxel-org-trail-<security account id>"
+# Second apply, after live/security (docs/bootstrap.md, step 2):
+# trail_bucket      = "<live/security's trail_bucket output>"
 # trail_kms_key_arn = "arn:aws:kms:us-east-1:<security account id>:key/..."
