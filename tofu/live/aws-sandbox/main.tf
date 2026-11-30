@@ -1,0 +1,65 @@
+# What Valxel's AWS sandbox keeps between release runs (docs/staging-runs.md): the nightly checks'
+# keyless way in and their test resources, in the sandbox non-production account, and the budget
+# alert on the three sandbox accounts, in the management account. Applied from the management
+# account (scripts/bootstrap-aws-sandbox.sh), which reaches the sandbox account through the role
+# AWS makes in every new account. Nothing here runs.
+#
+# The staging plane and its release identity come with tofu/live/aws-staging (CP-133).
+
+terraform {
+  required_version = ">= 1.10"
+  backend "s3" {}
+  required_providers {
+    aws = { source = "hashicorp/aws", version = "~> 6.0" }
+  }
+}
+
+# The management account: the budget.
+provider "aws" {
+  region = var.region
+  default_tags {
+    tags = { "valxel:managed-by" = "platform-foundation", "valxel:stack" = "aws-sandbox" }
+  }
+}
+
+provider "aws" {
+  alias  = "nonprod"
+  region = var.region
+  assume_role {
+    role_arn     = "arn:aws:iam::${var.accounts.nonprod}:role/OrganizationAccountAccessRole"
+    session_name = "aws-sandbox"
+  }
+  default_tags {
+    tags = { "valxel:managed-by" = "platform-foundation", "valxel:stack" = "aws-sandbox" }
+  }
+}
+
+module "conformance" {
+  source    = "../../modules/aws-conformance"
+  providers = { aws = aws.nonprod }
+  subjects  = ["repo:${var.github_org}/agentic-sdlc:ref:refs/heads/main"]
+}
+
+resource "aws_budgets_budget" "sandbox" {
+  name         = "valxel-sandbox"
+  budget_type  = "COST"
+  limit_amount = tostring(var.monthly_budget_usd)
+  limit_unit   = "USD"
+  time_unit    = "MONTHLY"
+
+  cost_filter {
+    name   = "LinkedAccount"
+    values = [var.accounts.staging, var.accounts.nonprod, var.accounts.prod]
+  }
+
+  dynamic "notification" {
+    for_each = [50, 90, 100]
+    content {
+      comparison_operator        = "GREATER_THAN"
+      threshold                  = notification.value
+      threshold_type             = "PERCENTAGE"
+      notification_type          = "ACTUAL"
+      subscriber_email_addresses = [var.budget_email]
+    }
+  }
+}

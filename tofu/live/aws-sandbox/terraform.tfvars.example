@@ -1,0 +1,7 @@
+# Valxel's AWS sandbox (docs/staging-runs.md); scripts/bootstrap-aws-sandbox.sh writes this for you.
+accounts = {
+  staging = "<tofu/live/org: account_ids.staging>"
+  nonprod = "<account_ids.sandbox-nonprod>"
+  prod    = "<account_ids.sandbox-prod>"
+}
+budget_email = "you@example.com"
