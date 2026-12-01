@@ -235,9 +235,13 @@ for c in iam.disableServiceAccountKeyCreation iam.disableServiceAccountKeyUpload
     *) key="module.org.google_org_policy_policy.boolean[\"$c\"]" ;;
   esac
   tofu -chdir="$dir" state list 2>/dev/null | grep -qxF "$key" && continue
-  gcloud org-policies describe "$c" --organization="$org_id" >/dev/null 2>&1 || continue
-  if tofu -chdir="$dir" import -input=false "$key" "organizations/$org_id/policies/$c" >/dev/null 2>&1; then
+  # Try it: the import itself says whether the policy exists (asking gcloud first depends on its
+  # quota project having the Org Policy API on).
+  if tofu -chdir="$dir" import -input=false -no-color "$key" "organizations/$org_id/policies/$c" >"$tmp/import" 2>&1; then
     say "adopted Google's existing $c"
+  elif ! grep -qiE "non-existent|not found|does not exist|404|count = 0|not in configuration|instance key" "$tmp/import"; then
+    cat "$tmp/import" >&2
+    stop "couldn't adopt $c"
   fi
 done
 tofu -chdir="$dir" plan -input=false -out=plan.bin >/dev/null

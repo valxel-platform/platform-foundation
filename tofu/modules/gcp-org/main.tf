@@ -59,8 +59,9 @@ resource "google_project" "projects" {
 }
 
 # A monthly alert per project, to the billing account's administrators (50, 90 and 100%).
+# Only for projects on the billing account: a budget can't watch one that isn't (400).
 resource "google_billing_budget" "projects" {
-  for_each        = local.projects
+  for_each        = { for k, v in local.projects : k => v if contains(var.billed_projects, k) }
   billing_account = var.billing_account
   display_name    = "${var.name}-${each.key}"
   budget_filter {
