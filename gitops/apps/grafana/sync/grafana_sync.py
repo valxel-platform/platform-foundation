@@ -26,6 +26,7 @@ import json
 import os
 import sys
 import urllib.error
+import urllib.parse
 import urllib.request
 from typing import Any
 
@@ -94,9 +95,25 @@ def _latency(q: float, native: bool, by: str, sel: str) -> str:
             f"(rate(http_server_requests_seconds_bucket{{{sel}}}[$__rate_interval])))")
 
 
-def dashboard(cloud: str) -> dict:
-    """HTTP requests, errors and latency per route for one component in one environment."""
+def support_links(product_id: str, tool_url: str) -> tuple[list[dict], list[dict]]:
+    """Links from the dashboard to the product's Support page in the SDLC tool, which reads logs and
+    request traces through the environment's OpenChoreo observer (they aren't in Grafana): a panel's
+    link carries the component, environment and the time range shown. Grafana fills in $component,
+    $environment, $__from and $__to (epoch ms) when it's clicked."""
+    if not tool_url:
+        return [], []
+    page = f"{tool_url.rstrip('/')}/support?product={urllib.parse.quote(product_id)}"
+    window = f"{page}&component=$component&env=$environment&from=$__from&to=$__to"
+    return ([{"title": "Logs for this window, on the Support page", "url": window, "targetBlank": True}],
+            [{"title": "Logs and request traces", "type": "link", "url": page, "targetBlank": True,
+              "icon": "doc", "tooltip": "In the SDLC tool, through the environment's OpenChoreo observer"}])
+
+
+def dashboard(cloud: str, product_id: str = "", tool_url: str = "") -> dict:
+    """HTTP requests, errors and latency per route for one component in one environment, with links
+    to the same window's logs on the product's Support page when the tool's address is known."""
     native = NATIVE_HISTOGRAMS[cloud]
+    panel_links, dash_links = support_links(product_id, tool_url)
     sel = 'environment="$environment", component="$component"'
     count = f"http_server_requests_seconds_count{{{sel}}}"
 
@@ -104,13 +121,13 @@ def dashboard(cloud: str) -> dict:
               w: int = 12) -> dict:
         return {"id": pid, "type": "timeseries", "title": title,
                 "datasource": {"uid": "$datasource"}, "gridPos": {"x": x, "y": y, "w": w, "h": 8},
-                "fieldConfig": {"defaults": {"unit": unit}, "overrides": []},
+                "fieldConfig": {"defaults": {"unit": unit, "links": panel_links}, "overrides": []},
                 "targets": [{"refId": chr(65 + i), "expr": e, "legendFormat": legend,
                              "datasource": {"uid": "$datasource"}} for i, (e, legend) in enumerate(targets)]}
 
     return {
         "uid": DASHBOARD_UID, "title": "HTTP requests", "tags": ["valxel", "http"], "editable": True,
-        "schemaVersion": 39, "time": {"from": "now-6h", "to": "now"}, "refresh": "1m",
+        "schemaVersion": 39, "time": {"from": "now-6h", "to": "now"}, "refresh": "1m", "links": dash_links,
         "description": "Requests, errors and latency per route, from each component's own metrics "
                        "(http_server_requests_seconds on its management port). Managed by the platform: "
                        "copy it to change it.",
@@ -155,7 +172,7 @@ def org_id(g: Grafana, name: str) -> int:
     return int(g.call("POST", "/api/orgs", {"name": name})["orgId"])
 
 
-def sync_product(g: Grafana, product: dict, cloud: str, token: str = "") -> dict:
+def sync_product(g: Grafana, product: dict, cloud: str, token: str = "", tool_url: str = "") -> dict:
     """One product's organization, data sources and dashboards. Safe to repeat."""
     wanted = [datasource(product, plane, where, cloud, token)  # a bad entry fails before anything changes
               for plane in PLANES if (where := (product.get("planes") or {}).get(plane))]
@@ -170,7 +187,8 @@ def sync_product(g: Grafana, product: dict, cloud: str, token: str = "") -> dict
         sources.append(ds["uid"])
     folder = g.call("GET", "/api/folders/valxel", org=org) or g.call(
         "POST", "/api/folders", {"uid": "valxel", "title": "Platform"}, org=org)
-    g.call("POST", "/api/dashboards/db", {"dashboard": dashboard(cloud), "folderUid": folder["uid"],
+    g.call("POST", "/api/dashboards/db", {"dashboard": dashboard(cloud, product["product"], tool_url),
+                                          "folderUid": folder["uid"],
                                           "overwrite": True, "message": "platform sync"}, org=org)
     return {"product": product["product"], "org": org, "datasources": sources}
 
@@ -185,7 +203,7 @@ def main() -> int:
     failed = 0
     for product in products:
         try:
-            print(json.dumps(sync_product(g, product, cloud, token)))
+            print(json.dumps(sync_product(g, product, cloud, token, os.environ.get("TOOL_URL", ""))))
         except Exception as exc:  # one product's failure doesn't stop the rest
             failed += 1
             print(json.dumps({"product": product.get("product"), "error": str(exc)}), file=sys.stderr)

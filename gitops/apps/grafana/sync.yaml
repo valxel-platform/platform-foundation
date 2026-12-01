@@ -35,6 +35,8 @@ spec:
                   value: http://grafana.grafana.svc
                 - name: PRODUCTS
                   value: /config/products.json
+                - name: TOOL_URL           # the SDLC tool: dashboards link to a product's Support page
+                  value: https://sdlc.${domain}
                 - name: GF_ADMIN_USER
                   valueFrom:
                     secretKeyRef: { name: grafana, key: admin-user }
