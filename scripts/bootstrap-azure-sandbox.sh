@@ -149,16 +149,32 @@ say "$name-staging-admins ($admins), with you in it"
 # ---------------------------------------------------------------- 6. budgets
 step "6. Budget alerts (\$$budget a month on each subscription)"
 start=$(date -u +%Y-%m-01T00:00:00Z)
+# A new subscription's cost service can take a while to answer (GatewayTimeout, 5xx): try again,
+# and if it still won't, carry on and say so; the budget is an alert, not a guardrail, and the next
+# run makes it (the call is a put, so a second run changes nothing).
+budget_err=$(mktemp)
+budgets_missing=""
 for role in staging sandbox-nonprod sandbox-prod; do
-  az rest --method put \
-    --url "https://management.azure.com/subscriptions/$(sub "$role")/providers/Microsoft.Consumption/budgets/$group?api-version=2023-05-01" \
-    --body "{\"properties\": {\"category\": \"Cost\", \"amount\": $budget, \"timeGrain\": \"Monthly\",
-      \"timePeriod\": {\"startDate\": \"$start\"},
-      \"notifications\": {
-        \"half\": {\"enabled\": true, \"operator\": \"GreaterThan\", \"threshold\": 50, \"contactEmails\": [\"$budget_email\"]},
-        \"most\": {\"enabled\": true, \"operator\": \"GreaterThan\", \"threshold\": 90, \"contactEmails\": [\"$budget_email\"]},
-        \"all\": {\"enabled\": true, \"operator\": \"GreaterThan\", \"threshold\": 100, \"contactEmails\": [\"$budget_email\"]}}}}" >/dev/null
-  say "$name-$role: \$$budget, alerts at 50, 90 and 100% to $budget_email"
+  made=""
+  for wait in 0 20 60 120; do
+    sleep "$wait"
+    if az rest --method put \
+      --url "https://management.azure.com/subscriptions/$(sub "$role")/providers/Microsoft.Consumption/budgets/$group?api-version=2023-05-01" \
+      --body "{\"properties\": {\"category\": \"Cost\", \"amount\": $budget, \"timeGrain\": \"Monthly\",
+        \"timePeriod\": {\"startDate\": \"$start\"},
+        \"notifications\": {
+          \"half\": {\"enabled\": true, \"operator\": \"GreaterThan\", \"threshold\": 50, \"contactEmails\": [\"$budget_email\"]},
+          \"most\": {\"enabled\": true, \"operator\": \"GreaterThan\", \"threshold\": 90, \"contactEmails\": [\"$budget_email\"]},
+          \"all\": {\"enabled\": true, \"operator\": \"GreaterThan\", \"threshold\": 100, \"contactEmails\": [\"$budget_email\"]}}}}" \
+      >/dev/null 2>"$budget_err"; then made=1; break; fi
+    grep -qiE "GatewayTimeout|timeout|50[0-9]|ServiceUnavailable|InternalServerError|not registered|RegistrationRequired" "$budget_err" || break
+  done
+  if [ -n "$made" ]; then
+    say "$name-$role: \$$budget, alerts at 50, 90 and 100% to $budget_email"
+  else
+    say "$name-$role: no budget yet ($(tail -1 "$budget_err" | cut -c1-160)); run this again later to add it"
+    budgets_missing="$budgets_missing $name-$role"
+  fi
 done
 
 # ---------------------------------------------------------------- 7. state storage
@@ -263,6 +279,7 @@ save agentic_sdlc_secrets agentic-sdlc
 save platform_foundation_secrets platform-foundation
 
 step "Done"
+[ -z "$budgets_missing" ] || say "Budgets still to add:$budgets_missing (Azure's cost service wasn't answering yet): run this again in an hour."
 say "Keep tofu/live/azure-staging/{terraform.tfvars,backend.hcl} and"
 say "tofu/live/azure-sandbox/{terraform.tfvars,backend.hcl} in your password manager."
 say "The nightly Azure checks run from tonight (agentic-sdlc, cloud-conformance)."
