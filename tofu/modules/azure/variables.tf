@@ -36,8 +36,12 @@ variable "network_cidrs" {
 }
 
 variable "admin_cidrs" {
-  description = "Who may reach the cluster's API server and the Key Vaults (authorized IP ranges)."
+  description = "Who may reach the cluster's API server and the Key Vaults (authorized IP ranges): IPv4 CIDRs, as Key Vault firewalls take no IPv6."
   type        = map(string)
+  validation {
+    condition     = alltrue([for c in values(var.admin_cidrs) : can(cidrhost(c, 0)) && !strcontains(c, ":")])
+    error_message = "admin_cidrs takes IPv4 CIDRs such as 203.0.113.7/32 (Key Vault firewalls refuse IPv6): curl -4 ifconfig.me gives this machine's."
+  }
 }
 
 variable "admin_group_object_id" {
