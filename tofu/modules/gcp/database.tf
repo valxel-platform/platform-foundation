@@ -54,6 +54,10 @@ resource "google_sql_database_instance" "plane" {
       value = "error"
     }
     database_flags {
+      name  = "log_error_verbosity"
+      value = "default" # Postgres's own default, stated so checkov (CKV_GCP_137) can see it
+    }
+    database_flags {
       name  = "log_temp_files"
       value = "0"
     }

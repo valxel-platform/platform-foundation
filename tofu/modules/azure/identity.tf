@@ -44,13 +44,16 @@ resource "azurerm_role_assignment" "vaults" {
 resource "azurerm_role_definition" "archive_writer" {
   name        = "${var.name} archive writer"
   scope       = azurerm_storage_account.archives.id
-  description = "Write blobs and set their immutability policies in the plane's locked containers; no delete."
+  description = "Write blobs, set their index tags and immutability policies in the plane's locked containers; no delete."
   permissions {
     actions = ["Microsoft.Storage/storageAccounts/blobServices/containers/read"]
     data_actions = [
       "Microsoft.Storage/storageAccounts/blobServices/containers/blobs/read",
       "Microsoft.Storage/storageAccounts/blobServices/containers/blobs/write",
       "Microsoft.Storage/storageAccounts/blobServices/containers/blobs/add/action",
+      # The tool writes each record's scope (workspace, product) as blob index tags, which readers'
+      # ABAC conditions match: setting them on upload needs tags/write.
+      "Microsoft.Storage/storageAccounts/blobServices/containers/blobs/tags/write",
       "Microsoft.Storage/storageAccounts/blobServices/containers/blobs/immutableStorage/runAsSuperUser/action",
     ]
   }

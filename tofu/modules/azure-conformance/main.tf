@@ -131,10 +131,31 @@ resource "azurerm_storage_management_policy" "expire" {
   }
 }
 
+# Writing a locked blob needs the immutability action (runAsSuperUser), which Storage Blob Data
+# Contributor lacks (only Storage Blob Data Owner has it, with much more); tags as the tool's
+# archive role has them. No delete: the locks forbid it, and the lifecycle rule clears the blobs.
+resource "azurerm_role_definition" "locked_writer" {
+  name        = "valxel conformance locked writer ${azurerm_storage_account.locked.name}"
+  scope       = azurerm_storage_account.locked.id
+  description = "Write, read and list blobs, set their tags and their immutability policies; no delete."
+  permissions {
+    actions = ["Microsoft.Storage/storageAccounts/blobServices/containers/read"]
+    data_actions = [
+      "Microsoft.Storage/storageAccounts/blobServices/containers/blobs/read",
+      "Microsoft.Storage/storageAccounts/blobServices/containers/blobs/write",
+      "Microsoft.Storage/storageAccounts/blobServices/containers/blobs/add/action",
+      "Microsoft.Storage/storageAccounts/blobServices/containers/blobs/tags/read",
+      "Microsoft.Storage/storageAccounts/blobServices/containers/blobs/tags/write",
+      "Microsoft.Storage/storageAccounts/blobServices/containers/blobs/immutableStorage/runAsSuperUser/action",
+    ]
+  }
+  assignable_scopes = [azurerm_storage_account.locked.id]
+}
+
 resource "azurerm_role_assignment" "storage" {
-  scope                = azurerm_storage_account.locked.id
-  role_definition_name = "Storage Blob Data Contributor"
-  principal_id         = var.principal_id
+  scope              = azurerm_storage_account.locked.id
+  role_definition_id = azurerm_role_definition.locked_writer.role_definition_resource_id
+  principal_id       = var.principal_id
 }
 
 resource "azurerm_role_assignment" "read" {
