@@ -208,7 +208,7 @@ backend() { # key
     "$sub_staging" "$name-tfstate" "$state_sa" "$1"
 }
 if [ ! -f "$staging_dir/terraform.tfvars" ]; then
-  admin_cidr=${admin_cidr:-$(curl -fsS https://ifconfig.me)/32}
+  admin_cidr=${admin_cidr:-$(curl -4 -fsS https://ifconfig.me)/32}  # IPv4: firewalls here take no IPv6
   cat >"$staging_dir/terraform.tfvars" <<EOF
 subscription          = "$sub_staging"
 location              = "$location"
@@ -219,6 +219,13 @@ EOF
   say "wrote tofu/live/azure-staging/terraform.tfvars (domain $domain, API server and Key Vaults open to $admin_cidr)"
 else
   say "keeping tofu/live/azure-staging/terraform.tfvars"
+  # An earlier run may have written an IPv6 address, which Key Vault firewalls refuse.
+  if grep -E '^admin_cidrs' "$staging_dir/terraform.tfvars" | grep -q ':'; then
+    admin_cidr=${admin_cidr:-$(curl -4 -fsS https://ifconfig.me)/32}
+    sed -i.bak -E "s|^admin_cidrs .*|admin_cidrs           = { admin = \"$admin_cidr\" }|" "$staging_dir/terraform.tfvars"
+    rm -f "$staging_dir/terraform.tfvars.bak"
+    say "  its admin address was IPv6; now $admin_cidr"
+  fi
 fi
 [ -f "$staging_dir/backend.hcl" ] || backend azure-staging.tfstate >"$staging_dir/backend.hcl"
 if [ ! -f "$sandbox_dir/terraform.tfvars" ]; then

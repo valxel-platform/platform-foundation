@@ -128,7 +128,7 @@ fi
 step "3. Settings files (git ignores them; keep copies in your password manager)"
 umask 077
 if [ ! -f "$staging_dir/terraform.tfvars" ]; then
-  admin_cidr=${admin_cidr:-$(curl -fsS https://ifconfig.me)/32}
+  admin_cidr=${admin_cidr:-$(curl -4 -fsS https://ifconfig.me)/32}  # IPv4: firewalls here take no IPv6
   cat >"$staging_dir/terraform.tfvars" <<EOF
 project = "$staging"
 region  = "$region"
