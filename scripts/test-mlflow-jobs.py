@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tests for gitops/apps/mlflow/jobs/mlflow_jobs.py with a fake MLflow client.
+"""Tests for gitops/apps/mlflow/base/jobs/mlflow_jobs.py with a fake MLflow client.
 Standard library only: python3 scripts/test-mlflow-jobs.py"""
 
 from __future__ import annotations
@@ -11,7 +11,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 ROOT = Path(__file__).resolve().parent.parent
-spec = importlib.util.spec_from_file_location("mlflow_jobs", ROOT / "gitops/apps/mlflow/jobs/mlflow_jobs.py")
+spec = importlib.util.spec_from_file_location("mlflow_jobs", ROOT / "gitops/apps/mlflow/base/jobs/mlflow_jobs.py")
 jobs = importlib.util.module_from_spec(spec)
 sys.modules["mlflow_jobs"] = jobs
 spec.loader.exec_module(jobs)
@@ -70,11 +70,11 @@ class Retention(unittest.TestCase):
             jobs.retention(c, "1", 0, now_ms=now)
 
     def test_days_come_from_the_argument_and_nothing_is_substituted_in_the_script(self) -> None:
-        self.assertNotIn("${", (ROOT / "gitops/apps/mlflow/jobs/mlflow_jobs.py").read_text())
-        manifest = (ROOT / "gitops/apps/mlflow/jobs.yaml").read_text()
+        self.assertNotIn("${", (ROOT / "gitops/apps/mlflow/base/jobs/mlflow_jobs.py").read_text())
+        manifest = (ROOT / "gitops/apps/mlflow/base/jobs.yaml").read_text()
         self.assertIn('"--days=${retention_mlflow_days:=90}"', manifest)
         # The id the collector sends must be the id the jobs check.
-        collector = (ROOT / "gitops/apps/product-telemetry/aws/kustomization.yaml").read_text()
+        collector = (ROOT / "gitops/apps/product-telemetry/mlflow/branch.yaml").read_text()
         self.assertIn('x-mlflow-experiment-id: "1"', collector)
         self.assertEqual(manifest.count('value: "1"'), 2)
 

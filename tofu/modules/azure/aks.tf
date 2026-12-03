@@ -139,3 +139,19 @@ resource "azurerm_log_analytics_workspace" "plane" {
   retention_in_days   = var.log_retention_days # app logs, and traces: Application Insights keeps its data here
   tags                = local.tags
 }
+
+# Where the tool's and its agent sessions' traces and events go (the chart's agent collector,
+# agentic-sdlc T-174): structure only, as X-Ray and CloudWatch Logs on AWS
+# (gitops/apps/agent-observability). Workspace-based, so it keeps them as long as the workspace.
+resource "azurerm_application_insights" "agents" {
+  name                = "${var.name}-agents"
+  location            = var.location
+  resource_group_name = azurerm_resource_group.plane.name
+  workspace_id        = azurerm_log_analytics_workspace.plane.id
+  application_type    = "other"
+  sampling_percentage = 100
+  # The collector's Azure Monitor exporter signs in with the connection string, which Microsoft
+  # doesn't count as a secret: it only lets a sender write here.
+  local_authentication_disabled = false
+  tags                          = local.tags
+}

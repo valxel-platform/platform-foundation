@@ -1,0 +1,22 @@
+# MLflow on AWS: its database on the cluster's RDS (databases.mlflow, a password RDS rotates, read
+# from Secrets Manager) and its artifacts in S3 (tofu/modules/mlflow), as the mlflow role through EKS
+# Pod Identity.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../base
+  - secrets.yaml
+patches:
+  - target: { kind: Deployment, name: mlflow }
+    patch: |
+      - op: add
+        path: /spec/template/spec/containers/0/env/-
+        value: { name: AWS_REGION, value: "${region}" }
+      - op: add
+        path: /spec/template/spec/containers/0/env/-
+        value: { name: MLFLOW_ARTIFACTS_DESTINATION, value: "s3://${mlflow_bucket}/artifacts" }
+      - op: add
+        path: /spec/template/spec/containers/0/envFrom
+        value:
+          - secretRef:
+              name: mlflow-postgres

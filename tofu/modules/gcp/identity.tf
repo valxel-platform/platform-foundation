@@ -7,6 +7,7 @@ locals {
     provisioner = { ksa = "${var.release}-provisioner", about = "the provisioning worker" }
     audit-sink  = { ksa = "${var.release}-audit-sink", about = "the audit sink" }
     gateway     = { ksa = "${var.release}-llm-gateway", about = "the LLM gateway (Claude on Vertex AI)" }
+    collector   = { ksa = "${var.release}-otel-collector", about = "the collector for agents' traces and events" }
   }
 }
 
@@ -59,4 +60,14 @@ resource "google_project_iam_member" "gateway_vertex" {
   project = var.project
   role    = "roles/aiplatform.user"
   member  = "serviceAccount:${google_service_account.workloads["gateway"].email}"
+}
+
+# The collector for the tool's and its agent sessions' traces and events (the chart's agent
+# collector, agentic-sdlc T-174): structure only, to Cloud Trace and Cloud Logging, as X-Ray and
+# CloudWatch Logs on AWS (gitops/apps/agent-observability).
+resource "google_project_iam_member" "collector" {
+  for_each = toset(["roles/cloudtrace.agent", "roles/logging.logWriter"])
+  project  = var.project
+  role     = each.value
+  member   = "serviceAccount:${google_service_account.workloads["collector"].email}"
 }

@@ -69,6 +69,9 @@ output "helm_values" {
     serviceAccountAnnotations = {
       for k, id in azurerm_user_assigned_identity.workloads : k => { "azure.workload.identity/client-id" = id.client_id }
     }
+    # Where the agent collector sends the tool's traces and events (Application Insights). The
+    # connection string only lets a sender write there; Microsoft doesn't count it as a secret.
+    agentTelemetry = { traces = "appinsights", events = "appinsights", connectionString = nonsensitive(azurerm_application_insights.agents.connection_string) }
   }
 }
 

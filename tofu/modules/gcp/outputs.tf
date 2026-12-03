@@ -49,6 +49,8 @@ output "helm_values" {
     serviceAccountAnnotations = {
       for k, sa in google_service_account.workloads : k => { "iam.gke.io/gcp-service-account" = sa.email }
     }
+    # Where the agent collector sends the tool's traces and events (Cloud Trace, Cloud Logging).
+    agentTelemetry = { traces = "cloudtrace", events = "cloudlogging", project = var.project }
   }
 }
 

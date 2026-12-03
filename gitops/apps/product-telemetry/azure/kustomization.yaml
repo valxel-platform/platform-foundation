@@ -15,6 +15,12 @@ patches:
       - op: replace
         path: /spec/values/config/exporters/otlp~1trace_store/endpoint
         value: opentelemetry-collector.openchoreo-observability-plane.svc.cluster.local:4317
+  # Agent traces also go to this cluster's MLflow, with each product's reviewed data class
+  # (../mlflow: the same on every cloud).
+  - target: { kind: HelmRelease, name: otel-sampler }
+    path: ../mlflow/branch.yaml
+  - target: { kind: HelmRelease, name: otel-sampler }
+    path: ../mlflow/data-classes.yaml
   - target:
       kind: HelmRelease
       name: otel-metrics

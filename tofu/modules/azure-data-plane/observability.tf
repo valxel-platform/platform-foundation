@@ -85,3 +85,22 @@ resource "azurerm_key_vault_secret" "appinsights" {
   content_type = "text/plain"
   value        = azurerm_application_insights.plane.connection_string
 }
+
+# MLflow's sign-in (gitops/apps/mlflow/azure, docs/mlflow.md), the tool's spelling of
+# valxel/<cluster>/mlflow/signin: its client secret at the tool's OpenID Connect provider (the tool
+# registers mlflow-<cluster> for each plane and passes its secret in) and oauth2-proxy's cookie
+# secret, made here.
+resource "random_bytes" "mlflow_cookie" {
+  length = 32
+}
+
+resource "azurerm_key_vault_secret" "mlflow_signin" {
+  #checkov:skip=CKV_AZURE_41:Written by each apply of the plane and read by External Secrets; an expiry would stop the sync of a value nothing rotates on a date
+  name         = "valxel--${azurerm_kubernetes_cluster.plane.name}--mlflow--signin"
+  key_vault_id = azurerm_key_vault.plane.id
+  content_type = "application/json"
+  value = jsonencode({
+    client_secret = var.mlflow_signin_client_secret
+    cookie_secret = random_bytes.mlflow_cookie.base64
+  })
+}

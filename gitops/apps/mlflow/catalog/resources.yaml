@@ -1,0 +1,88 @@
+# What MLflow needs, from the platform catalog (platform-resources), in its own namespace: the same
+# Compositions that build a product's resources build these, with the plane's key (CMEK), private
+# access, and no password anywhere (VX-20). The cloud's overlay (../gcp, ../azure) adds the bucket
+# role. mlflow_start.py reads their status for the server.
+#
+#   WorkloadIdentity  mlflow            the identity the server's pods act as (Kubernetes service
+#                                       account mlflow): a Google service account or an Azure managed
+#                                       identity, with no roles of its own
+#   PostgresDatabase  mlflow-db         database mlflow: experiments, runs and agent traces (the spans)
+#   PostgresLogin     mlflow            the server's login, as its identity, acting as mlflow_owner,
+#                                       which owns MLflow's tables (made by the db-logins controller)
+#   ObjectBucket      mlflow-artifacts  what people log on purpose (models, evaluation outputs); agent
+#                                       traces aren't here. Earlier versions go after 30 days
+apiVersion: aws.platform.valxel.dev/v1alpha1
+kind: WorkloadIdentity
+metadata:
+  name: mlflow
+  namespace: mlflow
+spec:
+  component: mlflow
+  service_account: mlflow
+---
+apiVersion: platform.valxel.dev/v1alpha1
+kind: PostgresDatabase
+metadata:
+  name: mlflow-db
+  namespace: mlflow
+spec:
+  database: mlflow
+  version: "17"
+  size: small
+  consumers:
+    - component: mlflow
+      access: [read, write, delete]
+      actions: []
+---
+apiVersion: platform.valxel.dev/v1alpha1
+kind: PostgresLogin
+metadata:
+  name: mlflow
+  namespace: mlflow
+spec:
+  database: mlflow
+  login: mlflow
+  component: mlflow
+  access: owner
+---
+apiVersion: platform.valxel.dev/v1alpha1
+kind: ObjectBucket
+metadata:
+  name: mlflow-artifacts
+  namespace: mlflow
+spec:
+  versioning: true
+  consumers:
+    - component: mlflow
+      access: [read, write, delete]
+      actions: []                     # the cloud's role: ../gcp, ../azure
+---
+# The init container reads these three objects' status, nothing else.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: mlflow-catalog-reader
+  namespace: mlflow
+rules:
+  - apiGroups: [platform.valxel.dev]
+    resources: [postgreslogins, objectbuckets]
+    resourceNames: [mlflow, mlflow-artifacts]
+    verbs: [get]
+  - apiGroups: [aws.platform.valxel.dev]
+    resources: [workloadidentities]
+    resourceNames: [mlflow]
+    verbs: [get]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: mlflow-catalog-reader
+  namespace: mlflow
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: mlflow-catalog-reader
+subjects:
+  - kind: ServiceAccount
+    name: mlflow
+    namespace: mlflow

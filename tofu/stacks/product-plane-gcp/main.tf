@@ -67,7 +67,8 @@ module "plane" {
   cluster_vars         = var.cluster_vars
   gitops_branch        = var.gitops_branch
 
-  observer_client_secret = var.observer_client_secret
+  observer_client_secret      = var.observer_client_secret
+  mlflow_signin_client_secret = var.mlflow_signin_client_secret
 }
 
 output "plane" {

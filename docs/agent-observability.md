@@ -104,6 +104,16 @@ Check it: run a feature in a sandbox product, open it in the tool, and follow a 
 "Open trace" link. The span tree should show the session, its model requests and tool calls; in
 X-Ray the same trace has no prompt or tool content.
 
+## On Google Cloud and Azure
+
+The tools cluster there runs the Helm chart without Flux, so this collector and Langfuse don't run
+there yet: the chart gets its own agent collector (agentic-sdlc, tracker T-174). The planes are
+ready for it. On Google Cloud the chart's `<release>-otel-collector` service account acts as
+`<plane>-collector` (`roles/cloudtrace.agent`, `roles/logging.logWriter`), and on Azure the plane has
+an Application Insights, `<plane>-agents`, on its Log Analytics workspace. Each plane's
+`helm_values.agentTelemetry` says where to send. The rules stay the same: the cloud's store gets
+structure only.
+
 ## Evals of config changes
 
 The tool also replays past documents under a proposed config before it merges: a pull request to
