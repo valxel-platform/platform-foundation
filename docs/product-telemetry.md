@@ -43,7 +43,7 @@ Products can't point their telemetry elsewhere: the type sets it, not their conf
   Before anything leaves, spans lose content: prompts, completions, and tool arguments and output.
   Agent content goes to MLflow or Langfuse through its own exporter, later; no cloud trace store
   ever gets it.
-- **Agent traces also go to their product's own MLflow** (AWS today): every kept trace with an agent span,
+- **Agent traces also go to their cluster's MLflow**, on every cloud: every kept trace with an agent span,
   whole, with content only for products whose data class is `general` (docs/mlflow.md).
 - **OpenChoreo's tracing module** writes what the sampler keeps to the cloud's store, and its
   adapter serves it to OpenChoreo's views. Its own sampling is off
@@ -85,6 +85,14 @@ carries it on every cloud.
 The network can't give these on GCP and Azure: GKE's managed Hubble has no HTTP-level metrics, and
 AKS has them only with Advanced Container Networking Services (paid) and L7 policies (preview).
 Cilium's Hubble keeps its flow, drop and DNS metrics on AWS for network questions.
+
+OpenChoreo's observer has the same gap. Its HTTP view reads the network's metrics, and its Google
+Cloud and Azure metrics modules (observability-metrics-gcp-cloudmonitoring and -azure-monitor,
+community-modules) answer every HTTP query with an empty series and the header
+`X-OpenChoreo-Adapter-Notice: http-metrics-not-implemented`. So there, the incident triage and the
+Support page get CPU and memory from the observer but no request rates. The templates' own
+`http_server_requests_seconds` above has them in the cloud's metrics store on every cloud, which
+Grafana reads; tracker T-171 is for the triage reading it there too.
 
 ## The mesh
 

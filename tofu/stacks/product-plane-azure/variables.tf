@@ -40,3 +40,10 @@ variable "observer_client_secret" {
   sensitive = true
   default   = ""
 }
+
+# Passed in the environment (TF_VAR_mlflow_signin_client_secret), never in a variables file.
+variable "mlflow_signin_client_secret" {
+  type      = string
+  sensitive = true
+  default   = ""
+}

@@ -1,9 +1,12 @@
-# This cluster's MLflow tracking server: experiments, runs and agent traces (their spans) in RDS;
-# what people log as artifacts in S3 (${mlflow_bucket}, Pod Identity: the mlflow role in
-# tofu/modules/mlflow). One per cluster, so the workspace's products sharing the cluster share it;
-# each trace carries its product. Agents never call it: the product collector's sampler sends it
-# each kept agent trace over OTLP (/v1/traces), with content only for products whose reviewed data
-# class is general (gitops/apps/product-telemetry). People reach it only through signin.yaml.
+# This cluster's MLflow tracking server: experiments, runs and agent traces (their spans) in its
+# PostgreSQL; what people log as artifacts in its bucket. One per cluster, so the workspace's
+# products sharing the cluster share it; each trace carries its product. Agents never call it: the
+# product collector's sampler sends it each kept agent trace over OTLP (/v1/traces), with content
+# only for products whose reviewed data class is general (gitops/apps/product-telemetry). People
+# reach it only through signin.yaml.
+#
+# Where the database and bucket are is the cloud's (../aws, ../gcp, ../azure): each overlay gives
+# MLFLOW_BACKEND_STORE_URI and MLFLOW_ARTIFACTS_DESTINATION, which the arguments below reference.
 apiVersion: v1
 kind: ServiceAccount
 metadata:
@@ -39,7 +42,7 @@ spec:
             - mlflow
             - server
             - --backend-store-uri=$(MLFLOW_BACKEND_STORE_URI)
-            - --artifacts-destination=s3://${mlflow_bucket}/artifacts
+            - --artifacts-destination=$(MLFLOW_ARTIFACTS_DESTINATION)
             - --serve-artifacts
             - --host=0.0.0.0
             - --port=5000
@@ -48,15 +51,10 @@ spec:
             # name behind the sign-in, and a port-forward to localhost. Anything else is refused.
             - --allowed-hosts=mlflow,mlflow.mlflow,mlflow.mlflow.svc,mlflow.mlflow.svc.cluster.local,mlflow.${domain},localhost,localhost:*
           env:
-            - name: AWS_REGION
-              value: ${region}
             - name: MLFLOW_DISABLE_TELEMETRY
               value: "true"            # nothing leaves the platform
             - name: DO_NOT_TRACK
               value: "true"
-          envFrom:
-            - secretRef:
-                name: mlflow-postgres
           ports:
             - name: http
               containerPort: 5000

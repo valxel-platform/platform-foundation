@@ -153,3 +153,10 @@ variable "observer_client_secret" {
   sensitive   = true
   default     = "" # until the tool registers the plane's client: the observer then can't name callers
 }
+
+variable "mlflow_signin_client_secret" {
+  description = "MLflow's sign-in client secret at the tool's OpenID Connect provider (the tool registers mlflow-<cluster> per plane)."
+  type        = string
+  sensitive   = true
+  default     = "" # until the tool registers the plane's client: MLflow's sign-in then refuses everyone
+}

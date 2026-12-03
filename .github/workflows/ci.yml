@@ -95,6 +95,8 @@ jobs:
         run: python3 scripts/test-langfuse-retention.py
       - name: MLflow's jobs work
         run: python3 scripts/test-mlflow-jobs.py
+      - name: MLflow's start on Google Cloud and Azure works
+        run: python3 scripts/test-mlflow-start.py
       - name: Grafana's products are current, and its sync works
         run: |
           python3 scripts/grafana-products.py --check

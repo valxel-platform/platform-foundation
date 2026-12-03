@@ -31,7 +31,7 @@ locals {
     "compute.googleapis.com", "container.googleapis.com", "sqladmin.googleapis.com",
     "servicenetworking.googleapis.com", "cloudkms.googleapis.com", "secretmanager.googleapis.com",
     "storage.googleapis.com", "file.googleapis.com", "dns.googleapis.com", "iamcredentials.googleapis.com",
-    "aiplatform.googleapis.com",
+    "aiplatform.googleapis.com", "cloudtrace.googleapis.com", "logging.googleapis.com",
   ]
 }
 

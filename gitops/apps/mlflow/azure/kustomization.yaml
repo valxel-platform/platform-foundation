@@ -1,0 +1,48 @@
+# MLflow on an Azure product plane (docs/mlflow.md): from the catalog (../catalog), its database on
+# Azure Database for PostgreSQL (Entra sign-in) and its artifacts in Blob Storage, as its own managed
+# identity through a federated credential on the cluster's OIDC issuer.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../catalog
+patches:
+  # The pod's token for the identity's federated credential (audience api://AzureADTokenExchange,
+  # subject system:serviceaccount:mlflow:mlflow). Projected here rather than by the workload identity
+  # webhook, which needs the identity's client ID on the service account, and that ID exists only once
+  # the catalog has made the identity: mlflow_start.py reads it and sets AZURE_CLIENT_ID.
+  - target: { kind: Deployment, name: mlflow }
+    patch: |
+      - op: add
+        path: /spec/template/spec/volumes/-
+        value:
+          name: azure-identity-token
+          projected:
+            sources:
+              - serviceAccountToken:
+                  path: azure-identity-token
+                  audience: api://AzureADTokenExchange
+                  expirationSeconds: 3600
+      - op: add
+        path: /spec/template/spec/containers/0/volumeMounts/-
+        value: { name: azure-identity-token, mountPath: /var/run/secrets/azure/tokens, readOnly: true }
+      - op: add
+        path: /spec/template/spec/containers/0/env/-
+        value: { name: AZURE_TENANT_ID, value: "${tenant_id}" }
+      - op: add
+        path: /spec/template/spec/containers/0/env/-
+        value: { name: AZURE_FEDERATED_TOKEN_FILE, value: /var/run/secrets/azure/tokens/azure-identity-token }
+      - op: add
+        path: /spec/template/spec/containers/0/env/-
+        value: { name: AZURE_AUTHORITY_HOST, value: "https://login.microsoftonline.com/" }
+  - target: { kind: ObjectBucket, name: mlflow-artifacts }
+    patch: |
+      - op: replace
+        path: /spec/consumers/0/actions
+        value: ["role:Storage Blob Data Contributor"]
+  # The sign-in's secrets in the plane's Key Vault, where the plane stack put them
+  # (tofu/modules/azure-data-plane/observability.tf: the tool's spelling of valxel/<cluster>/mlflow/signin).
+  - target: { kind: ExternalSecret, name: mlflow-signin }
+    patch: |
+      - op: replace
+        path: /spec/dataFrom/0/extract/key
+        value: valxel--${cluster_name}--mlflow--signin

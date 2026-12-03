@@ -1,0 +1,29 @@
+# MLflow on a Google Cloud product plane (docs/mlflow.md): from the catalog (../catalog), its
+# database on Cloud SQL (IAM sign-in) and its artifacts in Cloud Storage, as its own Google service
+# account through GKE Workload Identity.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../catalog
+patches:
+  # The WorkloadIdentity's Google service account: the catalog names it vx- and the first 24 hex
+  # digits of sha256("mlflow/mlflow") (platform-resources gcp/workload-identity-composition.yaml), so
+  # it is known before it exists and the service account can carry it from the start.
+  - target: { kind: ServiceAccount, name: mlflow }
+    patch: |
+      - op: add
+        path: /metadata/annotations
+        value:
+          iam.gke.io/gcp-service-account: vx-93fff73e5adedf579808047c@${project}.iam.gserviceaccount.com
+  - target: { kind: ObjectBucket, name: mlflow-artifacts }
+    patch: |
+      - op: replace
+        path: /spec/consumers/0/actions
+        value: [roles/storage.objectUser]
+  # The sign-in's secrets in this project's Secret Manager, where the plane stack put them
+  # (tofu/modules/gcp-data-plane/secrets.tf: the tool's spelling of valxel/<cluster>/mlflow/signin).
+  - target: { kind: ExternalSecret, name: mlflow-signin }
+    patch: |
+      - op: replace
+        path: /spec/dataFrom/0/extract/key
+        value: valxel__${cluster_name}__mlflow__signin

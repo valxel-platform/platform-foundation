@@ -10,7 +10,7 @@
 #                encrypts with it, CMEK), each usable only by the service agents that need it
 #   identity.tf  Workload Identity bindings for the platform's service accounts, which the connect
 #                template made with their roles: Crossplane, db-logins, cert-manager, External Secrets
-#   secrets.tf   what OpenChoreo's observability plane presents (Secret Manager)
+#   secrets.tf   what OpenChoreo's observability plane and MLflow's sign-in present (Secret Manager)
 #   dns.tf       the plane's public zone (<component>.apps.<domain>), delegated by the customer
 #   flux.tf      Flux, the cluster-vars it substitutes, and the sync to gitops/clusters/product-plane
 #

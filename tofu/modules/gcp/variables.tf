@@ -100,7 +100,7 @@ variable "namespace" {
 }
 
 variable "release" {
-  description = "The Helm release name: the chart's service accounts are <release>, <release>-provisioner and <release>-audit-sink."
+  description = "The Helm release name: the chart's service accounts are <release>, <release>-provisioner, <release>-audit-sink, <release>-llm-gateway and <release>-otel-collector."
   type        = string
   default     = "valxel"
 }

@@ -1,8 +1,9 @@
+# The cloud-neutral part of a cluster's MLflow (docs/mlflow.md). Use the cloud's overlay: ../aws,
+# ../gcp or ../azure, which says where its database and bucket are.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
   - namespace.yaml
-  - secrets.yaml
   - server.yaml
   - signin.yaml
   - jobs.yaml
@@ -11,5 +12,7 @@ configMapGenerator:
     namespace: mlflow
     files:
       - jobs/mlflow_jobs.py
+      - jobs/mlflow_start.py
+      - jobs/sitecustomize.py
     options:
       disableNameSuffixHash: true
