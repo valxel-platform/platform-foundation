@@ -16,15 +16,21 @@ Checks, failing CI with what is wrong:
    (gitops/clusters/tools/) fails while the cloud it runs on (CLOUD_PROVIDER, default aws) is
    locked, since merging it is what deploys it. The variables' values come from the environment
    (AWS_TOOLS_CI and so on, as CI passes them).
+4. With --settings (GITHUB_REPOSITORY, GITHUB_TOKEN): every environment a workflow job runs in lets
+   only `main` deploy, and every production one has a required reviewer (fix 1, ADR 0008). The
+   clouds trust an environment, not a branch, so these settings are the control
+   (scripts/github-settings.sh sets them).
 
-  scripts/check-production-lock.py [--changed FILE ...]
+  scripts/check-production-lock.py [--changed FILE ...] [--settings]
 """
 
 from __future__ import annotations
 
+import json
 import os
 import re
 import sys
+import urllib.request
 from pathlib import Path
 
 import yaml
@@ -77,6 +83,54 @@ def check_workflows() -> list[str]:
     return problems
 
 
+PRODUCTION = {"tools", "gcp-tools", "azure-tools", "prod"}  # environments that change production
+
+
+def workflow_environments() -> set[str]:
+    """Every environment a workflow job runs in, matrices expanded."""
+    out: set[str] = set()
+    for path in sorted((ROOT / ".github/workflows").glob("*.y*ml")):
+        for job in ((yaml.safe_load(path.read_text()) or {}).get("jobs") or {}).values():
+            env = job.get("environment") or ""
+            env = env.get("name", "") if isinstance(env, dict) else str(env)
+            if env:
+                out.update(_expand(env, (job.get("strategy") or {}).get("matrix") or {}))
+    return out
+
+
+def github_get(path: str) -> dict:
+    req = urllib.request.Request(f"https://api.github.com/repos/{os.environ['GITHUB_REPOSITORY']}/{path}",
+                                 headers={"Accept": "application/vnd.github+json",
+                                          "Authorization": f"Bearer {os.environ.get('GITHUB_TOKEN', '')}",
+                                          "X-GitHub-Api-Version": "2022-11-28"})
+    with urllib.request.urlopen(req, timeout=20) as resp:  # noqa: S310 - api.github.com only
+        return json.loads(resp.read())
+
+
+def check_settings(envs: set[str], get=github_get) -> list[str]:
+    """Each environment: only main may deploy; production ones also need a reviewer."""
+    problems = []
+    for env in sorted(envs):
+        try:
+            e = get(f"environments/{env}")
+        except Exception as exc:  # noqa: BLE001 - a missing environment is a finding, not a crash
+            problems.append(f"environment {env}: can't read it ({exc}); create it with scripts/github-settings.sh")
+            continue
+        policy = e.get("deployment_branch_policy") or {}
+        if not policy.get("custom_branch_policies") or policy.get("protected_branches"):
+            problems.append(f"environment {env}: any branch may deploy; limit it to main (scripts/github-settings.sh)")
+        else:
+            branches = get(f"environments/{env}/deployment-branch-policies").get("branch_policies") or []
+            names = sorted((b.get("name"), b.get("type", "branch")) for b in branches)
+            if names != [("main", "branch")]:
+                problems.append(f"environment {env}: deploys from {[n for n, _ in names]}, not main alone")
+        if env in PRODUCTION:
+            rules = {r.get("type"): r for r in e.get("protection_rules") or []}
+            if not (rules.get("required_reviewers") or {}).get("reviewers"):
+                problems.append(f"environment {env}: changes production with no required reviewer")
+    return problems
+
+
 def check_changes(changed: list[str]) -> list[str]:
     cloud = os.environ.get("CLOUD_PROVIDER") or "aws"
     env = {c: e for e, (_, _, c) in LOCKS.items()}.get(cloud, "tools")
@@ -91,8 +145,12 @@ def check_changes(changed: list[str]) -> list[str]:
 
 
 def main(argv: list[str]) -> int:
+    settings = "--settings" in argv
+    argv = [a for a in argv if a != "--settings"]
     changed = argv[argv.index("--changed") + 1:] if "--changed" in argv else []
     problems = check_workflows() + check_changes(changed)
+    if settings:
+        problems += check_settings(workflow_environments())
     for p in problems:
         print(f"production lock: {p}", file=sys.stderr)
     if not problems:

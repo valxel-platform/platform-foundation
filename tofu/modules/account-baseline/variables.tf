@@ -106,3 +106,13 @@ variable "span_indexing_percent" {
     error_message = "span_indexing_percent must be more than 0 and at most 100."
   }
 }
+
+variable "github_subject_ref" {
+  description = "GitHub subject format for platform-foundation's runs (fix 1, D1): default (GitHub's), ref (repo, context and ref: the branch is in every subject), or both while switching."
+  type        = string
+  default     = "both"
+  validation {
+    condition     = contains(["default", "both", "ref"], var.github_subject_ref)
+    error_message = "github_subject_ref is default, both or ref."
+  }
+}

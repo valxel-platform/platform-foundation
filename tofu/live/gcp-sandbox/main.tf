@@ -44,7 +44,7 @@ module "github" {
     }
     release = {
       description = "platform-foundation's staging release runs"
-      subjects    = ["${local.repo["platform-foundation"]}:environment:staging"]
+      subjects    = concat(var.github_subject_ref == "ref" ? [] : ["${local.repo["platform-foundation"]}:environment:staging"], var.github_subject_ref == "default" ? [] : ["${local.repo["platform-foundation"]}:environment:staging:ref:refs/heads/main"])
     }
   }
 }

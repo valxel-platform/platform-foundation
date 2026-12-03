@@ -67,3 +67,13 @@ variable "github_subject_ids" {
   type        = bool
   default     = true
 }
+
+variable "github_subject_ref" {
+  description = "GitHub subject format for platform-foundation's environment runs (fix 1, D1): default (GitHub's), ref (repo, context and ref: the branch is in the subject), or both while switching."
+  type        = string
+  default     = "both"
+  validation {
+    condition     = contains(["default", "both", "ref"], var.github_subject_ref)
+    error_message = "github_subject_ref is default, both or ref."
+  }
+}

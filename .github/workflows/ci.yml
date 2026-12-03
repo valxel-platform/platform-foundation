@@ -16,11 +16,15 @@ jobs:
   # the tools cluster's pinned releases while its cloud is locked.
   production-lock:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read # the environments' settings (--settings)
     steps:
       - uses: actions/checkout@v5
         with:
           fetch-depth: 0
       - run: pip install --quiet pyyaml
+      - run: python3 scripts/test-production-lock.py
       - name: Check
         env:
           CLOUD_PROVIDER: ${{ vars.CLOUD_PROVIDER }}
@@ -28,12 +32,13 @@ jobs:
           GCP_TOOLS_CI: ${{ vars.GCP_TOOLS_CI }}
           AZURE_TOOLS_CI: ${{ vars.AZURE_TOOLS_CI }}
           BASE: ${{ github.event.pull_request.base.sha }}
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
           if [ -n "$BASE" ]; then
             # shellcheck disable=SC2046 # one path per word
-            python3 scripts/check-production-lock.py --changed $(git diff --name-only "$BASE"...HEAD)
+            python3 scripts/check-production-lock.py --settings --changed $(git diff --name-only "$BASE"...HEAD)
           else
-            python3 scripts/check-production-lock.py
+            python3 scripts/check-production-lock.py --settings
           fi
 
   tofu:

@@ -62,7 +62,7 @@ module "github" {
   identities = {
     production = {
       description = "platform-foundation's promotions to the production tool"
-      subjects    = ["${local.platform_foundation}:environment:azure-tools"]
+      subjects    = concat(var.github_subject_ref == "ref" ? [] : ["${local.platform_foundation}:environment:azure-tools"], var.github_subject_ref == "default" ? [] : ["${local.platform_foundation}:environment:azure-tools:ref:refs/heads/main"])
     }
   }
 }
