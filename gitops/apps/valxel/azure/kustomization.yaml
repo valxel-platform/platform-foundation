@@ -1,0 +1,17 @@
+# The chart on Azure: sessions in Kata VMs (AKS Pod Sandboxing) on the tainted sessions pool, and the
+# artifacts on the plane's Azure Files NFS share.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../base
+  - artifacts.yaml
+patches:
+  - target: { kind: HelmRelease, name: valxel }
+    patch: |
+      - op: add
+        path: /spec/values/sessions
+        value:
+          runtimeClassName: kata-vm-isolation
+          nodeSelector: { valxel.dev/pool: sessions }
+          tolerations:
+            - { key: valxel.dev/sessions, operator: Equal, value: "true", effect: NoSchedule }

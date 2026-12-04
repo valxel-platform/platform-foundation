@@ -1,9 +1,10 @@
 output "cluster" {
-  description = "The GKE cluster: name, location and endpoint."
+  description = "The GKE cluster: name, location, endpoint and its API's CA (public: for the stack's kubernetes and helm providers)."
   value = var.mode != "down" ? {
-    name     = one(google_container_cluster.plane[*].name)
-    location = one(google_container_cluster.plane[*].location)
-    endpoint = one(google_container_cluster.plane[*].endpoint)
+    name           = one(google_container_cluster.plane[*].name)
+    location       = one(google_container_cluster.plane[*].location)
+    endpoint       = one(google_container_cluster.plane[*].endpoint)
+    ca_certificate = one(google_container_cluster.plane[*].master_auth[0].cluster_ca_certificate)
   } : null
 }
 
@@ -62,4 +63,52 @@ output "import_job" {
 output "tool_service_account" {
   description = "The tool's Google service account (for grants made elsewhere, e.g. the billing dataset)."
   value       = google_service_account.workloads["tool"].email
+}
+
+output "chart_values" {
+  description = "The chart's values this plane decides, in the chart's own shape: tofu/modules/flux writes them to the valxel-values ConfigMap the tools cluster's HelmRelease reads (gitops/apps/valxel)."
+  value = {
+    cloud = {
+      provider       = "gcp"
+      region         = var.region
+      project        = var.project
+      serviceAccount = google_service_account.workloads["tool"].email
+    }
+    archives = {
+      checkpointBucket   = "gs://${google_storage_bucket.locked["checkpoints"].name}"
+      auditAnchorBucket  = "gs://${google_storage_bucket.locked["anchors"].name}"
+      auditArchiveBucket = "gs://${google_storage_bucket.locked["audit"].name}"
+    }
+    github = {
+      appKmsKeyId         = "${google_kms_crypto_key.github_apps["github-app-delivery"].id}/cryptoKeyVersions/1"
+      provisionerKmsKeyId = "${google_kms_crypto_key.github_apps["github-app-provisioner"].id}/cryptoKeyVersions/1"
+    }
+    tool = {
+      serviceAccountAnnotations            = { "iam.gke.io/gcp-service-account" = google_service_account.workloads["tool"].email }
+      provisionerServiceAccountAnnotations = { "iam.gke.io/gcp-service-account" = google_service_account.workloads["provisioner"].email }
+    }
+    auditSink = {
+      serviceAccountAnnotations = { "iam.gke.io/gcp-service-account" = google_service_account.workloads["audit-sink"].email }
+    }
+    # The collector's destination and identity; the stack turns it on with its image (chart_values).
+    agentTelemetry = {
+      project                   = var.project
+      serviceAccountAnnotations = { "iam.gke.io/gcp-service-account" = google_service_account.workloads["collector"].email }
+    }
+  }
+}
+
+output "gitops_vars" {
+  description = "What gitops/tools-plane/gcp and gitops/apps/valxel/gcp substitute (cluster-vars), when Flux runs this plane."
+  value = var.gitops && var.mode != "down" ? {
+    cloud_provider      = "gcp"
+    cluster_name        = one(google_container_cluster.plane[*].name)
+    project             = var.project
+    region              = local.location # Workload Identity's clusterLocation: the cluster's location
+    domain              = var.domain
+    external_secrets_sa = google_service_account.gitops["eso"].email
+    cert_manager_sa     = google_service_account.gitops["certs"].email
+    filestore_ip        = one(google_filestore_instance.artifacts[*].networks[0].ip_addresses[0])
+    filestore_share     = one(google_filestore_instance.artifacts[*].file_shares[0].name)
+  } : null
 }

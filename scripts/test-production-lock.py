@@ -4,6 +4,7 @@
 Standard library and PyYAML only."""
 
 import importlib.util
+import os
 import unittest
 from pathlib import Path
 
@@ -64,6 +65,29 @@ class Settings(unittest.TestCase):
     def test_every_workflow_environment_is_checked(self):
         self.assertTrue({"staging", "tools", "gcp-tools", "azure-tools", "nonprod", "prod"}
                         <= CHECK.workflow_environments())
+
+
+class Changes(unittest.TestCase):
+    """What a pull request may change in what a tools cluster syncs, by which clouds are locked."""
+
+    def run_with(self, changed, **env):
+        keep = {k: os.environ.pop(k, None) for k in ("CLOUD_PROVIDER", "AWS_TOOLS_CI", "GCP_TOOLS_CI", "AZURE_TOOLS_CI")}
+        os.environ.update(env)
+        try:
+            return CHECK.check_changes(changed)
+        finally:
+            for k in keep:
+                os.environ.pop(k, None)
+            os.environ.update({k: v for k, v in keep.items() if v is not None})
+
+    def test_shared_releases_and_the_clouds_own_folder_are_locked(self):
+        for f in ("gitops/clusters/tools/releases.yaml", "gitops/clusters/tools/aws/platform.yaml"):
+            self.assertTrue(self.run_with([f]), f)
+            self.assertFalse(self.run_with([f], AWS_TOOLS_CI="on"), f)
+
+    def test_another_clouds_folder_reaches_nothing_yet(self):
+        self.assertFalse(self.run_with(["gitops/clusters/tools/gcp/platform.yaml"], AWS_TOOLS_CI="on"))
+        self.assertTrue(self.run_with(["gitops/clusters/tools/gcp/platform.yaml"], CLOUD_PROVIDER="gcp"))
 
 
 if __name__ == "__main__":

@@ -1,0 +1,34 @@
+# What tofu/modules/flux writes to valxel-values on a Google Cloud tools cluster (the gcp module's
+# chart_values, then the stack's chart_values), with made-up values: scripts/render-tools-chart.sh
+# renders the chart with it. Not for a real install.
+cloud:
+  provider: gcp
+  region: us-central1
+  project: valxel-tools-abc
+  serviceAccount: valxel-tools-tool@valxel-tools-abc.iam.gserviceaccount.com
+archives:
+  checkpointBucket: gs://valxel-tools-checkpoints-abc
+  auditAnchorBucket: gs://valxel-tools-anchors-abc
+  auditArchiveBucket: gs://valxel-tools-audit-abc
+github:
+  appKmsKeyId: projects/valxel-tools-abc/locations/us-central1/keyRings/valxel-tools/cryptoKeys/github-app-delivery/cryptoKeyVersions/1
+  provisionerKmsKeyId: projects/valxel-tools-abc/locations/us-central1/keyRings/valxel-tools/cryptoKeys/github-app-provisioner/cryptoKeyVersions/1
+  appId: "1001"
+  provisionerAppId: "1002"
+  appSlug: valxel-delivery
+  appClientId: Iv1.delivery
+  provisionerAppSlug: valxel-provisioning
+  provisionerAppClientId: Iv1.provisioning
+tool:
+  serviceAccountAnnotations: {iam.gke.io/gcp-service-account: valxel-tools-tool@valxel-tools-abc.iam.gserviceaccount.com}
+  provisionerServiceAccountAnnotations: {iam.gke.io/gcp-service-account: valxel-tools-provisioner@valxel-tools-abc.iam.gserviceaccount.com}
+auditSink:
+  serviceAccountAnnotations: {iam.gke.io/gcp-service-account: valxel-tools-audit-sink@valxel-tools-abc.iam.gserviceaccount.com}
+agentTelemetry:
+  project: valxel-tools-abc
+  serviceAccountAnnotations: {iam.gke.io/gcp-service-account: valxel-tools-collector@valxel-tools-abc.iam.gserviceaccount.com}
+auth:
+  mode: oidc
+  oidc: {issuer: https://accounts.google.com, clientId: example.apps.googleusercontent.com}
+gateway:
+  toolKeySha256: "3333333333333333333333333333333333333333333333333333333333333333"

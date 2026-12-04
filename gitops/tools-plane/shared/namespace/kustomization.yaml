@@ -1,0 +1,6 @@
+# The tool's namespace, made with the controllers: Strimzi, which watches it for the chart's audit
+# Kafka, needs it to exist when it installs (its RoleBindings live there).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - namespace.yaml

@@ -1,0 +1,38 @@
+# The tool's artifacts (feature documents, transcripts, attachments) on the plane's Azure Files NFS
+# share (tofu/modules/azure files.tf), mounted read-write by every API and worker pod. A fixed volume
+# for that one share, so deleting the claim never deletes the files.
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: valxel-artifacts
+spec:
+  capacity:
+    storage: 1Ti
+  accessModes: ["ReadWriteMany"]
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: ""
+  claimRef:
+    namespace: valxel
+    name: valxel-artifacts
+  mountOptions: ["nconnect=4"]
+  csi:
+    driver: file.csi.azure.com
+    volumeHandle: valxel-artifacts
+    volumeAttributes:
+      protocol: nfs
+      storageAccount: ${files_account}
+      shareName: ${files_share}
+      resourceGroup: ${files_resource_group}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: valxel-artifacts
+  namespace: valxel
+spec:
+  accessModes: ["ReadWriteMany"]
+  storageClassName: ""
+  volumeName: valxel-artifacts
+  resources:
+    requests:
+      storage: 1Ti

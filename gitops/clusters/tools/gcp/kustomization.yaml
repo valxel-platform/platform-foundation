@@ -1,0 +1,7 @@
+# The Google Cloud tools cluster (tofu/live/gcp-tools, through tofu/modules/flux): the tool from its Helm
+# chart, and what it runs on (../base). The pinned images (../releases.yaml) are every cloud's.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../releases.yaml
+  - ../base

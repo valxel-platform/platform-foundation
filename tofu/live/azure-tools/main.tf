@@ -12,8 +12,40 @@ terraform {
   required_version = ">= 1.11"
   backend "azurerm" {}
   required_providers {
-    azurerm = { source = "hashicorp/azurerm", version = "~> 4.40" }
-    random  = { source = "hashicorp/random", version = "~> 3.7" }
+    azurerm    = { source = "hashicorp/azurerm", version = "~> 4.40" }
+    random     = { source = "hashicorp/random", version = "~> 3.7" }
+    helm       = { source = "hashicorp/helm", version = "~> 3.0" }
+    kubernetes = { source = "hashicorp/kubernetes", version = "~> 2.38" }
+  }
+}
+
+locals {
+  # Flux, which installs the tool's chart and what it runs on (docs/tools-clusters.md), reaches the
+  # cluster as the identity applying this stack, signed in through Entra (kubelogin, from the Azure
+  # CLI's sign-in); its address must be in admin_cidrs. AKS's Entra server application is the
+  # audience of every AKS token.
+  kube_exec = {
+    api_version = "client.authentication.k8s.io/v1beta1"
+    command     = "kubelogin"
+    args        = ["get-token", "--login", "azurecli", "--server-id", "6dae42f8-4368-4678-94ff-3960e28e3630"]
+  }
+}
+
+provider "kubernetes" {
+  host                   = module.plane.cluster.host
+  cluster_ca_certificate = base64decode(module.plane.cluster.ca_certificate)
+  exec {
+    api_version = local.kube_exec.api_version
+    command     = local.kube_exec.command
+    args        = local.kube_exec.args
+  }
+}
+
+provider "helm" {
+  kubernetes = {
+    host                   = module.plane.cluster.host
+    cluster_ca_certificate = base64decode(module.plane.cluster.ca_certificate)
+    exec                   = local.kube_exec
   }
 }
 
@@ -49,4 +81,15 @@ module "plane" {
   sku_tier            = "Standard"
   database_ha         = true
   deletion_protection = true
+  gitops              = true
+}
+
+# Flux syncs gitops/clusters/tools/azure: the chart, at the images releases.yaml pins, with the values
+# this plane decides and the installation's own (var.chart_values).
+module "flux" {
+  source              = "../../modules/flux"
+  path                = "tools/azure"
+  cluster_vars        = merge(module.plane.gitops_vars, { acme_email = var.acme_email })
+  chart_values        = module.plane.chart_values
+  installation_values = var.chart_values
 }

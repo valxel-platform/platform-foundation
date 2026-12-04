@@ -12,3 +12,11 @@ admin_group_object_id = "<Entra group that administers production>"
 #   container_name       = "tfstate"
 #   key                  = "azure-tools.tfstate"
 #   use_azuread_auth     = true
+# Flux and the chart (docs/tools-clusters.md). Nothing secret here: the chart's Secrets come from the
+# cloud's secret store.
+acme_email = "platform@valxel.com"
+chart_values = {
+  auth   = { mode = "oidc", oidc = { issuer = "<your IdP's issuer>", clientId = "<client id>" } }
+  github = { appId = "<delivery App id>", provisionerAppId = "<provisioning App id>", appSlug = "<slug>", appClientId = "<client id>", provisionerAppSlug = "<slug>", provisionerAppClientId = "<client id>" }
+  gateway = { toolKeySha256 = "<sha256 of the tool's gateway key>" }
+}

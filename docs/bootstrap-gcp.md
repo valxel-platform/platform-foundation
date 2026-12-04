@@ -25,7 +25,9 @@ Only after the release has passed staging (docs/staging-runs.md):
 
 1. `tofu/live/gcp-tools/terraform.tfvars` and `backend.hcl` from the examples (bucket
    `valxel-tools-<suffix>-tfstate`), and the first apply by hand, for the GitHub Apps' key import
-   (docs/gcp-staging.md). About $300 to $500 a month from then on.
+   (docs/gcp-staging.md). It installs Flux, which installs the tool from its chart
+   (docs/tools-clusters.md): put the chart's four Secrets in Secret Manager first. About $300 to
+   $500 a month from then on.
 2. In platform-foundation: the `gcp-tools` environment with a required reviewer, the secrets
    `TFVARS_GCP_TOOLS` and `BACKEND_HCL_GCP_TOOLS` (the two files' contents), and the variable
    `GCP_TOOLS_CI = on`, which unlocks it. From then on `apply.yml`'s `gcp-tools` job applies it after a merge, once

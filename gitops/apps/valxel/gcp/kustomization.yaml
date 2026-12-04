@@ -1,0 +1,7 @@
+# The chart on Google Cloud: the artifacts on the plane's Filestore share. Sessions use GKE Sandbox's
+# RuntimeClass gvisor, the chart's default, which lands them on the tainted sandbox pool.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../base
+  - artifacts.yaml

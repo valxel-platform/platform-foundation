@@ -148,3 +148,9 @@ variable "deletion_protection" {
   type        = bool
   default     = true
 }
+
+variable "gitops" {
+  description = "Flux runs this plane's cluster (tofu/modules/flux, gitops/clusters/tools/gcp): Google service accounts for its External Secrets (Secret Manager's valxel-* secrets) and its cert-manager and external-dns (the project's DNS)."
+  type        = bool
+  default     = false
+}

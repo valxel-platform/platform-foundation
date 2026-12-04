@@ -1,0 +1,80 @@
+# The controllers the Azure tools plane runs (gitops/infrastructure), cert-manager, External Secrets
+# and external-dns on their own managed identities through Workload Identity (tofu/modules/azure with
+# gitops on: Key Vault Secrets User on the tool's vault; DNS Zone Contributor on the tool's zone).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../shared/namespace                  # valxel, before Strimzi watches it
+  - ../../../infrastructure/cert-manager
+  - ../../../infrastructure/external-secrets
+  - ../../../infrastructure/external-dns
+  - ../../../infrastructure/kgateway
+  - ../../../infrastructure/agent-sandbox   # Sandbox CRDs; the cloud makes the RuntimeClass (below)
+  - ../../../infrastructure/strimzi         # the audit Kafka the chart makes, in the tool's namespace
+  - ../../../product-plane/azure/controllers/external-dns-azure.yaml
+patches:
+  # The tools plane's nodes carry no valxel.dev/pool label: its system pool is the cluster's default.
+  - target: { kind: HelmRelease, name: "cert-manager|external-secrets|external-dns|strimzi" }
+    patch: |
+      - op: remove
+        path: /spec/values/nodeSelector
+  - target: { kind: HelmRelease, name: kgateway }
+    patch: |
+      - op: remove
+        path: /spec/values/controller/nodeSelector
+  # The cloud makes the sessions' RuntimeClass (GKE Sandbox: gvisor; AKS Pod Sandboxing:
+  # kata-vm-isolation), so the one for EKS's gvisor pool isn't applied.
+  - target: { kind: RuntimeClass, name: gvisor }
+    patch: |
+      $patch: delete
+      apiVersion: node.k8s.io/v1
+      kind: RuntimeClass
+      metadata:
+        name: gvisor
+  # Strimzi watches the tool's namespace, where the chart makes the audit Kafka (kafka.mode strimzi).
+  - target: { kind: HelmRelease, name: strimzi }
+    patch: |
+      - op: replace
+        path: /spec/values/watchAnyNamespace
+        value: false
+      - op: add
+        path: /spec/values/watchNamespaces
+        value: ["valxel"]
+  - target: { kind: HelmRelease, name: cert-manager }
+    patch: |
+      - op: add
+        path: /spec/values/serviceAccount/annotations
+        value: { azure.workload.identity/client-id: "${cert_manager_client_id}" }
+      - op: add
+        path: /spec/values/podLabels
+        value: { azure.workload.identity/use: "true" }
+  - target: { kind: HelmRelease, name: external-secrets }
+    patch: |
+      - op: add
+        path: /spec/values/serviceAccount/annotations
+        value: { azure.workload.identity/client-id: "${external_secrets_client_id}" }
+      - op: add
+        path: /spec/values/podLabels
+        value: { azure.workload.identity/use: "true" }
+  - target: { kind: HelmRelease, name: external-dns }
+    patch: |
+      - op: replace
+        path: /spec/values/provider
+        value: { name: azure }
+      - op: replace
+        path: /spec/values/env
+        value: []
+      - op: replace
+        path: /spec/values/serviceAccount
+        value:
+          name: external-dns
+          annotations: { azure.workload.identity/client-id: "${cert_manager_client_id}" }
+      - op: add
+        path: /spec/values/podLabels
+        value: { azure.workload.identity/use: "true" }
+      - op: add
+        path: /spec/values/extraVolumes
+        value: [{ name: azure-config, configMap: { name: external-dns-azure } }]
+      - op: add
+        path: /spec/values/extraVolumeMounts
+        value: [{ name: azure-config, mountPath: /etc/kubernetes, readOnly: true }]

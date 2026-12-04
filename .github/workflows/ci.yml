@@ -100,8 +100,11 @@ jobs:
         run: python3 scripts/test-langfuse-retention.py
       - name: MLflow's jobs work
         run: python3 scripts/test-mlflow-jobs.py
-      - name: MLflow's start on Google Cloud and Azure works
+      - name: MLflow's start works on every cloud
         run: python3 scripts/test-mlflow-start.py
+      # The Google Cloud and Azure tools clusters' HelmRelease, rendered with the chart it pins.
+      - name: The tools clusters' chart renders with their values
+        run: scripts/render-tools-chart.sh
       - name: Grafana's products are current, and its sync works
         run: |
           python3 scripts/grafana-products.py --check

@@ -1,0 +1,112 @@
+# A tools cluster that runs the SDLC tool from its Helm chart (agentic-sdlc deploy/helm/valxel):
+# Google Cloud and Azure today (docs/tools-clusters.md). Ordered: sources, CRDs, controllers, their
+# configuration, then the tool. Each step waits for the one before, so a fresh cluster converges
+# without hand-holding. Paths choose the cloud by ${cloud_provider} (cluster-vars, from OpenTofu).
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: sources
+  namespace: flux-system
+spec:
+  interval: 30m
+  retryInterval: 2m
+  timeout: 10m
+  prune: true
+  wait: false
+  sourceRef:
+    kind: GitRepository
+    name: platform
+  path: ./gitops/tools-plane/shared/sources
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: gateway-api
+  namespace: flux-system
+spec:
+  interval: 30m
+  retryInterval: 2m
+  timeout: 10m
+  prune: true
+  wait: true
+  sourceRef:
+    kind: GitRepository
+    name: gateway-api
+  path: ./config/crd/experimental
+  dependsOn:
+    - name: sources
+---
+# cert-manager, External Secrets, external-dns and kgateway on the cloud's own identities, Agent
+# Sandbox for sessions, and Strimzi for the audit Kafka the chart makes.
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: controllers
+  namespace: flux-system
+spec:
+  interval: 30m
+  retryInterval: 2m
+  timeout: 20m
+  prune: true
+  wait: true
+  sourceRef:
+    kind: GitRepository
+    name: platform
+  path: ./gitops/tools-plane/${cloud_provider}/controllers
+  dependsOn:
+    - name: sources
+    - name: gateway-api
+  postBuild:
+    substituteFrom:
+      - kind: ConfigMap
+        name: cluster-vars
+---
+# The secret store, certificate issuers, and the gateway people reach the tool through.
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: configs
+  namespace: flux-system
+spec:
+  interval: 30m
+  retryInterval: 2m
+  timeout: 10m
+  prune: true
+  wait: true
+  sourceRef:
+    kind: GitRepository
+    name: platform
+  path: ./gitops/tools-plane/${cloud_provider}/configs
+  dependsOn:
+    - name: controllers
+  postBuild:
+    substituteFrom:
+      - kind: ConfigMap
+        name: cluster-vars
+---
+# The tool, its LLM gateway, the audit Kafka and sink, and agent sessions: one HelmRelease of the
+# chart (gitops/apps/valxel), at the images releases.yaml pins. wait: a release that doesn't become
+# healthy marks this Kustomization failed.
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: valxel
+  namespace: flux-system
+spec:
+  interval: 30m
+  retryInterval: 2m
+  timeout: 20m
+  prune: true
+  wait: true
+  sourceRef:
+    kind: GitRepository
+    name: platform
+  path: ./gitops/apps/valxel/${cloud_provider}
+  dependsOn:
+    - name: configs
+  postBuild:
+    substituteFrom:
+      - kind: ConfigMap
+        name: cluster-vars
+      - kind: ConfigMap
+        name: releases   # the pinned images (releases.yaml)

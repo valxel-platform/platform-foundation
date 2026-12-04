@@ -1,0 +1,68 @@
+# The controllers the Google Cloud tools plane runs (gitops/infrastructure), cert-manager, External
+# Secrets and external-dns on their own Google service accounts through Workload Identity (tofu/modules/gcp
+# with gitops on: reading Secret Manager's valxel-* secrets; DNS in the tool's project, whose only zone
+# is the tool's).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../shared/namespace                  # valxel, before Strimzi watches it
+  - ../../../infrastructure/cert-manager
+  - ../../../infrastructure/external-secrets
+  - ../../../infrastructure/external-dns
+  - ../../../infrastructure/kgateway
+  - ../../../infrastructure/agent-sandbox   # Sandbox CRDs; the cloud makes the RuntimeClass (below)
+  - ../../../infrastructure/strimzi         # the audit Kafka the chart makes, in the tool's namespace
+patches:
+  # The tools plane's nodes carry no valxel.dev/pool label: its system pool is the cluster's default.
+  - target: { kind: HelmRelease, name: "cert-manager|external-secrets|external-dns|strimzi" }
+    patch: |
+      - op: remove
+        path: /spec/values/nodeSelector
+  - target: { kind: HelmRelease, name: kgateway }
+    patch: |
+      - op: remove
+        path: /spec/values/controller/nodeSelector
+  # The cloud makes the sessions' RuntimeClass (GKE Sandbox: gvisor; AKS Pod Sandboxing:
+  # kata-vm-isolation), so the one for EKS's gvisor pool isn't applied.
+  - target: { kind: RuntimeClass, name: gvisor }
+    patch: |
+      $patch: delete
+      apiVersion: node.k8s.io/v1
+      kind: RuntimeClass
+      metadata:
+        name: gvisor
+  # Strimzi watches the tool's namespace, where the chart makes the audit Kafka (kafka.mode strimzi).
+  - target: { kind: HelmRelease, name: strimzi }
+    patch: |
+      - op: replace
+        path: /spec/values/watchAnyNamespace
+        value: false
+      - op: add
+        path: /spec/values/watchNamespaces
+        value: ["valxel"]
+  - target: { kind: HelmRelease, name: cert-manager }
+    patch: |
+      - op: add
+        path: /spec/values/serviceAccount/annotations
+        value: { iam.gke.io/gcp-service-account: "${cert_manager_sa}" }
+  - target: { kind: HelmRelease, name: external-secrets }
+    patch: |
+      - op: add
+        path: /spec/values/serviceAccount/annotations
+        value: { iam.gke.io/gcp-service-account: "${external_secrets_sa}" }
+  - target: { kind: HelmRelease, name: external-dns }
+    patch: |
+      - op: replace
+        path: /spec/values/provider
+        value: { name: google }
+      - op: replace
+        path: /spec/values/env
+        value: []
+      - op: add
+        path: /spec/values/extraArgs
+        value: ["--google-project=${project}", "--google-zone-visibility=public"]
+      - op: replace
+        path: /spec/values/serviceAccount
+        value:
+          name: external-dns
+          annotations: { iam.gke.io/gcp-service-account: "${cert_manager_sa}" }

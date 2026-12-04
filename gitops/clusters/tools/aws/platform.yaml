@@ -54,7 +54,7 @@ spec:
   sourceRef:
     kind: GitRepository
     name: platform
-  path: ./gitops/clusters/tools/controllers
+  path: ./gitops/clusters/tools/aws/controllers
   dependsOn:
     - name: sources
     - name: gateway-api

@@ -1,5 +1,5 @@
 variable "env" {
-  description = "tools, nonprod, prod or staging: names the cluster (valxel-<env>) and its gitops directory."
+  description = "tools, nonprod, prod or staging: names the cluster (valxel-<env>) and its gitops directory (tools: gitops/clusters/tools/aws)."
   type        = string
 }
 

@@ -12,9 +12,11 @@ Checks, failing CI with what is wrong:
    `if:` that requires that cloud's variable to be on.
 2. No production identity is used outside its production job (GCP_PRODUCTION_*,
    AZURE_PRODUCTION_*, the tools account's valxel-foundation-apply).
-3. On a pull request (--changed FILE...): a change to the tools cluster's pinned releases
-   (gitops/clusters/tools/) fails while the cloud it runs on (CLOUD_PROVIDER, default aws) is
-   locked, since merging it is what deploys it. The variables' values come from the environment
+3. On a pull request (--changed FILE...): a change to what the tools cluster syncs fails while the
+   cloud it runs on (CLOUD_PROVIDER, default aws) is locked, since merging it is what deploys it:
+   gitops/clusters/tools/ itself (the pinned releases and planes every cloud shares) and that
+   cloud's folder (tools/aws/, tools/gcp/, tools/azure/). Another cloud's folder reaches nothing
+   until that cloud's own tools cluster exists, which its own lock holds back. The variables' values come from the environment
    (AWS_TOOLS_CI and so on, as CI passes them).
 4. With --settings (GITHUB_REPOSITORY, GITHUB_TOKEN): every environment a workflow job runs in lets
    only `main` deploy, and every production one has a required reviewer (fix 1, ADR 0008). The
@@ -137,7 +139,8 @@ def check_changes(changed: list[str]) -> list[str]:
     var = LOCKS[env][1]
     if os.environ.get(var) == "on":
         return []
-    touched = [f for f in changed if f.startswith("gitops/clusters/tools/")]
+    other = tuple(f"gitops/clusters/tools/{c}/" for _, _, c in LOCKS.values() if c != cloud)
+    touched = [f for f in changed if f.startswith("gitops/clusters/tools/") and not f.startswith(other)]
     if not touched:
         return []
     return [f"{', '.join(touched)}: the production tool on {cloud} is locked ({var} is off); merging this would "

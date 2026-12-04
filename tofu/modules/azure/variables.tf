@@ -168,3 +168,9 @@ variable "deletion_protection" {
   type        = bool
   default     = true
 }
+
+variable "gitops" {
+  description = "Flux runs this plane's cluster (tofu/modules/flux, gitops/clusters/tools/azure): managed identities for its External Secrets (the tool's Key Vault's secrets) and its cert-manager and external-dns (the tool's DNS zone)."
+  type        = bool
+  default     = false
+}
