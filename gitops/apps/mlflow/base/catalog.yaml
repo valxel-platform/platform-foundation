@@ -1,12 +1,15 @@
 # What MLflow needs, from the platform catalog (platform-resources), in its own namespace: the same
-# Compositions that build a product's resources build these, with the plane's key (CMEK), private
-# access, and no password anywhere (VX-20). The cloud's overlay (../gcp, ../azure) adds the bucket
-# role. mlflow_start.py reads their status for the server.
+# Compositions that build a product's resources build these on each cloud, with the plane's key,
+# private access, and no password anywhere (VX-20). The cloud's overlay adds the bucket role.
+# mlflow_start.py reads their status for the server.
 #
 #   WorkloadIdentity  mlflow            the identity the server's pods act as (Kubernetes service
-#                                       account mlflow): a Google service account or an Azure managed
-#                                       identity, with no roles of its own
-#   PostgresDatabase  mlflow-db         database mlflow: experiments, runs and agent traces (the spans)
+#                                       account mlflow): an IAM role (EKS Pod Identity), a Google
+#                                       service account or an Azure managed identity, with no roles
+#                                       of its own
+#   PostgresDatabase  mlflow-db         database mlflow, on its own small instance (RDS, Cloud SQL or
+#                                       Azure Database for PostgreSQL): experiments, runs and agent
+#                                       traces (the spans)
 #   PostgresLogin     mlflow            the server's login, as its identity, acting as mlflow_owner,
 #                                       which owns MLflow's tables (made by the db-logins controller)
 #   ObjectBucket      mlflow-artifacts  what people log on purpose (models, evaluation outputs); agent
@@ -55,7 +58,7 @@ spec:
   consumers:
     - component: mlflow
       access: [read, write, delete]
-      actions: []                     # the cloud's role: ../gcp, ../azure
+      actions: []                     # the cloud's role: ../aws, ../gcp, ../azure
 ---
 # The init container reads these three objects' status, nothing else.
 apiVersion: rbac.authorization.k8s.io/v1

@@ -5,8 +5,13 @@
 # only for products whose reviewed data class is general (gitops/apps/product-telemetry). People
 # reach it only through signin.yaml.
 #
-# Where the database and bucket are is the cloud's (../aws, ../gcp, ../azure): each overlay gives
-# MLFLOW_BACKEND_STORE_URI and MLFLOW_ARTIFACTS_DESTINATION, which the arguments below reference.
+# Its database, owner login, bucket and identity come from the platform catalog on every cloud
+# (catalog.yaml). The init container waits until the catalog has made them and reads where they are
+# from their status (mlflow_start.py resolve); the server then starts with them (serve), filling in
+# $(MLFLOW_BACKEND_STORE_URI) and $(MLFLOW_ARTIFACTS_DESTINATION) below. Each new database
+# connection's password is a short-lived token from the pod's own identity (sitecustomize.py): no
+# password anywhere (VX-20). The cloud's overlay (../aws, ../gcp, ../azure) says how the pod acts as
+# that identity and which bucket role it gets.
 apiVersion: v1
 kind: ServiceAccount
 metadata:
@@ -35,9 +40,28 @@ spec:
         fsGroup: 10001
         seccompProfile:
           type: RuntimeDefault
+      initContainers:
+        - name: resolve
+          image: ghcr.io/mlflow/mlflow:v3.18.0-full
+          command: [python, /jobs/mlflow_start.py, resolve, /run/mlflow/settings.json]
+          env:
+            - name: POD_NAMESPACE
+              valueFrom:
+                fieldRef: { fieldPath: metadata.namespace }
+          resources:
+            requests: { cpu: 10m, memory: 64Mi }
+            limits: { memory: 128Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          volumeMounts:
+            - { name: jobs, mountPath: /jobs, readOnly: true }
+            - { name: settings, mountPath: /run/mlflow }
       containers:
         - name: mlflow
           image: ghcr.io/mlflow/mlflow:v3.18.0-full
+          command: [python, /jobs/mlflow_start.py, serve, /run/mlflow/settings.json, --]
           args:
             - mlflow
             - server
@@ -55,6 +79,14 @@ spec:
               value: "true"            # nothing leaves the platform
             - name: DO_NOT_TRACK
               value: "true"
+            # Small pools: 2 replicas x 2 workers x (3 + 2) connections stay well inside a small
+            # instance's limit, and each new connection costs a token.
+            - name: MLFLOW_SQLALCHEMYSTORE_POOL_SIZE
+              value: "3"
+            - name: MLFLOW_SQLALCHEMYSTORE_MAX_OVERFLOW
+              value: "2"
+            - name: MLFLOW_SQLALCHEMYSTORE_POOL_RECYCLE
+              value: "600"             # under the 15 minutes an RDS IAM token lasts
           ports:
             - name: http
               containerPort: 5000
@@ -77,9 +109,15 @@ spec:
               drop: [ALL]
           volumeMounts:
             - { name: tmp, mountPath: /tmp }
+            - { name: jobs, mountPath: /jobs, readOnly: true }
+            - { name: settings, mountPath: /run/mlflow, readOnly: true }
       volumes:
         - name: tmp
           emptyDir: {}
+        - name: jobs
+          configMap: { name: mlflow-jobs }
+        - name: settings
+          emptyDir: { medium: Memory, sizeLimit: 1Mi }
 ---
 apiVersion: v1
 kind: Service

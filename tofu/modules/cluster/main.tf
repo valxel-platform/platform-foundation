@@ -203,6 +203,20 @@ locals {
       managed   = ["arn:aws:iam::aws:policy/service-role/AmazonEFSCSIDriverPolicy"], inline = ""
     } } : {},
     var.crossplane ? local.crossplane_roles : {},
+    var.crossplane ? { "db-logins" = {
+      # The db-logins controller (platform-resources controllers/db-logins): signs in to the catalog's
+      # RDS databases as its own role with IAM tokens, and reads an instance's RDS-managed master
+      # secret only the first time, to make that role. Nothing else.
+      namespace = "valxel-db-logins", service_account = "db-logins", managed = []
+      inline = jsonencode({ Version = "2012-10-17", Statement = [
+        { Sid = "SignIn", Effect = "Allow", Action = "rds-db:connect",
+        Resource = "arn:aws:rds-db:${local.region}:${local.account}:dbuser:*/valxel_db_logins" },
+        { Sid = "Bootstrap", Effect = "Allow", Action = "secretsmanager:GetSecretValue",
+        Resource = "arn:aws:secretsmanager:${local.region}:${local.account}:secret:rds!db-*" },
+        { Sid = "BootstrapKey", Effect = "Allow", Action = "kms:Decrypt", Resource = var.kms_key_arn,
+        Condition = { StringEquals = { "kms:ViaService" = "secretsmanager.${local.region}.amazonaws.com" } } },
+      ] })
+    } } : {},
     var.extra_pod_roles,
   )
 

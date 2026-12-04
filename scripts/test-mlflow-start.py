@@ -62,6 +62,18 @@ class Settings(unittest.TestCase):
         with self.assertRaises(SystemExit):
             start.settings({**GCP_LOGIN, "auth": "password"}, {"bucket": "b-1"}, {"roleArn": "x"})
 
+    def test_aws(self) -> None:
+        login = {**GCP_LOGIN, "auth": "aws-iam", "username": "vx-mlflow-b1a8f0a4",
+                 "host": "vx-mlflow-db-b1a8f0a4.c1.us-east-2.rds.amazonaws.com"}
+        s = start.settings(login, {"bucket": "vx-mlflow-artifacts-b1a8f0a4",
+                                   "endpoint": "vx-mlflow-artifacts-b1a8f0a4.s3.us-east-2.amazonaws.com"},
+                           {"roleArn": "arn:aws:iam::111111111111:role/vx-mlflow-b1a8f0a4"})
+        self.assertEqual(s["MLFLOW_ARTIFACTS_DESTINATION"], "s3://vx-mlflow-artifacts-b1a8f0a4/artifacts")
+        self.assertEqual(s["MLFLOW_BACKEND_STORE_URI"], "postgresql+psycopg2://vx-mlflow-b1a8f0a4@"
+                         "vx-mlflow-db-b1a8f0a4.c1.us-east-2.rds.amazonaws.com:5432/mlflow?sslmode=require")
+        self.assertEqual(s["VALXEL_DB_AUTH"], "aws-iam")
+        self.assertNotIn("AZURE_CLIENT_ID", s)
+
     def test_unknown_bucket(self) -> None:
         with self.assertRaises(SystemExit):
             start.artifacts("s3://somewhere")
@@ -111,15 +123,21 @@ class Serve(unittest.TestCase):
             start.command(["--x=$(NOPE)"], {})
 
     def test_the_manifests_use_it(self) -> None:
-        catalog = (ROOT / "gitops/apps/mlflow/catalog/kustomization.yaml").read_text()
-        self.assertIn("mlflow_start.py, resolve, /run/mlflow/settings.json", catalog)
-        self.assertIn("mlflow_start.py, serve, /run/mlflow/settings.json, --", catalog)
         server = (ROOT / "gitops/apps/mlflow/base/server.yaml").read_text()
+        self.assertIn("mlflow_start.py, resolve, /run/mlflow/settings.json", server)
+        self.assertIn("mlflow_start.py, serve, /run/mlflow/settings.json, --", server)
         self.assertIn("--backend-store-uri=$(MLFLOW_BACKEND_STORE_URI)", server)
         self.assertIn("--artifacts-destination=$(MLFLOW_ARTIFACTS_DESTINATION)", server)
         base = (ROOT / "gitops/apps/mlflow/base/kustomization.yaml").read_text()
         for f in ("mlflow_start.py", "sitecustomize.py"):
             self.assertIn(f"jobs/{f}", base)
+        self.assertIn("  - catalog.yaml", base)
+        # Every cloud builds on the same base; none carries a password or a database of its own.
+        for cloud in ("aws", "gcp", "azure"):
+            overlay = (ROOT / f"gitops/apps/mlflow/{cloud}/kustomization.yaml").read_text()
+            self.assertIn("  - ../base", overlay)
+            self.assertNotIn("secretRef", overlay)
+        self.assertFalse((ROOT / "gitops/apps/mlflow/aws/secrets.yaml").exists())
 
     def test_the_gcp_identity_is_the_catalogs_name(self) -> None:
         import hashlib
@@ -171,6 +189,26 @@ class Hook(unittest.TestCase):
         c = Conn()
         hook.set_role(c, 'mlflow_owner')
         self.assertEqual(c.log, ['SET ROLE "mlflow_owner"', "close", "commit"])
+
+    def test_an_rds_token_is_for_the_connections_own_host_and_user(self) -> None:
+        asked = []
+
+        class Rds:
+            def generate_db_auth_token(self, **kw):
+                asked.append(kw)
+                return "rds-token"
+
+        import types
+        sys.modules["boto3"] = types.SimpleNamespace(client=lambda svc, region_name=None: Rds())
+        try:
+            os.environ["AWS_REGION"] = "us-east-2"
+            t = hook.Tokens("aws-iam", where=("db.example", 5432, "vx-mlflow-b1a8f0a4"))
+            self.assertEqual(t.get(), "rds-token")
+        finally:
+            sys.modules.pop("boto3", None)
+            os.environ.pop("AWS_REGION", None)
+        self.assertEqual(asked, [{"DBHostname": "db.example", "Port": 5432, "DBUsername": "vx-mlflow-b1a8f0a4",
+                                  "Region": "us-east-2"}])
 
     def test_unknown_auth(self) -> None:
         with self.assertRaises(ValueError):

@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""Starts MLflow on a cluster whose database and bucket come from the platform catalog (Google Cloud
-and Azure: gitops/apps/mlflow/catalog, docs/mlflow.md). Standard library only.
+"""Starts MLflow, whose database and bucket come from the platform catalog on every cloud
+(gitops/apps/mlflow/base/catalog.yaml, docs/mlflow.md). Standard library only.
 
     resolve   (the init container) waits until the catalog has made what MLflow needs, then writes
               where it is to <settings.json>: the database login, the bucket, the workload identity.
               It reads the status of three objects in its own namespace, through the Kubernetes API:
                 PostgresLogin  mlflow            host, port, database, the role it signs in as, the
                                                  owner role it SETs, how it signs in
-                ObjectBucket   mlflow-artifacts  the bucket (GCS) or container URL (Azure Blob)
+                ObjectBucket   mlflow-artifacts  the bucket (S3, GCS) or container URL (Azure Blob)
                 WorkloadIdentity mlflow          the identity (Azure: its client ID)
     serve     (the server) reads that file, sets the environment from it, puts the database sign-in
               hook on the path (sitecustomize.py: a token from the workload identity as the password,
@@ -34,7 +34,7 @@ OBJECTS = {
     "bucket": ("platform.valxel.dev/v1alpha1", "objectbuckets", "mlflow-artifacts"),
     "identity": ("aws.platform.valxel.dev/v1alpha1", "workloadidentities", "mlflow"),
 }
-AUTHS = ("gcp-iam", "azure-entra")
+AUTHS = ("aws-iam", "gcp-iam", "azure-entra")
 
 
 class NotReady(Exception):
@@ -57,7 +57,7 @@ def settings(login: dict, bucket: dict, identity: dict) -> dict[str, str]:
     port = str(login.get("port") or "5432")
     out = {
         "MLFLOW_BACKEND_STORE_URI": f"postgresql+psycopg2://{user}@{login['host']}:{port}/{db}?sslmode=require",
-        "MLFLOW_ARTIFACTS_DESTINATION": artifacts(bucket["bucket"]),
+        "MLFLOW_ARTIFACTS_DESTINATION": artifacts(bucket["bucket"], bucket.get("endpoint", "")),
         "VALXEL_DB_AUTH": auth,
         "VALXEL_DB_ROLE": login["role"],
     }
@@ -66,8 +66,11 @@ def settings(login: dict, bucket: dict, identity: dict) -> dict[str, str]:
     return out
 
 
-def artifacts(bucket: str) -> str:
-    """MLflow's artifact location for a catalog bucket: GCS by name, or an Azure Blob container URL."""
+def artifacts(bucket: str, endpoint: str = "") -> str:
+    """MLflow's artifact location for a catalog bucket: S3 (its endpoint says so), GCS by name, or an
+    Azure Blob container URL."""
+    if re.fullmatch(r"[a-z0-9.-]+\.s3\.[a-z0-9-]+\.amazonaws\.com", endpoint):
+        return f"s3://{bucket}/artifacts"
     m = re.fullmatch(r"https://([a-z0-9]+)\.blob\.core\.windows\.net/([a-z0-9-]+)/?", bucket)
     if m:
         return f"wasbs://{m.group(2)}@{m.group(1)}.blob.core.windows.net/artifacts"

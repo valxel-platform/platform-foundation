@@ -9,7 +9,6 @@ admin_role_arns = {
 }
 databases = {
   keycloak = { database = "keycloak", instance_class = "db.t4g.medium" }
-  mlflow   = { database = "mlflow", instance_class = "db.t4g.medium" } # agent traces, experiments (gitops/apps/mlflow)
 }
 dr_kms_key_arn     = "arn:aws:kms:us-west-2:<prod account>:key/<id>" # backups replicated to us-west-2
 tool_role_arn      = "arn:aws:iam::<tools account>:role/valxel-valxel-platform-sdlc-tool"
@@ -19,4 +18,6 @@ monthly_budget_usd = 1500
 # Extra values the gitops/ manifests substitute. The planes here dial the control plane there.
 cluster_vars = {
   control_plane_domain = "tools.valxel.com"
+  # The db-logins controller (platform-resources), by digest: makes MLflow's database login.
+  db_logins_image = "ghcr.io/valxel-platform/db-logins@sha256:<digest>"
 }
