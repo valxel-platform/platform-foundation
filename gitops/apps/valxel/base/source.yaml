@@ -10,9 +10,8 @@ spec:
   interval: 30m
   url: https://github.com/valxel-platform/agentic-sdlc
   ref:
-    # agentic-sdlc #323 (image.ref): its branch's head while that PR is open, so CI renders this
-    # chart; its merge commit on main before this merges.
-    commit: 257028723c505da903f7739e595d2b539c9a0915
+    # agentic-sdlc main at #323 (image.ref), 2026-12-04.
+    commit: e7d8844225e26025927bce0d95ade941de599805
   ignore: |
     /**
     !/deploy/
