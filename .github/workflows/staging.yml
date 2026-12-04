@@ -51,6 +51,13 @@ jobs:
         with:
           tofu_version: ${{ env.TOFU_VERSION }}
           tofu_wrapper: false
+      # The token subject this run signs in with (docs/clouds.md, "Only main gets a token"): what the
+      # clouds' trusts must match after a subject format change. Not a secret.
+      - name: Token subject
+        run: |
+          token="$(curl -sS -H "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=valxel-subject-check" | jq -r .value)"
+          python3 -c 'import base64,json,sys; p=sys.argv[1].split(".")[1]; print("subject:", json.loads(base64.urlsafe_b64decode(p + "=" * (-len(p) % 4)))["sub"])' "$token"
       - if: inputs.cloud == 'gcp'
         uses: google-github-actions/auth@v2
         with:

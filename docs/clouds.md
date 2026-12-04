@@ -42,6 +42,31 @@ applying, and saves its outputs as Actions secrets.
 
 Every subject carries GitHub's immutable organization and repository IDs (docs/staging-runs.md).
 
+### Only `main` gets a token (fix 1)
+
+GitHub's default subject for an environment run names the environment, not the branch
+(`repo:...:environment:staging`). So an environment that let any branch deploy would let a feature
+branch act as `release` or `production`. Three layers keep it to `main`:
+
+1. **The environments' settings** (`scripts/github-settings.sh environments <reviewer>`): every
+   environment a workflow runs in deploys from `main` only; `tools`, `gcp-tools`, `azure-tools` and
+   `prod` also need a reviewer. With one reviewer, leave `PREVENT_SELF_REVIEW` off: the person who
+   merged must be able to approve their own run.
+2. **The branch in the subject** (decision D1): platform-foundation's subject template is
+   `["repo", "context", "ref"]`, so subjects read `repo:...:environment:staging:ref:refs/heads/main`.
+   Google Cloud's pool also requires `assertion.ref == 'refs/heads/main'`, whatever the subject.
+3. **CI checks the settings**: `production-lock` runs `check-production-lock.py --settings` and fails
+   when an environment lets another branch deploy or a production one has no reviewer.
+
+Switching the subject format, without breaking a run:
+
+1. Apply the stacks with `github_subject_ref = "both"` (the default): every trust accepts the old
+   and the new subject. `gcp-sandbox`, `azure-sandbox`, `gcp-org`, `azure-org`; AWS
+   (`account-baseline` in tools, nonprod, prod and aws-staging) once the accounts are back.
+2. `scripts/github-settings.sh subject ref`, then run a staging run and check its subject (the
+   staging workflow prints it). To undo: `scripts/github-settings.sh subject default`.
+3. Set `github_subject_ref = "ref"` and apply again, so the old subjects are no longer trusted.
+
 ## The production lock
 
 Nothing reaches a cloud's production tool until that cloud's repository variable is on:
@@ -68,9 +93,9 @@ While a cloud is locked:
 Only after a release has passed that cloud's staging run:
 
 1. Apply the production stack once by hand (key import, first logins: the cloud's staging doc).
-2. In platform-foundation, make the environment (`tools`, `gcp-tools` or `azure-tools`) with a
-   required reviewer and deployment from `main` only, and its secrets (`TFVARS_<STACK>`,
-   `BACKEND_HCL_<STACK>`).
+2. In platform-foundation, make the environment (`tools`, `gcp-tools` or `azure-tools`) with
+   `scripts/github-settings.sh environments <reviewer>` (deployment from `main` only, a required
+   reviewer), and its secrets (`TFVARS_<STACK>`, `BACKEND_HCL_<STACK>`).
 3. Set the variable to `on`. From then on each change applies after the reviewer approves, and
    release pins go through the rehearsal.
 

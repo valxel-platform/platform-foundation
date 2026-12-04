@@ -32,3 +32,9 @@ variable "identities" {
     subjects    = list(string)
   }))
 }
+
+variable "refs" {
+  description = "The only git refs whose runs may sign in (fix 1: a run on another branch is refused even in an environment that allowed it)."
+  type        = list(string)
+  default     = ["refs/heads/main"]
+}

@@ -46,8 +46,14 @@ resource "google_iam_workload_identity_pool_provider" "github" {
     "attribute.ref"           = "assertion.ref"
   }
 
-  # Numeric IDs: a renamed or re-created organization or repository doesn't inherit the trust.
-  attribute_condition = "assertion.repository_owner_id == '${var.github_owner_id}' && assertion.repository_id in [${join(", ", [for id in values(var.repository_ids) : "'${id}'"])}]"
+  # Numeric IDs: a renamed or re-created organization or repository doesn't inherit the trust. And
+  # only runs on the listed refs (main): an environment that let another branch in still gets no
+  # token here.
+  attribute_condition = join(" && ", [
+    "assertion.repository_owner_id == '${var.github_owner_id}'",
+    "assertion.repository_id in [${join(", ", [for id in values(var.repository_ids) : "'${id}'"])}]",
+    "assertion.ref in [${join(", ", [for r in var.refs : "'${r}'"])}]",
+  ])
 }
 
 resource "google_service_account" "identities" {
