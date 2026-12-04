@@ -32,7 +32,9 @@ plane account has a metrics reader in the `grafana` namespace (generated, one pe
 region): prom-label-proxy adds `project="<the product's OpenChoreo project>"` to every query and
 series lookup, then a SigV4 signer assumes `valxel-grafana-reader` in that account. The `project`
 label is the platform's: the metrics collector copies it from the pod's `openchoreo.dev/project`
-label, so an app can't claim another's. Each data source names its product's project and nobody is
+label, so an app can't claim another's. The SDLC tool reads through the same readers, for a product's goals
+(`prometheus: { store: platform }`) and its incident triage, naming the product's project the same
+way; only Grafana's and the tool's service accounts may call them. Each data source names its product's project and nobody is
 an organization admin, so nobody can change it. On Google Cloud and Azure each product has planes
 of its own, and its data sources read only those.
 

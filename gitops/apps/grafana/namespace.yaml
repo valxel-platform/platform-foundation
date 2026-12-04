@@ -7,7 +7,9 @@ metadata:
     istio.io/dataplane-mode: ambient
 ---
 # The metrics readers (products.yaml) answer for whichever project a request names, so only
-# Grafana's own pods may call them: an agent session or any other workload on this cluster can't.
+# Grafana's own pods and the SDLC tool may call them: an agent session or any other workload on this
+# cluster can't. The tool reads a product's goals and, in an incident, its request metrics, each
+# query naming that product's project (agentic-sdlc product_metrics.py).
 apiVersion: security.istio.io/v1
 kind: AuthorizationPolicy
 metadata:
@@ -21,4 +23,4 @@ spec:
   rules:
     - from:
         - source:
-            principals: ["cluster.local/ns/grafana/sa/grafana"]
+            principals: ["cluster.local/ns/grafana/sa/grafana", "cluster.local/ns/valxel-sdlc/sa/valxel-sdlc"]
