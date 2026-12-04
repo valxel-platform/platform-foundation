@@ -14,9 +14,10 @@ Checks, failing CI with what is wrong:
    AZURE_PRODUCTION_*, the tools account's valxel-foundation-apply).
 3. On a pull request (--changed FILE...): a change to what the tools cluster syncs fails while the
    cloud it runs on (CLOUD_PROVIDER, default aws) is locked, since merging it is what deploys it:
-   gitops/clusters/tools/ itself (the pinned releases and planes every cloud shares) and that
-   cloud's folder (tools/aws/, tools/gcp/, tools/azure/). Another cloud's folder reaches nothing
-   until that cloud's own tools cluster exists, which its own lock holds back. The variables' values come from the environment
+   what every cloud shares (the pinned releases, the planes), that cloud's folder (tools/aws/,
+   tools/gcp/, tools/azure/), and tools/base/ for the clouds that run the chart (Google Cloud,
+   Azure). Another cloud's files reach nothing until that cloud's own tools cluster exists, which
+   its own lock holds back. The variables' values come from the environment
    (AWS_TOOLS_CI and so on, as CI passes them).
 4. With --settings (GITHUB_REPOSITORY, GITHUB_TOKEN): every environment a workflow job runs in lets
    only `main` deploy, and every production one has a required reviewer (fix 1, ADR 0008). The
@@ -133,14 +134,32 @@ def check_settings(envs: set[str], get=github_get) -> list[str]:
     return problems
 
 
+CLOUDS = ("aws", "gcp", "azure")
+
+
+def reaches(path: str) -> set[str]:
+    """The clouds whose tools cluster a changed file is synced to."""
+    prefix = "gitops/clusters/tools/"
+    if not path.startswith(prefix):
+        return set()
+    rest = path[len(prefix):]
+    top = rest.split("/", 1)[0]
+    if top in CLOUDS:
+        return {top}
+    if top == "base":  # the chart-based clusters' layout
+        return {"gcp", "azure"}
+    if top in ("kustomization.yaml", "platform.yaml", "controllers"):  # the AWS cluster's, until it moves
+        return {"aws"}
+    return set(CLOUDS)  # releases.yaml, planes/: every cloud's
+
+
 def check_changes(changed: list[str]) -> list[str]:
     cloud = os.environ.get("CLOUD_PROVIDER") or "aws"
     env = {c: e for e, (_, _, c) in LOCKS.items()}.get(cloud, "tools")
     var = LOCKS[env][1]
     if os.environ.get(var) == "on":
         return []
-    other = tuple(f"gitops/clusters/tools/{c}/" for _, _, c in LOCKS.values() if c != cloud)
-    touched = [f for f in changed if f.startswith("gitops/clusters/tools/") and not f.startswith(other)]
+    touched = [f for f in changed if cloud in reaches(f)]
     if not touched:
         return []
     return [f"{', '.join(touched)}: the production tool on {cloud} is locked ({var} is off); merging this would "

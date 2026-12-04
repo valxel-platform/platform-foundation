@@ -85,6 +85,10 @@ class Changes(unittest.TestCase):
             self.assertTrue(self.run_with([f]), f)
             self.assertFalse(self.run_with([f], AWS_TOOLS_CI="on"), f)
 
+    def test_the_chart_layout_is_googles_and_azures(self):
+        self.assertFalse(self.run_with(["gitops/clusters/tools/base/platform.yaml"]))
+        self.assertTrue(self.run_with(["gitops/clusters/tools/base/platform.yaml"], CLOUD_PROVIDER="azure"))
+
     def test_another_clouds_folder_reaches_nothing_yet(self):
         self.assertFalse(self.run_with(["gitops/clusters/tools/gcp/platform.yaml"], AWS_TOOLS_CI="on"))
         self.assertTrue(self.run_with(["gitops/clusters/tools/gcp/platform.yaml"], CLOUD_PROVIDER="gcp"))
