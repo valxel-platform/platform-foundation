@@ -1,10 +1,10 @@
-# MLflow on a Google Cloud product plane (docs/mlflow.md): from the catalog (../catalog), its
+# MLflow on a Google Cloud product plane (docs/mlflow.md): from the catalog, its
 # database on Cloud SQL (IAM sign-in) and its artifacts in Cloud Storage, as its own Google service
 # account through GKE Workload Identity.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
-  - ../catalog
+  - ../base
 patches:
   # The WorkloadIdentity's Google service account: the catalog names it vx- and the first 24 hex
   # digits of sha256("mlflow/mlflow") (platform-resources gcp/workload-identity-composition.yaml), so

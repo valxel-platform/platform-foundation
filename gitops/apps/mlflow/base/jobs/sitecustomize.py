@@ -1,10 +1,10 @@
-"""The database sign-in for MLflow on Google Cloud and Azure (docs/mlflow.md): Python loads this at
-start when mlflow_start.py serve puts its folder on PYTHONPATH. It does nothing unless VALXEL_DB_AUTH
-says how to sign in, so the jobs and AWS are untouched.
+"""MLflow's database sign-in (docs/mlflow.md): Python loads this at start when mlflow_start.py serve
+puts its folder on PYTHONPATH. It does nothing unless VALXEL_DB_AUTH says how to sign in, so the jobs
+are untouched.
 
   - Each new database connection gets a short-lived access token from the pod's own workload
-    identity as its password: Cloud SQL IAM (gcp-iam) or Microsoft Entra (azure-entra). No password
-    is stored anywhere (VX-20).
+    identity as its password: RDS IAM (aws-iam, 15 minutes), Cloud SQL IAM (gcp-iam) or Microsoft
+    Entra (azure-entra). No password is stored anywhere (VX-20).
   - Each connection then SETs ROLE to the database's owner role (VALXEL_DB_ROLE, the PostgresLogin's
     status.role), so the tables MLflow's migrations create belong to the owner, not to this login.
 """
@@ -21,11 +21,12 @@ AZURE_SCOPE = "https://ossrdbms-aad.database.windows.net/.default"
 
 
 class Tokens:
-    """A token for the database, renewed five minutes before it expires."""
+    """A token for the database, renewed five minutes before it expires. An RDS token is for one
+    host and user, so on AWS it's asked for with the connection's own (where)."""
 
-    def __init__(self, auth: str, *, fetch=None, clock=time.time) -> None:
+    def __init__(self, auth: str, *, fetch=None, clock=time.time, where: tuple[str, int, str] = ("", 5432, "")) -> None:
         self.auth = auth
-        self._fetch = fetch or _fetcher(auth)
+        self._fetch = fetch or _fetcher(auth, *where)
         self._clock = clock
         self._lock = threading.Lock()
         self._token = ""
@@ -38,7 +39,17 @@ class Tokens:
             return self._token
 
 
-def _fetcher(auth: str):
+def _fetcher(auth: str, host: str = "", port: int = 5432, user: str = ""):
+    if auth == "aws-iam":
+        import boto3
+
+        region = os.environ.get("AWS_REGION", "")
+        rds = boto3.client("rds", region_name=region)
+
+        def aws() -> tuple[str, float]:  # an RDS token is good for 15 minutes; it says no expiry itself
+            return rds.generate_db_auth_token(DBHostname=host, Port=port, DBUsername=user, Region=region), \
+                time.time() + 900
+        return aws
     if auth == "gcp-iam":
         import google.auth
         import google.auth.transport.requests
@@ -77,12 +88,20 @@ def install(auth: str, role: str, tokens: Tokens | None = None) -> None:
     from sqlalchemy import event
     from sqlalchemy.engine import Engine
 
-    tokens = tokens or Tokens(auth)
+    made: dict[tuple, Tokens] = {}
+
+    def tokens_for(cparams: dict) -> Tokens:
+        if tokens is not None:
+            return tokens
+        where = (str(cparams.get("host", "")), int(cparams.get("port") or 5432), str(cparams.get("user", "")))
+        if where not in made:
+            made[where] = Tokens(auth, where=where)
+        return made[where]
 
     @event.listens_for(Engine, "do_connect")
     def _password(dialect, conn_rec, cargs, cparams):
         if dialect.name == "postgresql":
-            cparams["password"] = tokens.get()
+            cparams["password"] = tokens_for(cparams).get()
 
     if role:
         @event.listens_for(Engine, "connect")

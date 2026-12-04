@@ -72,6 +72,7 @@ spec:
     !/apis/*/definition.yaml
     !/aws/*-composition.yaml
     !/aws/provider-config.yaml
+    !/sql/*-composition.yaml
     !/k8s/*-composition.yaml
     !/k8s/crossplane-rbac.yaml
     !/cluster-agent-rbac.yaml
@@ -167,3 +168,20 @@ spec:
     !/examples/governance/valxel-platform/sdlc-governance/platform/openchoreo/component-types.yaml
     !/examples/governance/valxel-platform/sdlc-governance/platform/openchoreo/autoscaler.yaml
     !/examples/governance/valxel-platform/sdlc-governance/platform/openchoreo/project-type.yaml
+---
+# The db-logins controller (data planes): makes each catalog database's logins, no passwords
+# (constitution VX-20); gitops/platform/db-logins installs it.
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: GitRepository
+metadata:
+  name: db-logins
+  namespace: flux-system
+spec:
+  interval: 30m
+  url: https://github.com/valxel-platform/platform-resources
+  ref:
+    branch: main
+  ignore: |
+    /**
+    !/**/
+    !/controllers/db-logins/deploy/*.yaml

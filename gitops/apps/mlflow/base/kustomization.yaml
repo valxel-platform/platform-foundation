@@ -1,5 +1,6 @@
-# The cloud-neutral part of a cluster's MLflow (docs/mlflow.md). Use the cloud's overlay: ../aws,
-# ../gcp or ../azure, which says where its database and bucket are.
+# A cluster's MLflow, the same on every cloud (docs/mlflow.md): the server, its sign-in, its jobs, and
+# its database, login, bucket and identity from the platform catalog. Use the cloud's overlay,
+# ../aws, ../gcp or ../azure: how the pod acts as its identity, and the bucket's role.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
@@ -7,6 +8,7 @@ resources:
   - server.yaml
   - signin.yaml
   - jobs.yaml
+  - catalog.yaml
 configMapGenerator:
   - name: mlflow-jobs
     namespace: mlflow

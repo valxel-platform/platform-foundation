@@ -185,6 +185,30 @@ spec:
     - name: crossplane-packages
     - name: crossplane-config
 ---
+# The db-logins controller (VX-20): makes the logins of the catalog's databases (MLflow's), with no
+# password.
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: db-logins
+  namespace: flux-system
+spec:
+  interval: 30m
+  retryInterval: 2m
+  timeout: 15m
+  prune: true
+  wait: true
+  sourceRef:
+    kind: GitRepository
+    name: platform
+  path: ./gitops/platform/db-logins
+  dependsOn:
+    - name: crossplane-apis
+  postBuild:
+    substituteFrom:
+      - kind: ConfigMap
+        name: cluster-vars
+---
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
 metadata:
@@ -297,8 +321,9 @@ spec:
       - kind: ConfigMap
         name: cluster-vars
 ---
-# MLflow: one per cluster, its agent traces from the product collector (docs/mlflow.md): its database
-# on the cluster's RDS and its artifacts in S3 (tofu/modules/mlflow).
+# MLflow: one per cluster, its agent traces from the product collector (docs/mlflow.md). Its database,
+# login, bucket and identity come from the platform catalog, as on every cloud, so it waits for the
+# catalog's APIs and the db-logins controller.
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
 metadata:
@@ -317,6 +342,8 @@ spec:
   dependsOn:
     - name: configs
     - name: controllers
+    - name: crossplane-apis
+    - name: db-logins
   postBuild:
     substituteFrom:
       - kind: ConfigMap

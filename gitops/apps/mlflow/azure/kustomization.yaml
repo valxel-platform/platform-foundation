@@ -1,10 +1,10 @@
-# MLflow on an Azure product plane (docs/mlflow.md): from the catalog (../catalog), its database on
+# MLflow on an Azure product plane (docs/mlflow.md): from the catalog, its database on
 # Azure Database for PostgreSQL (Entra sign-in) and its artifacts in Blob Storage, as its own managed
 # identity through a federated credential on the cluster's OIDC issuer.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
-  - ../catalog
+  - ../base
 patches:
   # The pod's token for the identity's federated credential (audience api://AzureADTokenExchange,
   # subject system:serviceaccount:mlflow:mlflow). Projected here rather than by the workload identity

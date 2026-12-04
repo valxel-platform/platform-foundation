@@ -19,6 +19,11 @@ data:
   # fail to build, saying so, until it's set.
   codeRunner:
     image: "${code_runner_image:=}"
+  # The catalog's PostgreSQL (aws/postgres-composition.yaml): the platform's own databases, such as
+  # MLflow's, in the same subnets and security group as OpenChoreo's postgres-crossplane below.
+  database:
+    subnetGroupName: ${database_subnet_group}
+    securityGroupId: ${data_security_group_id}
   tags:
     valxel:managed-by: crossplane
     valxel:env: ${env}
