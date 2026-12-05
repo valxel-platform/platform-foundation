@@ -109,3 +109,24 @@ resource "azurerm_role_assignment" "rehearsal_reports" {
   role_definition_name = "Storage Blob Data Contributor"
   principal_id         = azurerm_user_assigned_identity.rehearsal[0].principal_id
 }
+
+# Products' metrics (gitops/apps/grafana): Grafana as a managed identity of its own, through
+# Workload Identity. Each product grants it Monitoring Data Reader on its Azure Monitor workspace
+# when it connects, so it has nothing here. Langfuse needs no identity: its files are in the
+# cluster's own object store (gitops/apps/agent-observability/azure).
+resource "azurerm_user_assigned_identity" "grafana" {
+  count               = var.gitops ? 1 : 0
+  name                = "${var.name}-grafana"
+  location            = var.location
+  resource_group_name = azurerm_resource_group.plane.name
+  tags                = merge(local.tags, { "valxel:for" = "Grafana: products' metrics, where they grant it" })
+}
+
+resource "azurerm_federated_identity_credential" "grafana" {
+  count                     = var.gitops && var.mode != "down" ? 1 : 0
+  name                      = "grafana-grafana"
+  user_assigned_identity_id = azurerm_user_assigned_identity.grafana[0].id
+  issuer                    = azurerm_kubernetes_cluster.plane[0].oidc_issuer_url
+  subject                   = "system:serviceaccount:grafana:grafana"
+  audience                  = ["api://AzureADTokenExchange"]
+}

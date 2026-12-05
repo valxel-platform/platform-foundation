@@ -1,0 +1,21 @@
+# Grafana on Google Cloud: its database on the plane's Cloud SQL instance (its own login, grafana),
+# and products' metrics from Managed Service for Prometheus in each product's project, as the
+# <name>-grafana service account through Workload Identity (tofu/modules/gcp gitops.tf); each product
+# project grants it Monitoring Viewer when it connects.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../base
+  - postgres.yaml
+patches:
+  - target: { kind: HelmRelease, name: grafana }
+    patch: |
+      - op: add
+        path: /spec/values/grafana.ini/database/host
+        value: ${database_host}:5432
+      - op: add
+        path: /spec/values/grafana.ini/database/user
+        value: grafana
+      - op: add
+        path: /spec/values/serviceAccount/annotations
+        value: { iam.gke.io/gcp-service-account: "${grafana_sa}" }

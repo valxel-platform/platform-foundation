@@ -62,8 +62,14 @@ spec:
         consoleUrl: https://console.${domain}
       configRepo: valxel-platform/sdlc-config
       releaseRepo: valxel-platform/platform-foundation   # main's images, proposed to releases.yaml
+      # Agent traces to the collector beside it, and links to Langfuse and Grafana
+      # (gitops/apps/agent-observability, gitops/apps/grafana).
+      otelEndpoint: http://otel-collector.agent-observability.svc.cluster.local:4318
       extraSettings:
         VALXEL_EVAL_APPROVERS: valxel-platform/platform
+        VALXEL_LANGFUSE_URL: http://langfuse-web.langfuse.svc.cluster.local:3000
+        VALXEL_TRACE_URL: https://langfuse.${domain}/project/valxel/traces/{trace_id}
+        VALXEL_GRAFANA_URL: https://grafana.${domain}
     # GKE and AKS enforce Kubernetes NetworkPolicy; EKS runs Cilium (../aws). Either way sessions
     # reach only the egress proxy and the gateway, and the proxy enforces the allowlist.
     networkPolicy:
@@ -76,7 +82,17 @@ spec:
       enabled: true
       storeRef: { kind: ClusterSecretStore, name: default }
       items:
-        - { secret: valxel-tool, key: "${secret_prefix}sdlc${secret_sep}env" }
+        # The tool's own JSON, plus its Langfuse keys and its gateway key from theirs.
+        - secret: valxel-tool
+          key: "${secret_prefix}sdlc${secret_sep}env"
+          data:
+            - { secretKey: langfuse_public, remoteRef: { key: "${secret_prefix}langfuse${secret_sep}env", property: test_public_key } }
+            - { secretKey: langfuse_secret, remoteRef: { key: "${secret_prefix}langfuse${secret_sep}env", property: test_secret_key } }
+            - { secretKey: gateway_key, remoteRef: { key: "${secret_prefix}llm-gateway${secret_sep}env", property: SDLC_TOOL_KEY } }
+          template:
+            VALXEL_LANGFUSE_PUBLIC_KEY: "{{ .langfuse_public }}"
+            VALXEL_LANGFUSE_SECRET_KEY: "{{ .langfuse_secret }}"
+            VALXEL_LLM_GATEWAY_API_KEY: "{{ .gateway_key }}"
         - { secret: valxel-provisioner, key: "${secret_prefix}sdlc${secret_sep}provisioner" }
         - { secret: valxel-llm-gateway, key: "${secret_prefix}llm-gateway${secret_sep}env" }
         - { secret: valxel-audit-database, key: "${secret_prefix}audit${secret_sep}database" }

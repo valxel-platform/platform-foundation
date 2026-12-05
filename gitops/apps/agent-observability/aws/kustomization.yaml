@@ -1,0 +1,11 @@
+# Agent traces on AWS: Langfuse's database on RDS (its master secret), its files in S3 and its
+# ClickHouse on gp3; the collector's structure-only copy to X-Ray and Claude Code's events to the
+# agent-events log group in CloudWatch Logs. Both act as Pod Identity roles (tofu/modules/trace-store).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../base
+  - postgres.yaml
+patches:
+  - path: langfuse.yaml
+  - path: collector.yaml

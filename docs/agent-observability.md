@@ -19,8 +19,8 @@ SDLC tool + its sessions ──OTLP/HTTP──▶ otel-collector (agent-observab
 
 | Piece | Where | Why |
 | --- | --- | --- |
-| OTel collector (contrib, 2 replicas) | `gitops/apps/agent-observability/collector.yaml` | One endpoint for the tool; routing and content rules in one place |
-| Langfuse 4 (web x2, worker) | `gitops/apps/agent-observability/langfuse.yaml`, chart 2.2.4 | Session views, people's labels, datasets, experiments, judge-versus-people agreement. MIT, self-hosted, no vendor sees the data |
+| OTel collector (contrib, 2 replicas) | `gitops/apps/agent-observability/base/collector.yaml` (+ `<cloud>/`) | One endpoint for the tool; routing and content rules in one place |
+| Langfuse 4 (web x2, worker) | `gitops/apps/agent-observability/base/langfuse.yaml` (+ `<cloud>/`), chart 2.2.4 | Session views, people's labels, datasets, experiments, judge-versus-people agreement. MIT, self-hosted, no vendor sees the data |
 | Langfuse's Postgres | tools RDS (`databases.langfuse`) | Projects, users, datasets, scores: managed, backed up like the tool's |
 | Langfuse's blobs | S3 `valxel-platform-langfuse-<account>` (`tofu/modules/trace-store`) | Raw events, media, exports; KMS, TLS only, expire after 30 days |
 | Langfuse's traces | ClickHouse on the cluster, ClickHouse's own operator | What Langfuse needs; one node in tools (see below) |
@@ -106,13 +106,18 @@ X-Ray the same trace has no prompt or tool content.
 
 ## On Google Cloud and Azure
 
-The tools cluster there runs the Helm chart without Flux, so this collector and Langfuse don't run
-there yet: the chart gets its own agent collector (agentic-sdlc, tracker T-174). The planes are
-ready for it. On Google Cloud the chart's `<release>-otel-collector` service account acts as
-`<plane>-collector` (`roles/cloudtrace.agent`, `roles/logging.logWriter`), and on Azure the plane has
-an Application Insights, `<plane>-agents`, on its Log Analytics workspace. Each plane's
-`helm_values.agentTelemetry` says where to send. The rules stay the same: the cloud's store gets
-structure only.
+Every tools cluster runs this collector and Langfuse (`gitops/apps/agent-observability/<cloud>`);
+only where things are stored differs. The rules stay the same: the cloud's store gets structure only.
+
+| | AWS | Google Cloud | Azure |
+| --- | --- | --- | --- |
+| Structure-only traces and events | X-Ray, CloudWatch Logs | Cloud Trace, Cloud Logging (`<plane>-otel`: `roles/cloudtrace.agent`, `roles/logging.logWriter`) | the plane's Application Insights, `<plane>-agents` |
+| Langfuse's Postgres | RDS (`databases.langfuse`) | the plane's Cloud SQL, database and login `langfuse` | the plane's PostgreSQL server, database and login `langfuse` |
+| Langfuse's files | S3 (`tofu/modules/trace-store`) | Cloud Storage, `<plane>-langfuse-<number>`, through Langfuse's GCS support as `<plane>-langfuse` (no keys) | the chart's in-cluster store (SeaweedFS on a managed disk); its key is generated in the cluster. Langfuse reads Azure Blob only with an account key |
+| ClickHouse's disks | gp3 | standard-rwo | managed-csi-premium |
+
+On Google Cloud and Azure, make the `langfuse` login and put its password in the store as
+`langfuse/database` (docs/tools-clusters.md) before the first sync.
 
 ## Evals of config changes
 

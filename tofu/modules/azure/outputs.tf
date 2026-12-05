@@ -151,5 +151,10 @@ output "gitops_vars" {
     rehearsal_bucket         = "${local.blob}/rehearsals"
     rehearsal_source         = azurerm_postgresql_flexible_server.plane.name
     rehearsal_instance_class = var.database_sku
+    # Agent traces and products' metrics (gitops.tf). The connection string only lets the collector
+    # send to the plane's Application Insights.
+    database_host           = azurerm_postgresql_flexible_server.plane.fqdn
+    grafana_client_id       = azurerm_user_assigned_identity.grafana[0].client_id
+    agents_insights_connect = nonsensitive(azurerm_application_insights.agents.connection_string)
   } : null
 }

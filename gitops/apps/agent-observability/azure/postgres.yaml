@@ -1,0 +1,29 @@
+# Langfuse's login on the plane's PostgreSQL: its password from the store
+# (${secret_prefix}langfuse${secret_sep}database, JSON: password; docs/tools-clusters.md).
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: langfuse-postgres
+  namespace: langfuse
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: default
+  target:
+    name: langfuse-postgres
+  data:
+    - secretKey: password
+      remoteRef:
+        key: ${secret_prefix}langfuse${secret_sep}database
+        property: password
+---
+# The plane's Application Insights for agents: its connection string, which only lets the collector
+# send there (the stack writes it to cluster-vars).
+apiVersion: v1
+kind: Secret
+metadata:
+  name: agents-insights
+  namespace: agent-observability
+stringData:
+  connection-string: "${agents_insights_connect}"

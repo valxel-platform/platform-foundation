@@ -1,0 +1,16 @@
+# Grafana on AWS: its database on RDS (the master secret RDS rotates), and products' metrics through
+# each plane account's metrics reader, which its Pod Identity role assumes (valxel-grafana-reader).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../base
+  - postgres.yaml
+patches:
+  - target: { kind: HelmRelease, name: grafana }
+    patch: |
+      - op: add
+        path: /spec/values/grafana.ini/database/host
+        value: ${db_grafana_host}:5432
+      - op: add
+        path: /spec/values/grafana.ini/database/user
+        value: postgres_admin           # the RDS master user tofu/modules/database creates

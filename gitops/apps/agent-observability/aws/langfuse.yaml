@@ -1,0 +1,24 @@
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: langfuse
+  namespace: langfuse
+spec:
+  values:
+    postgresql:
+      host: ${db_langfuse_host}
+      auth:
+        username: postgres_admin       # the RDS master user tofu/modules/database creates
+    clickhouse:
+      cluster:
+        storage:
+          className: gp3
+      keeper:
+        storage:
+          className: gp3
+    s3:
+      deploy: false
+      bucket: ${langfuse_bucket}
+      region: ${region}
+      endpoint: https://s3.${region}.amazonaws.com
+      forcePathStyle: false            # no keys: the AWS SDK uses the pod's Pod Identity role

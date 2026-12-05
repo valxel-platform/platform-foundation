@@ -1,0 +1,22 @@
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: otel-collector
+  namespace: agent-observability
+spec:
+  values:
+    serviceAccount:
+      annotations:
+        iam.gke.io/gcp-service-account: ${otel_collector_sa}
+    config:
+      exporters:
+        googlecloud:
+          project: ${project}
+          log:
+            default_log_name: agent-events
+      service:
+        pipelines:
+          traces/cloud:
+            exporters: [googlecloud]
+          logs/events:
+            exporters: [googlecloud]

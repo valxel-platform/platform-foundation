@@ -1,7 +1,7 @@
 # Every tools cluster, on every cloud (docs/tools-clusters.md): OpenChoreo's control plane, the
 # SDLC tool from its Helm chart, and what they run on. Ordered, each step waiting for the one before,
 # so a fresh cluster converges without hand-holding. Paths choose the cloud by ${cloud_provider}
-# (cluster-vars, from OpenTofu); what only one cloud has is in its own folder (../aws/platform.yaml).
+# (cluster-vars, from OpenTofu).
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
 metadata:
@@ -284,3 +284,55 @@ spec:
         name: cluster-vars
       - kind: ConfigMap
         name: releases   # the pinned images (releases.yaml)
+---
+# Agent traces (Langfuse and the OTel collector) and products' metrics (Grafana), each reading the
+# cloud's own services (docs/agent-observability.md, docs/grafana.md).
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: agent-observability
+  namespace: flux-system
+spec:
+  interval: 30m
+  retryInterval: 2m
+  timeout: 20m
+  prune: true
+  wait: false
+  sourceRef:
+    kind: GitRepository
+    name: platform
+  path: ./gitops/apps/agent-observability/${cloud_provider}
+  dependsOn:
+    - name: configs
+    - name: controllers
+    - name: openchoreo-control-plane
+  postBuild:
+    substituteFrom:
+      - kind: ConfigMap
+        name: cluster-vars
+---
+# Grafana for products' metrics: one organization per product, reading only this installation's
+# cloud (docs/grafana.md). Products are added in gitops/apps/grafana/products/.
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: grafana
+  namespace: flux-system
+spec:
+  interval: 30m
+  retryInterval: 2m
+  timeout: 10m
+  prune: true
+  wait: false
+  sourceRef:
+    kind: GitRepository
+    name: platform
+  path: ./gitops/apps/grafana/${cloud_provider}
+  dependsOn:
+    - name: configs
+    - name: controllers
+    - name: openchoreo-control-plane   # its gateway
+  postBuild:
+    substituteFrom:
+      - kind: ConfigMap
+        name: cluster-vars

@@ -1,0 +1,24 @@
+# Grafana on Azure: its database on the plane's PostgreSQL server (its own login, grafana), and
+# products' metrics from each product's Azure Monitor workspace, as the <name>-grafana managed
+# identity through Workload Identity (tofu/modules/azure gitops.tf); each product grants it
+# Monitoring Data Reader when it connects.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../base
+  - postgres.yaml
+patches:
+  - target: { kind: HelmRelease, name: grafana }
+    patch: |
+      - op: add
+        path: /spec/values/grafana.ini/database/host
+        value: ${database_host}:5432
+      - op: add
+        path: /spec/values/grafana.ini/database/user
+        value: grafana
+      - op: add
+        path: /spec/values/serviceAccount/annotations
+        value: { azure.workload.identity/client-id: "${grafana_client_id}" }
+      - op: add
+        path: /spec/values/podLabels
+        value: { azure.workload.identity/use: "true" }
