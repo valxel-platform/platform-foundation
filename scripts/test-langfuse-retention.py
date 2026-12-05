@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tests for gitops/apps/agent-observability/retention/langfuse_retention.py against a fake Langfuse
+"""Tests for gitops/apps/agent-observability/base/retention/langfuse_retention.py against a fake Langfuse
 API. Standard library only: python3 scripts/test-langfuse-retention.py"""
 
 from __future__ import annotations
@@ -16,7 +16,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 spec = importlib.util.spec_from_file_location(
-    "langfuse_retention", ROOT / "gitops/apps/agent-observability/retention/langfuse_retention.py")
+    "langfuse_retention", ROOT / "gitops/apps/agent-observability/base/retention/langfuse_retention.py")
 ret = importlib.util.module_from_spec(spec)
 sys.modules["langfuse_retention"] = ret
 spec.loader.exec_module(ret)
@@ -109,7 +109,7 @@ class Purge(unittest.TestCase):
         finally:
             ret.purge = real
         self.assertEqual(len(calls), 1)
-        self.assertNotIn("${", (ROOT / "gitops/apps/agent-observability/retention/langfuse_retention.py").read_text())
+        self.assertNotIn("${", (ROOT / "gitops/apps/agent-observability/base/retention/langfuse_retention.py").read_text())
 
 
 if __name__ == "__main__":

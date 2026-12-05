@@ -98,3 +98,60 @@ resource "google_storage_bucket_iam_member" "rehearsal_reports" {
   role   = "roles/storage.objectCreator"
   member = "serviceAccount:${google_service_account.rehearsal[0].email}"
 }
+
+# Agent traces and products' metrics (gitops/apps/agent-observability, gitops/apps/grafana), each as
+# a Google service account of its own through Workload Identity:
+#
+#   langfuse  reads and writes its bucket (events, exports, media), nothing else
+#   otel      writes structure-only traces to Cloud Trace and Claude Code's events to Cloud Logging
+#   grafana   reads products' metrics; each product project grants it Monitoring Viewer when it
+#             connects, so it has nothing here
+locals {
+  observability_accounts = var.gitops ? {
+    langfuse = { about = "Langfuse: its bucket", ksa = "langfuse/langfuse" }
+    otel     = { about = "the agent trace collector: Cloud Trace and Cloud Logging", ksa = "agent-observability/otel-collector" }
+    grafana  = { about = "Grafana: products' metrics, where they grant it", ksa = "grafana/grafana" }
+  } : {}
+}
+
+resource "google_service_account" "observability" {
+  for_each     = local.observability_accounts
+  project      = var.project
+  account_id   = "${var.name}-${each.key}"
+  display_name = "${var.name}: ${each.value.about}"
+}
+
+resource "google_service_account_iam_member" "observability_workload_identity" {
+  for_each           = var.mode == "down" ? {} : local.observability_accounts
+  service_account_id = google_service_account.observability[each.key].name
+  role               = "roles/iam.workloadIdentityUser"
+  member             = "serviceAccount:${var.project}.svc.id.goog[${each.value.ksa}]"
+  depends_on         = [google_container_cluster.plane]
+}
+
+resource "google_storage_bucket" "langfuse" {
+  count                       = var.gitops ? 1 : 0
+  project                     = var.project
+  name                        = "${var.name}-langfuse-${data.google_project.this.number}"
+  location                    = var.region
+  uniform_bucket_level_access = true
+  public_access_prevention    = "enforced"
+  labels                      = local.labels
+  encryption {
+    default_kms_key_name = google_kms_crypto_key.keys["storage"].id
+  }
+}
+
+resource "google_storage_bucket_iam_member" "langfuse" {
+  count  = var.gitops ? 1 : 0
+  bucket = google_storage_bucket.langfuse[0].name
+  role   = "roles/storage.objectAdmin"
+  member = "serviceAccount:${google_service_account.observability["langfuse"].email}"
+}
+
+resource "google_project_iam_member" "otel" {
+  for_each = var.gitops ? toset(["roles/cloudtrace.agent", "roles/logging.logWriter"]) : toset([])
+  project  = var.project
+  role     = each.value
+  member   = "serviceAccount:${google_service_account.observability["otel"].email}"
+}

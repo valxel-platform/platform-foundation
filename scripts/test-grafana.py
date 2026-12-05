@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Tests for Grafana's per-product setup: scripts/grafana-products.py (sign-in mapping and the sync's
-input) and gitops/apps/grafana/sync/grafana_sync.py (organizations, data sources, dashboards),
+input) and gitops/apps/grafana/base/sync/grafana_sync.py (organizations, data sources, dashboards),
 against a fake Grafana API. Standard library only: python3 scripts/test-grafana.py"""
 
 from __future__ import annotations
@@ -26,7 +26,7 @@ def _load(name: str, path: Path):
 
 
 gen = _load("grafana_products", ROOT / "scripts" / "grafana-products.py")
-sync = _load("grafana_sync", ROOT / "gitops" / "apps" / "grafana" / "sync" / "grafana_sync.py")
+sync = _load("grafana_sync", ROOT / "gitops" / "apps" / "grafana" / "base" / "sync" / "grafana_sync.py")
 
 PAY = {"product": "PAY", "project": "pay", "data_class": "payments",
        "planes": {"nonprod": {"account": "111111111111", "region": "us-east-1"},
@@ -172,7 +172,7 @@ class Sync(unittest.TestCase):
         self.assertFalse(any("_bucket" in e for e in exprs("aws")))
         self.assertTrue(any("_bucket" in e and "le)" in e for e in exprs("gcp")))
         # Flux substitutes ${...} in every manifest, the sync's ConfigMap included.
-        self.assertNotIn("${", (ROOT / "gitops/apps/grafana/sync/grafana_sync.py").read_text())
+        self.assertNotIn("${", (ROOT / "gitops/apps/grafana/base/sync/grafana_sync.py").read_text())
 
     def test_panels_link_to_the_same_windows_logs_on_the_support_page(self) -> None:
         d = sync.dashboard("aws", "PAY", "https://sdlc.example.com/")

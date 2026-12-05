@@ -119,5 +119,11 @@ output "gitops_vars" {
     rehearsal_bucket         = google_storage_bucket.rehearsal[0].name
     rehearsal_source         = google_sql_database_instance.plane.name
     rehearsal_instance_class = var.database_tier
+    # Agent traces and products' metrics (gitops.tf).
+    database_host     = google_sql_database_instance.plane.private_ip_address
+    langfuse_sa       = google_service_account.observability["langfuse"].email
+    langfuse_bucket   = google_storage_bucket.langfuse[0].name
+    otel_collector_sa = google_service_account.observability["otel"].email
+    grafana_sa        = google_service_account.observability["grafana"].email
   } : null
 }

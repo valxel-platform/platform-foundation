@@ -11,8 +11,7 @@ layout, synced by Flux; only what the cloud itself differs in is in that cloud's
 | Azure | `tofu/live/azure-tools` | `gitops/clusters/tools/azure` |
 
 Each is `../releases.yaml` (the pinned images, so one release PR rolls every tools cluster forward)
-and `../base` (the layout). AWS adds Langfuse and Grafana (`aws/platform.yaml`), which read AWS's own
-services; Google Cloud and Azure get theirs when those read their clouds' (tracker T-181).
+and `../base` (the layout), nothing else.
 
 ## The layout (`gitops/clusters/tools/base/platform.yaml`)
 
@@ -32,6 +31,9 @@ In order, each step waiting for the one before, so a fresh cluster converges by 
 5. `valxel` (`gitops/apps/valxel/<cloud>`): the tool from its chart, as a Flux HelmRelease, at
    `https://sdlc.<domain>` behind OpenChoreo's gateway. Then the release rehearsal's fixed parts and
    the post-deploy check.
+6. `agent-observability` and `grafana` (`gitops/apps/<app>/<cloud>`): Langfuse and the agent trace
+   collector (docs/agent-observability.md), and Grafana for products' metrics (docs/grafana.md),
+   each on the cloud's own storage and identities.
 
 ## The chart, as a HelmRelease
 
@@ -67,10 +69,13 @@ Put them in the store before the first sync; the tool's strict mode refuses to s
 
 | Secret | The chart's Secret | Keys |
 | --- | --- | --- |
-| `sdlc/env` | `valxel-tool` | `VALXEL_SESSION_SECRET`, `VALXEL_GITHUB_WEBHOOK_SECRET`, `VALXEL_GIT_BROKER_KEY`, the sign-in's client secret, the Apps' OAuth client secrets; elsewhere than AWS also `DATABASE_URL` and `VALXEL_LLM_GATEWAY_API_KEY` |
+| `sdlc/env` | `valxel-tool` | `VALXEL_SESSION_SECRET`, `VALXEL_GITHUB_WEBHOOK_SECRET`, `VALXEL_GIT_BROKER_KEY`, the sign-in's client secret, the Apps' OAuth client secrets; elsewhere than AWS also `DATABASE_URL`. The tool's Langfuse and gateway keys come from `langfuse/env` and `llm-gateway/env` |
 | `sdlc/provisioner` | `valxel-provisioner` | `DATABASE_URL` (not on AWS) |
 | `llm-gateway/env` | `valxel-llm-gateway` | `ANTHROPIC_API_KEY`, `SDLC_TOOL_KEY`; elsewhere than AWS also `GATEWAY_DATABASE_URL` |
 | `audit/database` | `valxel-audit-database` | `OWNER_URL`, `WRITER_URL`, `WRITER_PASSWORD` (not on AWS) |
+| `langfuse/env` | Langfuse's and the collector's | `salt`, `encryption_key`, `nextauth_secret`, `clickhouse_password`, `redis_password`, `public_key`, `secret_key`, `test_public_key`, `test_secret_key`, `admin_email`, `admin_password` |
+| `grafana/env` | Grafana's | `admin_password`, `oidc_client_secret` |
+| `langfuse/database`, `grafana/database` | their database logins | `password` (not on AWS: RDS's master secret) |
 | `openchoreo/backstage`, `openchoreo/clients`, `openchoreo/thunder-values` | the control plane's | as on AWS today |
 
 On AWS each `DATABASE_URL` is built from RDS's own rotated master secret, so it isn't stored:
@@ -88,6 +93,12 @@ tool's Langfuse keys.
 | External Secrets | the cluster's | `<name>-eso`: this cluster's secrets only (`valxel__<name>__*`, an IAM condition) | `<name>-external-secrets`: Key Vault Secrets User on the tool's vault |
 | cert-manager, external-dns | the zone's | `<name>-certs`: DNS Administrator on the project (its only zone is the plane's) | `<name>-certs`: DNS Zone Contributor on the plane's zone |
 | The release rehearsal | `release-rehearsal` | `<name>-rehearsal`: Cloud SQL Admin, the report bucket | `<name>-rehearsal`: a role to restore and delete servers in the plane's resource group, the report container |
+| Langfuse (`langfuse/langfuse`) | its bucket (trace-store) | `<name>-langfuse`: its bucket only | none: the in-cluster store |
+| The agent collector (`agent-observability/otel-collector`) | X-Ray, the agent-events log group | `<name>-otel`: Cloud Trace agent, Logs Writer | none: the plane's Application Insights connection string |
+| Grafana (`grafana/grafana`) | `valxel-grafana-reader` in plane accounts | `<name>-grafana`: what each product grants | `<name>-grafana`: what each product grants |
+
+On Google Cloud and Azure the plane's PostgreSQL also gets `grafana` and `langfuse` databases; make
+their logins (passwords in the store) with the tool's, before the first sync.
 
 ## Applying a tools stack
 

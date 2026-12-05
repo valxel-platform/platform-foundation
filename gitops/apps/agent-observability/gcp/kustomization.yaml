@@ -1,0 +1,13 @@
+# Agent traces on Google Cloud: Langfuse's database on the plane's Cloud SQL instance (its own login,
+# langfuse; the password in Secret Manager), its files in Cloud Storage through Langfuse's own GCS
+# support, and its ClickHouse on standard-rwo; the collector's structure-only copy to Cloud Trace and
+# Claude Code's events to Cloud Logging. Both act as Google service accounts through Workload
+# Identity (tofu/modules/gcp gitops.tf): no keys.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../base
+  - postgres.yaml
+patches:
+  - path: langfuse.yaml
+  - path: collector.yaml

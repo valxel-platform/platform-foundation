@@ -1,0 +1,19 @@
+# Langfuse's login on the plane's PostgreSQL: its password from the store
+# (${secret_prefix}langfuse${secret_sep}database, JSON: password; docs/tools-clusters.md).
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: langfuse-postgres
+  namespace: langfuse
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: default
+  target:
+    name: langfuse-postgres
+  data:
+    - secretKey: password
+      remoteRef:
+        key: ${secret_prefix}langfuse${secret_sep}database
+        property: password

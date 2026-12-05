@@ -1,0 +1,28 @@
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: otel-collector
+  namespace: agent-observability
+spec:
+  values:
+    config:
+      extensions:
+        sigv4auth/xray:
+          region: ${region}
+          service: xray
+      exporters:
+        otlphttp/xray:
+          traces_endpoint: https://xray.${region}.amazonaws.com/v1/traces
+          auth:
+            authenticator: sigv4auth/xray
+        awscloudwatchlogs:
+          region: ${region}
+          log_group_name: ${agent_events_log_group}
+          log_stream_name: collector
+      service:
+        extensions: [health_check, sigv4auth/xray]
+        pipelines:
+          traces/cloud:
+            exporters: [otlphttp/xray]
+          logs/events:
+            exporters: [awscloudwatchlogs]

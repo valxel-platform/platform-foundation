@@ -89,8 +89,10 @@ Later, the SDLC tool writes this file in the pull request that creates the produ
 | Google Cloud | Prometheus, at Managed Prometheus' query API for the product's project | Grafana's service account gets `roles/monitoring.viewer` on the product's project; the sync puts a fresh token in each data source every run |
 | Azure | Prometheus, at the product's Azure Monitor workspace query endpoint, workload identity | Grafana's managed identity gets Monitoring Data Reader on the product's workspace |
 
-The tools cluster runs on AWS today. The Google Cloud and Azure grants belong in those clouds'
-modules when an installation runs there.
+Grafana runs on every tools cluster (`gitops/apps/grafana/<cloud>`), as `<plane>-grafana` on Google
+Cloud and Azure (`tofu/modules/gcp`, `azure`: `gitops.tf`), with its database on the plane's
+PostgreSQL (login `grafana`, password in the store as `grafana/database`). The grants on each
+product's project or workspace come with the product's connection (tracker T-183).
 
 ## Setting it up (once)
 

@@ -1,11 +1,13 @@
 # The OTel collector for agents' traces. The SDLC tool and its Claude Code and Codex sessions send
 # OTLP/HTTP here (VALXEL_OTEL_ENDPOINT); the collector routes by what each destination may hold:
 #
-#   traces  -> X-Ray (OTLP endpoint, SigV4)      structure only: content attributes and events removed
+#   traces  -> the cloud's trace service         structure only: content attributes and events removed
+#              (X-Ray, Cloud Trace, Application Insights: ../<cloud>)
 #           -> Langfuse (its OTLP endpoint)      content kept only where valxel.data_class is general;
 #                                                project by deployment.environment.name: "test" to
 #                                                valxel-test, anything else to valxel (ADR 0011)
-#   logs    -> CloudWatch Logs ${agent_events_log_group}   structure only (Claude Code's events)
+#   logs    -> the cloud's log service           structure only (Claude Code's events): CloudWatch
+#              Logs, Cloud Logging, Application Insights (../<cloud>)
 #   metrics -> dropped                           the tool's usage ledger already counts tokens and cost
 #
 # The tool already sets content per data class at the source (config/telemetry.yaml there); these
@@ -41,7 +43,7 @@ spec:
       repository: otel/opentelemetry-collector-contrib
     serviceAccount:
       create: true
-      name: otel-collector             # Pod Identity: X-Ray and the agent-events log group
+      name: otel-collector             # the cloud identity that writes to its trace and log services
     extraEnvsFrom:
       - secretRef:
           name: langfuse-otlp
@@ -65,10 +67,6 @@ spec:
       zipkin:
         enabled: false
     config:
-      extensions:
-        sigv4auth/xray:
-          region: ${region}
-          service: xray
       receivers:
         jaeger: null
         zipkin: null
@@ -115,10 +113,6 @@ spec:
             spanevent:
               - '(name == "tool.output" or name == "gen_ai.content") and not (resource.attributes["valxel.data_class"] == "general" or span.attributes["valxel.data_class"] == "general")'
       exporters:
-        otlphttp/xray:
-          traces_endpoint: https://xray.${region}.amazonaws.com/v1/traces
-          auth:
-            authenticator: sigv4auth/xray
         otlphttp/langfuse:
           endpoint: http://langfuse-web.langfuse.svc.cluster.local:3000/api/public/otel
           headers:
@@ -128,10 +122,6 @@ spec:
           endpoint: http://langfuse-web.langfuse.svc.cluster.local:3000/api/public/otel
           headers:
             Authorization: $${env:LANGFUSE_TEST_AUTH}
-        awscloudwatchlogs:
-          region: ${region}
-          log_group_name: ${agent_events_log_group}
-          log_stream_name: collector
         nop: {}
       # Which Langfuse project a trace belongs to (ADR 0011 in agentic-sdlc). Only an explicit "test"
       # goes to the test project: a span with any other value, or none, counts as real work.
@@ -143,15 +133,15 @@ spec:
               condition: 'attributes["deployment.environment.name"] == "test"'
               pipelines: [traces/langfuse_test]
       service:
-        extensions: [health_check, sigv4auth/xray]
+        extensions: [health_check]
         pipelines:
           traces: null
           metrics: null
           logs: null
-          traces/xray:
+          traces/cloud:                  # the cloud's trace service, structure only (../<cloud>)
             receivers: [otlp]
             processors: [memory_limiter, filter/content_events, transform/structure_only, batch]
-            exporters: [otlphttp/xray]
+            exporters: [nop]
           traces/langfuse_in:
             receivers: [otlp]
             processors: [memory_limiter, filter/regulated_events, transform/regulated]
@@ -167,7 +157,7 @@ spec:
           logs/events:
             receivers: [otlp]
             processors: [memory_limiter, transform/structure_only, batch]
-            exporters: [awscloudwatchlogs]
+            exporters: [nop]                # the cloud's log service (../<cloud>)
           metrics/dropped:
             receivers: [otlp]
             processors: []

@@ -1,0 +1,23 @@
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: otel-collector
+  namespace: agent-observability
+spec:
+  values:
+    extraEnvs:
+      - name: APPLICATIONINSIGHTS_CONNECTION_STRING
+        valueFrom:
+          secretKeyRef:
+            name: agents-insights
+            key: connection-string
+    config:
+      exporters:
+        azuremonitor:
+          connection_string: $${env:APPLICATIONINSIGHTS_CONNECTION_STRING}
+      service:
+        pipelines:
+          traces/cloud:
+            exporters: [azuremonitor]
+          logs/events:
+            exporters: [azuremonitor]

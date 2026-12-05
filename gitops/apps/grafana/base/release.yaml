@@ -37,7 +37,7 @@ spec:
     replicas: 2
     serviceAccount:
       create: true
-      name: grafana                    # its Pod Identity role assumes valxel-grafana-reader
+      name: grafana                    # the cloud identity that reads products' metrics (../<cloud>)
     admin:
       existingSecret: grafana
       userKey: admin-user
@@ -58,9 +58,7 @@ spec:
         root_url: https://grafana.${domain}
       database:
         type: postgres
-        host: ${db_grafana_host}:5432
-        name: grafana
-        user: postgres_admin           # the RDS master user tofu/modules/database creates
+        name: grafana                  # host and user: ../<cloud>
         ssl_mode: require
       security:
         cookie_secure: true            # the session cookie goes over https only

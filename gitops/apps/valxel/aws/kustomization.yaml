@@ -1,5 +1,5 @@
 # The chart on AWS: Cilium's network policies, Istio's ambient mesh, the artifacts on EFS, the tool's AWS-only settings
-# (Cost Explorer, the inventory role, Langfuse and Grafana beside it), and its databases on RDS, each
+# (Cost Explorer, the inventory role, MLflow), and its databases on RDS, each
 # DATABASE_URL built from RDS's own rotated master secret (${db_<name>_secret}, tofu/modules/database).
 # Sessions use the chart's default RuntimeClass, gvisor, which lands them on Karpenter's gVisor pool.
 apiVersion: kustomize.config.k8s.io/v1beta1
@@ -19,23 +19,11 @@ patches:
         path: /spec/values/mesh
         value: { istioAmbient: true }
       - op: add
-        path: /spec/values/tool/otelEndpoint
-        value: http://otel-collector.agent-observability.svc.cluster.local:4318
-      - op: add
         path: /spec/values/tool/extraSettings/VALXEL_AWS_COST_EXPLORER
         value: "true"
       - op: add
         path: /spec/values/tool/extraSettings/VALXEL_AWS_INVENTORY_ROLE
         value: valxel-sdlc-inventory
-      - op: add
-        path: /spec/values/tool/extraSettings/VALXEL_LANGFUSE_URL
-        value: http://langfuse-web.langfuse.svc.cluster.local:3000
-      - op: add
-        path: /spec/values/tool/extraSettings/VALXEL_TRACE_URL
-        value: https://langfuse.${domain}/project/valxel/traces/{trace_id}
-      - op: add
-        path: /spec/values/tool/extraSettings/VALXEL_GRAFANA_URL
-        value: https://grafana.${domain}
       - op: add
         path: /spec/values/tool/extraSettings/VALXEL_MLFLOW_URL
         value: "${mlflow_url:=}"
@@ -49,7 +37,7 @@ patches:
               - { secretKey: db_password, remoteRef: { key: "${db_sdlc_secret}", property: password } }
               - { secretKey: langfuse_public, remoteRef: { key: "${secret_prefix}langfuse${secret_sep}env", property: test_public_key } }
               - { secretKey: langfuse_secret, remoteRef: { key: "${secret_prefix}langfuse${secret_sep}env", property: test_secret_key } }
-              - { secretKey: gateway_key, remoteRef: { key: "${secret_prefix}llm-gateway${secret_sep}env", property: SDLC_TOOL_KEY } }
+              - { secretKey: gateway_key, remoteRef: { key: "${secret_prefix}llm-gateway${secret_sep}env", property: SDLC_TOOL_KEY } }   # as in ../base
             template:
               DATABASE_URL: "postgresql://{{ .db_username }}:{{ .db_password | urlquery }}@${db_sdlc_host}:5432/valxel_sdlc?sslmode=require"
               VALXEL_LANGFUSE_PUBLIC_KEY: "{{ .langfuse_public }}"

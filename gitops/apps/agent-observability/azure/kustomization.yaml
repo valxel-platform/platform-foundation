@@ -1,0 +1,14 @@
+# Agent traces on Azure: Langfuse's database on the plane's PostgreSQL server (its own login,
+# langfuse; the password in Key Vault), and its ClickHouse on managed-csi-premium. Its files are in
+# the in-cluster object store the Langfuse chart deploys (SeaweedFS on a managed disk), whose key the
+# chart generates in the cluster: Langfuse reads Azure Blob only with a storage account key, which no
+# one should hold. The collector sends a structure-only copy of traces and Claude Code's events to the
+# plane's Application Insights.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../base
+  - postgres.yaml
+patches:
+  - path: langfuse.yaml
+  - path: collector.yaml

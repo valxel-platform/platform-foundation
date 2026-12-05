@@ -41,7 +41,7 @@ spec:
         signUpDisabled: true           # people are invited; the first admin comes from langfuse-init
       serviceAccount:
         create: true
-        name: langfuse                 # its Pod Identity role reads and writes ${langfuse_bucket}
+        name: langfuse                 # the cloud identity that reads and writes its bucket (../<cloud>)
       additionalEnvFrom:
         - secretRef:
             name: langfuse-init
@@ -51,11 +51,9 @@ spec:
         replicas: 1
     postgresql:
       deploy: false
-      host: ${db_langfuse_host}
-      port: 5432
+      port: 5432                       # host and username: ../<cloud>
       args: sslmode=require
       auth:
-        username: postgres_admin       # the RDS master user tofu/modules/database creates
         existingSecret: langfuse-postgres
         secretKeys:
           userPasswordKey: password
@@ -75,18 +73,12 @@ spec:
       cluster:
         replicas: 1                    # one node in the tools account; see docs/agent-observability.md
         storage:
-          size: 100Gi
-          className: gp3
+          size: 100Gi                  # className: ../<cloud>
       keeper:
         replicas: 1
-        storage:
-          className: gp3
+        storage: {}                    # className: ../<cloud>
+    # Where events, exports and media go: ../<cloud> (S3, Cloud Storage, or the in-cluster store).
     s3:
-      deploy: false
-      bucket: ${langfuse_bucket}
-      region: ${region}
-      endpoint: https://s3.${region}.amazonaws.com
-      forcePathStyle: false            # no keys: the AWS SDK uses the pod's Pod Identity role
       eventUpload:
         prefix: events/
       batchExport:

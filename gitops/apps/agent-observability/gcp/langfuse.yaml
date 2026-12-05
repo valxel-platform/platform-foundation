@@ -1,0 +1,26 @@
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: langfuse
+  namespace: langfuse
+spec:
+  values:
+    langfuse:
+      serviceAccount:
+        annotations:
+          iam.gke.io/gcp-service-account: ${langfuse_sa}
+    postgresql:
+      host: ${database_host}
+      auth:
+        username: langfuse
+    clickhouse:
+      cluster:
+        storage:
+          className: standard-rwo
+      keeper:
+        storage:
+          className: standard-rwo
+    s3:
+      deploy: false
+      storageProvider: gcs             # no credentials: the pod's Workload Identity
+      bucket: ${langfuse_bucket}

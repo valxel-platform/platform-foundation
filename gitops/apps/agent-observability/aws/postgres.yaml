@@ -1,0 +1,17 @@
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: langfuse-postgres
+  namespace: langfuse
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: default
+  target:
+    name: langfuse-postgres
+  data:
+    - secretKey: password
+      remoteRef:
+        key: ${db_langfuse_secret}     # RDS's own master secret, rotated by RDS
+        property: password

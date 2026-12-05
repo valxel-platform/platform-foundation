@@ -3,7 +3,7 @@ kind: Kustomization
 resources:
   - namespace.yaml
   - secrets.yaml
-  - products.yaml
+  - ../products.yaml   # generated from ../products/ (scripts/grafana-products.py; the SDLC tool writes those)
   - release.yaml
   - route.yaml
   - sync.yaml

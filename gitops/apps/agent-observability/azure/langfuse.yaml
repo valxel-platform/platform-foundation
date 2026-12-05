@@ -1,0 +1,25 @@
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: langfuse
+  namespace: langfuse
+spec:
+  values:
+    postgresql:
+      host: ${database_host}
+      auth:
+        username: langfuse
+    clickhouse:
+      cluster:
+        storage:
+          className: managed-csi-premium
+      keeper:
+        storage:
+          className: managed-csi-premium
+    s3:
+      deploy: true                     # SeaweedFS, its key generated in the cluster and kept there
+      bucket: langfuse
+      allInOne:
+        data:
+          size: 100Gi
+          storageClass: managed-csi-premium

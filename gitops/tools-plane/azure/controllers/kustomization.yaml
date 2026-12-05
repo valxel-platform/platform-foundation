@@ -11,6 +11,7 @@ resources:
   - ../../../infrastructure/kgateway
   - ../../../infrastructure/agent-sandbox   # Sandbox CRDs; the cloud makes the RuntimeClass (below)
   - ../../../infrastructure/strimzi         # the audit Kafka the chart makes, in the tool's namespace
+  - ../../../infrastructure/clickhouse-operator   # Langfuse's trace storage
   - ../../../product-plane/azure/controllers/external-dns-azure.yaml
 patches:
   # The tools plane's nodes carry no valxel.dev/pool label: its system pool is the cluster's default.
