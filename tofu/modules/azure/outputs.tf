@@ -1,9 +1,11 @@
 output "cluster" {
-  description = "The AKS cluster: name, resource group and OIDC issuer."
+  description = "The AKS cluster: name, resource group, OIDC issuer, and its API's address and CA (public: for the stack's kubernetes and helm providers, which sign in through Entra)."
   value = var.mode != "down" ? {
     name           = one(azurerm_kubernetes_cluster.plane[*].name)
     resource_group = azurerm_resource_group.plane.name
     oidc_issuer    = one(azurerm_kubernetes_cluster.plane[*].oidc_issuer_url)
+    host           = "https://${one(azurerm_kubernetes_cluster.plane[*].fqdn)}:443"
+    ca_certificate = nonsensitive(one(azurerm_kubernetes_cluster.plane[*].kube_config[0].cluster_ca_certificate))
   } : null
 }
 
@@ -93,4 +95,53 @@ output "data_plane" {
 output "tool_identity" {
   description = "The tool's managed identity's principal ID (for grants made elsewhere, e.g. Cost Management exports)."
   value       = azurerm_user_assigned_identity.workloads["tool"].principal_id
+}
+
+output "chart_values" {
+  description = "The chart's values this plane decides, in the chart's own shape: tofu/modules/flux writes them to the valxel-values ConfigMap the tools cluster's HelmRelease reads (gitops/apps/valxel)."
+  value = {
+    cloud = {
+      provider         = "azure"
+      region           = var.location
+      subscription     = data.azurerm_client_config.current.subscription_id
+      keyVault         = trimsuffix(azurerm_key_vault.vaults["tool"].vault_uri, "/")
+      federationIssuer = one(azurerm_kubernetes_cluster.plane[*].oidc_issuer_url)
+    }
+    archives = {
+      checkpointBucket   = "${local.blob}/checkpoints"
+      auditAnchorBucket  = "${local.blob}/anchors"
+      auditArchiveBucket = "${local.blob}/audit"
+    }
+    github = {
+      appKmsKeyId         = local.app_key.delivery
+      provisionerKmsKeyId = local.app_key.provisioner
+    }
+    tool = {
+      serviceAccountAnnotations            = { "azure.workload.identity/client-id" = azurerm_user_assigned_identity.workloads["tool"].client_id }
+      provisionerServiceAccountAnnotations = { "azure.workload.identity/client-id" = azurerm_user_assigned_identity.workloads["provisioner"].client_id }
+    }
+    auditSink = {
+      serviceAccountAnnotations = { "azure.workload.identity/client-id" = azurerm_user_assigned_identity.workloads["audit-sink"].client_id }
+    }
+    # The collector's destination; the stack turns it on with its image (chart_values).
+    agentTelemetry = { connectionString = nonsensitive(azurerm_application_insights.agents.connection_string) }
+  }
+}
+
+output "gitops_vars" {
+  description = "What gitops/tools-plane/azure and gitops/apps/valxel/azure substitute (cluster-vars), when Flux runs this plane."
+  value = var.gitops && var.mode != "down" ? {
+    cloud_provider             = "azure"
+    cluster_name               = one(azurerm_kubernetes_cluster.plane[*].name)
+    subscription               = data.azurerm_client_config.current.subscription_id
+    tenant_id                  = data.azurerm_client_config.current.tenant_id
+    domain                     = var.domain
+    dns_zone_resource_group    = azurerm_resource_group.plane.name
+    key_vault_url              = azurerm_key_vault.vaults["tool"].vault_uri
+    external_secrets_client_id = azurerm_user_assigned_identity.gitops["external-secrets"].client_id
+    cert_manager_client_id     = azurerm_user_assigned_identity.gitops["certs"].client_id
+    files_account              = one(azurerm_storage_account.files[*].name)
+    files_share                = one(azurerm_storage_share.artifacts[*].name)
+    files_resource_group       = azurerm_resource_group.plane.name
+  } : null
 }

@@ -29,3 +29,14 @@ variable "sandbox_max_nodes" {
   type        = number
   default     = 3
 }
+
+variable "acme_email" {
+  description = "Let's Encrypt's contact for the tool's certificate."
+  type        = string
+}
+
+variable "chart_values" {
+  description = "The chart's values this installation sets on top of the plane's (gitops/apps/valxel): sign-in (auth.*), the GitHub Apps' ids and slugs, gateway.toolKeySha256, the agent collector's image... Nothing secret: the chart's Secrets come from Secret Manager (docs/tools-clusters.md)."
+  type        = any
+  default     = {}
+}

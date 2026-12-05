@@ -136,7 +136,7 @@ tofu init -backend-config=backend.hcl && tofu apply
 ```
 
 The apply builds the VPC, the cluster, the SDLC tool's database, and installs Flux pointed at
-`gitops/clusters/tools`. Delegate the zone: copy the `zone_name_servers` output into an NS record
+`gitops/clusters/tools/aws`. Delegate the zone: copy the `zone_name_servers` output into an NS record
 for `tools.valxel.com` in the parent zone (the prod account owns `valxel.com`; until prod exists,
 create the record wherever `valxel.com` is hosted today).
 

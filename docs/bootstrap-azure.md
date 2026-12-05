@@ -14,7 +14,8 @@ and budgets. The map across clouds is [clouds.md](clouds.md).
 | `valxel-foundation-apply` in tools | `gh-production` in tools: only platform-foundation's `azure-tools` environment may act as it |
 
 `tofu/live/azure-tools` (the production tool) is written and locked (clouds.md, the production
-lock); its state account is made here.
+lock); its state account is made here. When it's applied it installs Flux, which installs the tool
+from its chart (docs/tools-clusters.md).
 
 ## Before you start
 

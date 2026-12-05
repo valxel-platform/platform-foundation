@@ -9,3 +9,11 @@ admin_cidrs = {
 # backend.hcl (and the BACKEND_HCL_GCP_TOOLS secret):
 #   bucket = "valxel-tools-<suffix>-tfstate"
 #   prefix = "gcp-tools"
+# Flux and the chart (docs/tools-clusters.md). Nothing secret here: the chart's Secrets come from the
+# cloud's secret store.
+acme_email = "platform@valxel.com"
+chart_values = {
+  auth   = { mode = "oidc", oidc = { issuer = "<your IdP's issuer>", clientId = "<client id>" } }
+  github = { appId = "<delivery App id>", provisionerAppId = "<provisioning App id>", appSlug = "<slug>", appClientId = "<client id>", provisionerAppSlug = "<slug>", provisionerAppClientId = "<client id>" }
+  gateway = { toolKeySha256 = "<sha256 of the tool's gateway key>" }
+}

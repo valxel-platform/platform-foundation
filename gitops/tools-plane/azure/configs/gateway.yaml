@@ -1,0 +1,38 @@
+# How people reach the tool: one kgateway Gateway with HTTPS for ${domain}, the tool's own name and
+# its zone's apex. Its certificate is from Let's Encrypt (DNS-01 in that zone); the chart's HTTPRoute
+# attaches here (route.gatewayApi.parentRefs in gitops/apps/valxel) and external-dns publishes it.
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: tools-gateway
+  namespace: kgateway-system
+spec:
+  secretName: tools-gateway-tls
+  dnsNames:
+    - ${domain}
+  issuerRef:
+    name: letsencrypt
+    kind: ClusterIssuer
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: tools
+  namespace: kgateway-system
+spec:
+  gatewayClassName: kgateway
+  listeners:
+    - name: https
+      protocol: HTTPS
+      port: 443
+      hostname: ${domain}
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - name: tools-gateway-tls
+      allowedRoutes:
+        namespaces:
+          from: Selector
+          selector:
+            matchLabels:
+              kubernetes.io/metadata.name: valxel   # the tool's namespace only

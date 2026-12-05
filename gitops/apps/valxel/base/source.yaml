@@ -1,0 +1,19 @@
+# The chart, from agentic-sdlc at a reviewed commit: a chart change reaches a tools cluster only
+# through a PR here that moves this pin, as an image does through releases.yaml. Only the chart's
+# folder is fetched.
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: GitRepository
+metadata:
+  name: valxel-chart
+  namespace: flux-system
+spec:
+  interval: 30m
+  url: https://github.com/valxel-platform/agentic-sdlc
+  ref:
+    # agentic-sdlc main at #323 (image.ref), 2026-12-04.
+    commit: e7d8844225e26025927bce0d95ade941de599805
+  ignore: |
+    /**
+    !/deploy/
+    !/deploy/helm/
+    !/deploy/helm/valxel/

@@ -10,7 +10,7 @@ makes what, on each cloud, and how production stays locked until it's meant to r
 | **Organization** | Groups, guardrails, audit logs, budgets; applied by hand | `tofu/live/org` + `security` ([bootstrap.md](bootstrap.md)) | `tofu/live/gcp-org` ([bootstrap-gcp.md](bootstrap-gcp.md)) | `tofu/live/azure-org` ([bootstrap-azure.md](bootstrap-azure.md)) |
 | **Staging** | The tool, where a release proves itself; up only for a release run | `tofu/live/aws-staging` | `tofu/live/gcp-staging` | `tofu/live/azure-staging` |
 | **Sandbox** | A stand-in customer (non-production and production accounts); GitHub's trust; the nightly checks | `tofu/live/aws-sandbox` | `tofu/live/gcp-sandbox` | `tofu/live/azure-sandbox` |
-| **Production tool** | The SDLC tool customers use; **locked** | `tofu/live/tools` | `tofu/live/gcp-tools` | `tofu/live/azure-tools` |
+| **Production tool** | The SDLC tool customers use; **locked**. Flux syncs `gitops/clusters/tools/<cloud>` ([tools-clusters.md](tools-clusters.md)) | `tofu/live/tools` | `tofu/live/gcp-tools` | `tofu/live/azure-tools` |
 | **Valxel's own products** | Products' non-production and production runtimes | `tofu/live/nonprod`, `prod` | projects `valxel-nonprod-*`, `valxel-prod-*` (empty) | subscriptions `valxel-nonprod`, `valxel-prod` (empty) |
 
 Each cloud's accounts, by place in its hierarchy:
@@ -84,8 +84,11 @@ While a cloud is locked:
   - any workflow job that could apply a production stack, or run in a production environment,
     without requiring that variable;
   - any use of a production identity outside its job;
-  - a pull request that changes the tools cluster's pinned releases (`gitops/clusters/tools/`) for
-    the cloud it runs on (`CLOUD_PROVIDER`), since merging it is what deploys;
+  - a pull request that changes what the tools cluster on the cloud it runs on (`CLOUD_PROVIDER`)
+    syncs, since merging it is what deploys: the pinned releases and planes every cloud shares
+    (`gitops/clusters/tools/`) and that cloud's folder (`tools/aws/`, `tools/gcp/`, `tools/azure/`).
+    Another cloud's folder can change while that cloud is locked: it reaches nothing until that
+    cloud's tools cluster is applied, which its own lock holds back;
 - the staging and sandbox identities can't reach production at all.
 
 ### Unlocking a cloud
