@@ -26,6 +26,25 @@ resource "aws_s3_bucket_server_side_encryption_configuration" "anchors" {
   }
 }
 
+# Heads are kept by Object Lock; once their retention ends, they go after the same time again.
+resource "aws_s3_bucket_lifecycle_configuration" "anchors" {
+  bucket = aws_s3_bucket.anchors.id
+  rule {
+    id     = "expire"
+    status = "Enabled"
+    filter {}
+    expiration {
+      days = var.retention_days + 1
+    }
+    noncurrent_version_expiration {
+      noncurrent_days = 1
+    }
+    abort_incomplete_multipart_upload {
+      days_after_initiation = 2
+    }
+  }
+}
+
 resource "aws_s3_bucket_public_access_block" "anchors" {
   bucket                  = aws_s3_bucket.anchors.id
   block_public_acls       = true
