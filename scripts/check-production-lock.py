@@ -14,10 +14,9 @@ Checks, failing CI with what is wrong:
    AZURE_PRODUCTION_*, the tools account's valxel-foundation-apply).
 3. On a pull request (--changed FILE...): a change to what the tools cluster syncs fails while the
    cloud it runs on (CLOUD_PROVIDER, default aws) is locked, since merging it is what deploys it:
-   what every cloud shares (the pinned releases, the planes), that cloud's folder (tools/aws/,
-   tools/gcp/, tools/azure/), and tools/base/ for the clouds that run the chart (Google Cloud,
-   Azure). Another cloud's files reach nothing until that cloud's own tools cluster exists, which
-   its own lock holds back. The variables' values come from the environment
+   what every cloud shares (tools/base/, the pinned releases, the planes) and that cloud's folder
+   (tools/aws/, tools/gcp/, tools/azure/). Another cloud's folder reaches nothing until that cloud's
+   own tools cluster exists, which its own lock holds back. The variables' values come from the environment
    (AWS_TOOLS_CI and so on, as CI passes them).
 4. With --settings (GITHUB_REPOSITORY, GITHUB_TOKEN): every environment a workflow job runs in lets
    only `main` deploy, and every production one has a required reviewer (fix 1, ADR 0008). The
@@ -146,11 +145,7 @@ def reaches(path: str) -> set[str]:
     top = rest.split("/", 1)[0]
     if top in CLOUDS:
         return {top}
-    if top == "base":  # the chart-based clusters' layout
-        return {"gcp", "azure"}
-    if top in ("kustomization.yaml", "platform.yaml", "controllers"):  # the AWS cluster's, until it moves
-        return {"aws"}
-    return set(CLOUDS)  # releases.yaml, planes/: every cloud's
+    return set(CLOUDS)  # base/, releases.yaml, planes/: every cloud's
 
 
 def check_changes(changed: list[str]) -> list[str]:

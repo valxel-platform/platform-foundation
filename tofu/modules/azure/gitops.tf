@@ -45,3 +45,67 @@ resource "azurerm_role_assignment" "gitops_dns" {
   role_definition_name = "DNS Zone Contributor"
   principal_id         = azurerm_user_assigned_identity.gitops["certs"].principal_id
 }
+
+# The release rehearsal (gitops/apps/release-rehearsal, docs/runbooks/upgrades.md): each proposed
+# release run against a point-in-time restore of the tool's server. Its pods act as <name>-rehearsal:
+# a role on the plane's resource group to read the tool's server and to restore, change and delete
+# servers (the job only names valxel-rehearsal-*), and Storage Blob Data Contributor on the report
+# container.
+resource "azurerm_storage_container" "rehearsal" {
+  count                 = var.gitops ? 1 : 0
+  name                  = "rehearsals"
+  storage_account_id    = azurerm_storage_account.archives.id
+  container_access_type = "private"
+}
+
+resource "azurerm_user_assigned_identity" "rehearsal" {
+  count               = var.gitops ? 1 : 0
+  name                = "${var.name}-rehearsal"
+  location            = var.location
+  resource_group_name = azurerm_resource_group.plane.name
+  tags                = merge(local.tags, { "valxel:for" = "the release rehearsal" })
+}
+
+resource "azurerm_federated_identity_credential" "rehearsal" {
+  count                     = var.gitops && var.mode != "down" ? 1 : 0
+  name                      = "valxel-rehearsal-release-rehearsal"
+  user_assigned_identity_id = azurerm_user_assigned_identity.rehearsal[0].id
+  issuer                    = azurerm_kubernetes_cluster.plane[0].oidc_issuer_url
+  subject                   = "system:serviceaccount:valxel-rehearsal:release-rehearsal"
+  audience                  = ["api://AzureADTokenExchange"]
+}
+
+resource "azurerm_role_definition" "rehearsal" {
+  count       = var.gitops ? 1 : 0
+  name        = "${var.name}-release-rehearsal"
+  scope       = azurerm_resource_group.plane.id
+  description = "Restore the tool's PostgreSQL server to a copy, change and delete copies; nothing else."
+  permissions {
+    actions = [
+      "Microsoft.DBforPostgreSQL/flexibleServers/read",
+      "Microsoft.DBforPostgreSQL/flexibleServers/write",
+      "Microsoft.DBforPostgreSQL/flexibleServers/delete",
+      "Microsoft.DBforPostgreSQL/flexibleServers/databases/read",
+      "Microsoft.DBforPostgreSQL/flexibleServers/firewallRules/*",
+      "Microsoft.DBforPostgreSQL/flexibleServers/administrators/*",
+      "Microsoft.Network/virtualNetworks/subnets/join/action",
+      "Microsoft.Network/privateDnsZones/join/action",
+      "Microsoft.Resources/deployments/*",
+    ]
+  }
+  assignable_scopes = [azurerm_resource_group.plane.id]
+}
+
+resource "azurerm_role_assignment" "rehearsal_servers" {
+  count              = var.gitops ? 1 : 0
+  scope              = azurerm_resource_group.plane.id
+  role_definition_id = azurerm_role_definition.rehearsal[0].role_definition_resource_id
+  principal_id       = azurerm_user_assigned_identity.rehearsal[0].principal_id
+}
+
+resource "azurerm_role_assignment" "rehearsal_reports" {
+  count                = var.gitops ? 1 : 0
+  scope                = azurerm_storage_container.rehearsal[0].id
+  role_definition_name = "Storage Blob Data Contributor"
+  principal_id         = azurerm_user_assigned_identity.rehearsal[0].principal_id
+}

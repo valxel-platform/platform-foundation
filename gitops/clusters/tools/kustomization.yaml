@@ -1,8 +1,0 @@
-# Each cloud's tools cluster syncs its own folder: aws/, gcp/, azure/. This file only keeps the AWS
-# cluster working while its root Kustomization still points here, until tofu/live/tools is applied
-# with gitops_cluster_dir tools/aws; then delete it. It must stay a kustomization.yaml listing only
-# aws: without one, Flux would apply every folder under this one.
-apiVersion: kustomize.config.k8s.io/v1beta1
-kind: Kustomization
-resources:
-  - aws

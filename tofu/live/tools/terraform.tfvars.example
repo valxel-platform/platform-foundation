@@ -9,8 +9,8 @@ admin_role_arns = {
 databases = {
   sdlc     = { database = "valxel_sdlc", instance_class = "db.t4g.small" }
   langfuse = { database = "langfuse", instance_class = "db.t4g.small" } # projects, users, datasets, scores
-  audit    = { database = "valxel_audit", instance_class = "db.t4g.small" } # the platform's audit records (gitops/apps/audit)
-  # The LLM gateway's spend, reservations and session tokens, shared by its replicas (gitops/apps/llm-gateway)
+  audit    = { database = "valxel_audit", instance_class = "db.t4g.small" } # the platform's audit records (the chart's audit sink, gitops/apps/valxel)
+  # The LLM gateway's spend, reservations and session tokens, shared by its replicas (the chart's, gitops/apps/valxel)
   llm-gateway = { database = "llm_gateway", instance_class = "db.t4g.micro" }
   grafana     = { database = "grafana", instance_class = "db.t4g.micro" } # dashboards, orgs, users (gitops/apps/grafana)
 }

@@ -1,5 +1,5 @@
 # The tools cluster's audit archive: ss-audit-sink's backup copy of the platform's audit records
-# (the LLM gateway's, gitops/apps/audit), gzipped files under S3 Object Lock that no one can delete
+# (the LLM gateway's, the chart's audit sink, gitops/apps/valxel), gzipped files under S3 Object Lock that no one can delete
 # before their retention date. The queryable copy is in the cluster's `audit` database.
 # The sink's pod role is an output; the stack passes it to the cluster as an extra pod role.
 
@@ -88,8 +88,8 @@ locals {
   pod_roles = {
     # The sink writes files with their retention and reads them back to restore; it can't delete.
     "audit-sink" = {
-      namespace       = "valxel-audit"
-      service_account = "audit-sink"
+      namespace       = "valxel" # the chart's audit sink (gitops/apps/valxel)
+      service_account = "valxel-audit-sink"
       managed         = []
       inline = jsonencode({ Version = "2012-10-17", Statement = [
         { Effect = "Allow", Action = ["s3:ListBucket", "s3:GetBucketObjectLockConfiguration"], Resource = aws_s3_bucket.audit.arn },

@@ -1,7 +1,7 @@
-# A tools cluster that runs the SDLC tool from its Helm chart (agentic-sdlc deploy/helm/valxel):
-# Google Cloud and Azure today (docs/tools-clusters.md). Ordered: sources, CRDs, controllers, their
-# configuration, then the tool. Each step waits for the one before, so a fresh cluster converges
-# without hand-holding. Paths choose the cloud by ${cloud_provider} (cluster-vars, from OpenTofu).
+# Every tools cluster, on every cloud (docs/tools-clusters.md): OpenChoreo's control plane, the
+# SDLC tool from its Helm chart, and what they run on. Ordered, each step waiting for the one before,
+# so a fresh cluster converges without hand-holding. Paths choose the cloud by ${cloud_provider}
+# (cluster-vars, from OpenTofu); what only one cloud has is in its own folder (../aws/platform.yaml).
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
 metadata:
@@ -16,7 +16,11 @@ spec:
   sourceRef:
     kind: GitRepository
     name: platform
-  path: ./gitops/tools-plane/shared/sources
+  path: ./gitops/infrastructure/sources
+  postBuild:
+    substituteFrom:
+      - kind: ConfigMap
+        name: cluster-vars
 ---
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
@@ -36,8 +40,6 @@ spec:
   dependsOn:
     - name: sources
 ---
-# cert-manager, External Secrets, external-dns and kgateway on the cloud's own identities, Agent
-# Sandbox for sessions, and Strimzi for the audit Kafka the chart makes.
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
 metadata:
@@ -61,7 +63,6 @@ spec:
       - kind: ConfigMap
         name: cluster-vars
 ---
-# The secret store, certificate issuers, and the gateway people reach the tool through.
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
 metadata:
@@ -84,9 +85,128 @@ spec:
       - kind: ConfigMap
         name: cluster-vars
 ---
-# The tool, its LLM gateway, the audit Kafka and sink, and agent sessions: one HelmRelease of the
-# chart (gitops/apps/valxel), at the images releases.yaml pins. wait: a release that doesn't become
-# healthy marks this Kustomization failed.
+# OpenChoreo's control plane and Thunder. The planes in the other accounts dial in.
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: openchoreo-control-plane
+  namespace: flux-system
+spec:
+  interval: 30m
+  retryInterval: 2m
+  timeout: 20m
+  prune: true
+  wait: true
+  sourceRef:
+    kind: GitRepository
+    name: platform
+  path: ./gitops/openchoreo/control-plane/${cloud_provider}
+  dependsOn:
+    - name: configs
+  postBuild:
+    substituteFrom:
+      - kind: ConfigMap
+        name: cluster-vars
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: resource-types
+  namespace: flux-system
+spec:
+  interval: 30m
+  retryInterval: 2m
+  timeout: 10m
+  prune: true
+  wait: false
+  sourceRef:
+    kind: GitRepository
+    name: platform-resources-types
+  path: ./
+  dependsOn:
+    - name: openchoreo-control-plane
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: provisioner-types
+  namespace: flux-system
+spec:
+  interval: 30m
+  retryInterval: 2m
+  timeout: 10m
+  prune: true
+  wait: false
+  sourceRef:
+    kind: GitRepository
+    name: provisioner-types
+  path: ./provisioner-crossplane
+  dependsOn:
+    - name: openchoreo-control-plane
+---
+# The platform's component types, autoscaler trait and `valxel` project type (each product namespace in
+# the mesh, mTLS STRICT, deny by default), from agentic-sdlc (GitRepository
+# platform-component-types). Not pruned: a type removed upstream stays until removed by hand, since
+# every component built on it would stop reconciling. No postBuild substitution: the types' ${...}
+# are OpenChoreo's CEL, not Flux variables.
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: openchoreo-platform-types
+  namespace: flux-system
+spec:
+  interval: 30m
+  retryInterval: 2m
+  timeout: 5m
+  prune: false
+  wait: false
+  sourceRef:
+    kind: GitRepository
+    name: platform-component-types
+  path: ./examples/governance/valxel-platform/sdlc-governance/platform/openchoreo
+  dependsOn:
+    - name: openchoreo-control-plane
+---
+# The registered data, workflow and observability planes (scripts/register-plane.sh writes them).
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: planes
+  namespace: flux-system
+spec:
+  interval: 30m
+  retryInterval: 2m
+  timeout: 10m
+  prune: true
+  wait: false
+  sourceRef:
+    kind: GitRepository
+    name: platform
+  path: ./gitops/clusters/tools/planes
+  dependsOn:
+    - name: openchoreo-control-plane
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: environments
+  namespace: flux-system
+spec:
+  interval: 30m
+  retryInterval: 2m
+  timeout: 10m
+  prune: true
+  wait: false
+  sourceRef:
+    kind: GitRepository
+    name: platform
+  path: ./gitops/openchoreo/environments
+  dependsOn:
+    - name: planes
+---
+# The tool, its LLM gateway, the audit Kafka and sink, the egress proxy and agent sessions: one
+# HelmRelease of the chart (gitops/apps/valxel), at the images releases.yaml pins, behind OpenChoreo's
+# gateway. wait: a release that doesn't become healthy marks this Kustomization failed.
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
 metadata:
@@ -104,6 +224,60 @@ spec:
   path: ./gitops/apps/valxel/${cloud_provider}
   dependsOn:
     - name: configs
+    - name: openchoreo-control-plane   # its gateway
+  postBuild:
+    substituteFrom:
+      - kind: ConfigMap
+        name: cluster-vars
+      - kind: ConfigMap
+        name: releases   # the pinned images (releases.yaml)
+---
+# The release rehearsal: each release the tool proposes, run against a copy of the tool's database
+# before it merges (docs/runbooks/upgrades.md#the-release-rehearsal). This applies its fixed parts
+# from main, for the cluster's cloud (${cloud_provider}: aws, gcp or azure); they run each rehearsal
+# as a Kustomization of their own.
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: release-rehearsal-setup
+  namespace: flux-system
+spec:
+  interval: 30m
+  retryInterval: 2m
+  timeout: 5m
+  prune: true
+  sourceRef:
+    kind: GitRepository
+    name: platform
+  path: ./gitops/apps/release-rehearsal/setup/${cloud_provider}
+  dependsOn:
+    - name: valxel
+  postBuild:
+    substituteFrom:
+      - kind: ConfigMap
+        name: cluster-vars
+---
+# After a release is deployed: once the tool, the gateway and the audit sink have rolled out healthy,
+# watch the release for 15 minutes and propose the revert if it fails (docs/runbooks/upgrades.md).
+# A new pin makes a new Job (force); wait marks this Kustomization failed when the check fails.
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: sdlc-tool-post-deploy
+  namespace: flux-system
+spec:
+  interval: 30m
+  retryInterval: 5m
+  timeout: 30m
+  prune: true
+  force: true
+  wait: true
+  sourceRef:
+    kind: GitRepository
+    name: platform
+  path: ./gitops/apps/sdlc-tool-post-deploy
+  dependsOn:
+    - name: valxel
   postBuild:
     substituteFrom:
       - kind: ConfigMap

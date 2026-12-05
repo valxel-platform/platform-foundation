@@ -1,7 +1,7 @@
 # The SDLC tool's LLM gateway
 
 Every model call the SDLC tool makes, and every call its agent sessions make, goes through one
-ss-llm-gateway in the tools cluster (`gitops/apps/llm-gateway`), not straight to the provider:
+ss-llm-gateway in the tools cluster (`gitops/apps/valxel` (the chart)), not straight to the provider:
 
 | Who | With what | What the gateway does |
 | --- | --- | --- |
@@ -9,7 +9,7 @@ ss-llm-gateway in the tools cluster (`gitops/apps/llm-gateway`), not straight to
 | A Claude Code session (coder, reviewer, architect) | A token the tool mints for that session and revokes when it ends | The same, held to the session's budget, models, labels and data class |
 
 The model provider's key is only in the gateway. Only two workload identities may connect to it,
-over mutual TLS (`gitops/apps/llm-gateway/mesh.yaml`): the tool (`valxel-sdlc`) and its sessions
+over mutual TLS (`gitops/apps/valxel` (the chart)): the tool (`valxel/valxel`) and its sessions
 (`agent-session`); the key or session token then decides what the call may do. The tool keeps its roles, fallbacks, budgets and
 ledger (agentic-sdlc: `gateway_sessions.py`). Codex can't go through the gateway yet, so with it on,
 the tool skips Codex roles.
@@ -37,7 +37,7 @@ see [upgrades](runbooks/upgrades.md#the-tool-and-the-shared-services).
    `kubectl -n valxel-llm-gateway rollout status deploy/llm-gateway`.
 2. From the tool's pod, check the key works:
    `curl -s -X POST $URL/v1/messages -H "x-api-key: $VALXEL_LLM_GATEWAY_API_KEY" -H 'content-type: application/json' -d '{"model":"claude-haiku-5-5","max_tokens":10,"messages":[{"role":"user","content":"hi"}]}'`.
-3. Set `VALXEL_LLM_GATEWAY_URL` in `gitops/apps/sdlc-tool/deployment.yaml` to
+3. Set `VALXEL_LLM_GATEWAY_URL` in `gitops/apps/valxel` (the chart) to
    `http://llm-gateway.valxel-llm-gateway.svc.cluster.local:8080`, and take `ANTHROPIC_API_KEY` out of
    `valxel/<cluster>/sdlc/env` (strict mode flags it once the gateway is on).
 4. Run a feature through build. The gateway's log has an `llm.session.minted` and an
@@ -54,11 +54,11 @@ session's next call once its budget is spent: Codex's only live dollar cap. To t
 
 1. Add `OPENAI_API_KEY` to `valxel/<cluster>/llm-gateway/env`. The gateway's policy then has an
    OpenAI provider for `gpt-*`, Responses API only, never PHI (no BAA).
-2. Add each Codex model's price under `pricing` in `gitops/apps/llm-gateway/secrets.yaml`, from
+2. Add each Codex model's price under `pricing` in `gitops/apps/valxel` (the chart), from
    OpenAI's price list (`"gpt-5.4": { input: ..., output: ..., cache_read: ... }`, dollars per
    million tokens), and the same price under `prices` in the tool's models.yaml. The gateway refuses
    sessions on a model with no price, since a budget couldn't hold it.
-3. Set `VALXEL_LLM_GATEWAY_CODEX: "on"` in `gitops/apps/sdlc-tool/settings.yaml`: the tool then
+3. Set `VALXEL_LLM_GATEWAY_CODEX: "on"` in `gitops/apps/valxel` (the chart): the tool then
    counts its Codex roles (the coder's fallback, the reviewer's second opinion) as available.
 
 ## Limits

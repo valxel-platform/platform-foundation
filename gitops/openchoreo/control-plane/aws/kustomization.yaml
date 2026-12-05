@@ -1,0 +1,13 @@
+# OpenChoreo's control plane on AWS: its gateway behind an internet-facing NLB.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../base
+patches:
+  - target: { kind: HelmRelease, name: openchoreo-control-plane }
+    patch: |
+      - op: replace
+        path: /spec/values/gateway/infrastructure/annotations
+        value:
+          service.beta.kubernetes.io/aws-load-balancer-type: nlb
+          service.beta.kubernetes.io/aws-load-balancer-scheme: internet-facing

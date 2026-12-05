@@ -11,8 +11,8 @@ locals {
       }] })
     }
     "sdlc-tool" = {
-      namespace       = "valxel-sdlc"
-      service_account = "valxel-sdlc"
+      namespace       = "valxel" # the chart's tool, API and workers (gitops/apps/valxel)
+      service_account = "valxel"
       managed         = []
       inline = jsonencode({ Version = "2012-10-17", Statement = concat([
         { Effect = "Allow", Action = ["sts:AssumeRole", "sts:TagSession"], Resource = "arn:aws:iam::*:role/valxel-sdlc-inventory" },

@@ -71,10 +71,10 @@ module "env" {
   tool_signals_url      = var.tool_signals_url
   tool_role_arn         = var.tool_role_arn
   grafana_role_arn      = var.grafana_role_arn
-  # The SDLC tool's artifacts, shared by its API and worker pods (gitops/apps/sdlc-tool).
+  # The SDLC tool's artifacts, shared by its API and worker pods (the chart, gitops/apps/valxel).
   shared_files    = true
   extra_pod_roles = merge(local.extra_pod_roles, module.trace_store.pod_roles, module.audit_archive.pod_roles, local.rehearsal_pod_role)
-  cluster_vars    = merge(var.cluster_vars, module.trace_store.cluster_vars, module.audit_archive.cluster_vars, module.checkpoint_archive.cluster_vars, local.github_app_vars, { rehearsal_bucket = aws_s3_bucket.rehearsal.bucket, rehearsal_source = local.rehearsal_source })
+  cluster_vars    = merge(var.cluster_vars, module.trace_store.cluster_vars, module.audit_archive.cluster_vars, module.checkpoint_archive.cluster_vars, { rehearsal_bucket = aws_s3_bucket.rehearsal.bucket, rehearsal_source = local.rehearsal_source })
 }
 
 # The delivery GitHub App's private key, as a sign-only KMS key the tool asks to sign its App JWTs:
@@ -97,6 +97,52 @@ output "github_app_kms_key_arn" {
   value = aws_kms_external_key.github_app.arn
 }
 
+# The provisioning GitHub App's key, the same way: the chart's provisioner signs with it (its pod
+# role, locals.tf), and nothing else can.
+resource "aws_kms_external_key" "github_provisioner_app" {
+  description             = "valxel-sdlc provisioning GitHub App private key (sign only)"
+  key_spec                = "RSA_2048"
+  key_usage               = "SIGN_VERIFY"
+  deletion_window_in_days = 30
+  tags                    = { purpose = "github-app-signing", app = "sdlc-provisioner" }
+}
+
+resource "aws_kms_alias" "github_provisioner_app" {
+  name          = "alias/valxel-sdlc-github-provisioner-app"
+  target_key_id = aws_kms_external_key.github_provisioner_app.id
+}
+
+output "github_provisioner_app_kms_key_arn" {
+  value = aws_kms_external_key.github_provisioner_app.arn
+}
+
+# The chart's values this stack decides (gitops/apps/valxel reads them from valxel-values, as on
+# Google Cloud and Azure): the cloud, the locked buckets, the GitHub Apps' keys. The pods' roles come
+# from Pod Identity by service account, so no annotations. installation.yaml: var.chart_values.
+resource "kubernetes_config_map_v1" "chart_values" {
+  metadata {
+    name      = "valxel-values"
+    namespace = "flux-system"
+  }
+  data = {
+    "values.yaml" = yamlencode({
+      cloud     = { provider = "aws", region = var.region }
+      awsRegion = var.region
+      archives = {
+        checkpointBucket   = "s3://${module.checkpoint_archive.bucket}"
+        auditAnchorBucket  = "s3://${module.audit_archive.anchor_bucket}"
+        auditArchiveBucket = "s3://${module.audit_archive.cluster_vars.audit_archive_bucket}"
+      }
+      github = {
+        appKmsKeyId         = aws_kms_external_key.github_app.arn
+        provisionerKmsKeyId = aws_kms_external_key.github_provisioner_app.arn
+      }
+    })
+    "installation.yaml" = yamlencode(var.chart_values)
+  }
+  depends_on = [module.env]
+}
+
 # Traces of agents' work: Langfuse's bucket, the agent-events log group and the pod roles of
 # Langfuse and the OTel collector (gitops/apps/agent-observability).
 module "trace_store" {
@@ -105,7 +151,7 @@ module "trace_store" {
   kms_key_arn = module.env.platform_kms_key_arn
 }
 
-# The archive of the platform's audit records (ss-audit-sink, gitops/apps/audit).
+# The archive of the platform's audit records (the chart's audit sink) and the audit chains' heads.
 module "audit_archive" {
   source      = "../../modules/audit-archive"
   name        = "valxel-platform"

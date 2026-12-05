@@ -1,90 +1,106 @@
 # Tools clusters on every cloud
 
-A tools cluster runs the SDLC tool and what it needs: its LLM gateway, the audit Kafka and sink,
-the egress proxy and agent sessions. Each cloud's is synced by Flux from its own folder:
+A tools cluster runs OpenChoreo's control plane and the SDLC tool with what it needs: its LLM
+gateway, the audit Kafka and sink, the egress proxy and agent sessions. Every cloud's is the same
+layout, synced by Flux; only what the cloud itself differs in is in that cloud's folders.
 
-| Cloud | Stack | Flux syncs | The tool from |
-| --- | --- | --- | --- |
-| AWS | `tofu/live/tools` | `gitops/clusters/tools/aws` | hand-written manifests (`gitops/apps/sdlc-tool`, `llm-gateway`, `audit`, `agent-sessions`) |
-| Google Cloud | `tofu/live/gcp-tools` | `gitops/clusters/tools/gcp` | the chart (agentic-sdlc `deploy/helm/valxel`), as a Flux HelmRelease (`gitops/apps/valxel`) |
-| Azure | `tofu/live/azure-tools` | `gitops/clusters/tools/azure` | the same HelmRelease |
+| Cloud | Stack | Flux syncs |
+| --- | --- | --- |
+| AWS | `tofu/live/tools` | `gitops/clusters/tools/aws` |
+| Google Cloud | `tofu/live/gcp-tools` | `gitops/clusters/tools/gcp` |
+| Azure | `tofu/live/azure-tools` | `gitops/clusters/tools/azure` |
 
-Every cloud shares two things in `gitops/clusters/tools`: the pinned images (`releases.yaml`), so
-one release PR rolls every tools cluster forward, and the registered planes (`planes/`).
-`gitops/clusters/tools/kustomization.yaml` keeps the AWS cluster syncing until `tofu/live/tools` is
-applied with its new folder (`tools/aws`); delete it after that apply.
+Each is `../releases.yaml` (the pinned images, so one release PR rolls every tools cluster forward)
+and `../base` (the layout). AWS adds Langfuse and Grafana (`aws/platform.yaml`), which read AWS's own
+services; Google Cloud and Azure get theirs when those read their clouds' (tracker T-181).
 
-The AWS cluster moves onto the chart in a later change, once the chart's rendering has been compared
-with its manifests: its namespaces, Secrets and the audit Kafka's data differ, so that move is a
-migration of its own.
+## The layout (`gitops/clusters/tools/base/platform.yaml`)
 
-## What a chart-based tools cluster runs
+In order, each step waiting for the one before, so a fresh cluster converges by itself:
 
-`gitops/clusters/tools/base/platform.yaml`, in order, each step waiting for the one before:
+1. `sources`, `gateway-api`: the shared Helm and Git repositories, the Gateway API CRDs.
+2. `controllers` (`gitops/tools-plane/<cloud>/controllers`): the tool's namespace, cert-manager,
+   External Secrets, external-dns and kgateway on the cloud's identities; Agent Sandbox (the cloud
+   makes the sessions' RuntimeClass on Google Cloud and Azure: GKE Sandbox's `gvisor`, AKS Pod
+   Sandboxing's `kata-vm-isolation`); Strimzi, watching the tool's namespace. AWS adds Karpenter,
+   Cilium, Istio and the ClickHouse operator.
+3. `configs` (`gitops/tools-plane/<cloud>/configs`): the secret store `default` and the certificate
+   issuers, as on any cluster of that cloud.
+4. `openchoreo-control-plane` (`gitops/openchoreo/control-plane/<cloud>`): the control plane,
+   Thunder and the gateway at `*.<domain>`, behind the cloud's load balancer; then the resource,
+   provisioner and component types, the registered planes (`../planes`) and the environments.
+5. `valxel` (`gitops/apps/valxel/<cloud>`): the tool from its chart, as a Flux HelmRelease, at
+   `https://sdlc.<domain>` behind OpenChoreo's gateway. Then the release rehearsal's fixed parts and
+   the post-deploy check.
 
-1. `sources`: the shared Helm repositories and the Gateway API's (`gitops/tools-plane/shared`).
-2. `gateway-api`: the Gateway API CRDs.
-3. `controllers` (`gitops/tools-plane/<cloud>/controllers`): the tool's namespace, cert-manager,
-   External Secrets, external-dns and kgateway, each on a cloud identity of its own (below); Agent
-   Sandbox's CRDs (the cloud makes the sessions' RuntimeClass: GKE Sandbox's `gvisor`, AKS Pod
-   Sandboxing's `kata-vm-isolation`); Strimzi, watching the tool's namespace.
-4. `configs` (`gitops/tools-plane/<cloud>/configs`): the secret store `default` and the
-   certificate issuers (the same as a product plane's on that cloud), and the Gateway `tools`, with
-   HTTPS for the tool's domain.
-5. `valxel` (`gitops/apps/valxel/<cloud>`): the chart, at the commit `base/source.yaml` pins, with
-   the images `releases.yaml` pins, and the artifacts on the plane's file share (Filestore, or Azure
-   Files over NFS) through a fixed volume.
+## The chart, as a HelmRelease
 
-A chart change reaches a tools cluster only through a PR here that moves the chart's pin, as an
-image does through `releases.yaml`. CI renders the HelmRelease with the chart it pins
+The chart comes from agentic-sdlc at the commit `gitops/apps/valxel/base/source.yaml` pins: a chart
+change reaches a tools cluster only through a PR here that moves the pin, as an image does through
+`releases.yaml`. CI renders each cloud's HelmRelease with the chart it pins
 (`scripts/render-tools-chart.sh`), so a pin whose chart refuses these values fails before it merges.
 
-## Where the values come from
+Its values come from three places, merged in this order:
 
-- **The plane stack** (OpenTofu), through ConfigMaps in `flux-system` that `tofu/modules/flux`
-  writes. `cluster-vars`: what the manifests substitute (the cluster, domain, identities, file
-  share). `valxel-values`: the chart's values, `values.yaml` from the cloud module's `chart_values`
-  (the cloud, the archive buckets, the GitHub Apps' keys, each service account's identity) and
-  `installation.yaml` from the stack's `chart_values` variable (sign-in, the Apps' ids, the gateway
-  key's hash; the tfvars example lists them). Nothing secret.
-- **The HelmRelease** (`gitops/apps/valxel/base/release.yaml`): what is the same everywhere, and
-  wins: the pinned images, the public URL, the route, the network policy flavour, Strimzi, and
-  where the Secrets come from.
-- **The secret store**: the chart's four Secrets, each made by External Secrets from a JSON secret
-  of the same name in Secret Manager (in the tool's project) or the tool's Key Vault. Put them there
-  before the first sync; the tool's strict mode refuses to start without them.
+1. `valxel-values` `values.yaml`, written by the stack: the cloud, the locked buckets, the GitHub
+   Apps' keys and, on Google Cloud and Azure, each service account's identity (the cloud module's
+   `chart_values`; on AWS, Pod Identity needs no annotations).
+2. `valxel-values` `installation.yaml`: the stack's `chart_values` variable (sign-in, the Apps' ids,
+   the gateway key's hash; the tfvars examples list them). Nothing secret.
+3. The HelmRelease's own (`base/release.yaml`, then `<cloud>/`), which win: the pinned images, the
+   public URL and route, OpenChoreo's endpoints, the network policy flavour (Cilium on AWS,
+   Kubernetes elsewhere), Strimzi, the artifacts' claim (EFS, Filestore, Azure Files), and where the
+   Secrets come from.
 
-| Secret | Keys |
-| --- | --- |
-| `valxel-tool` | `DATABASE_URL` (a login that isn't a superuser), `VALXEL_SESSION_SECRET`, `VALXEL_GITHUB_WEBHOOK_SECRET`, `VALXEL_LLM_GATEWAY_API_KEY`, `VALXEL_GIT_BROKER_KEY`, the sign-in's client secret, and the Apps' OAuth client secrets |
-| `valxel-provisioner` | `DATABASE_URL` |
-| `valxel-llm-gateway` | `ANTHROPIC_API_KEY`, `GATEWAY_DATABASE_URL` |
-| `valxel-audit-database` | `OWNER_URL`, `WRITER_URL`, `WRITER_PASSWORD` |
+## Secrets
+
+Each manifest every cloud shares names a secret as `${secret_prefix}<app>${secret_sep}<name>`,
+which is how that cloud's store spells `valxel/<cluster>/<app>/<name>`:
+
+| Cloud | Spelling | Example |
+| --- | --- | --- |
+| AWS (Secrets Manager) | `valxel/<cluster>/…/…` | `valxel/valxel-platform/sdlc/env` |
+| Google Cloud (Secret Manager) | `valxel__<cluster>__…__…` | `valxel__valxel-tools__sdlc__env` |
+| Azure (Key Vault) | `valxel--<cluster>--…--…` | `valxel--valxel-tools--sdlc--env` |
+
+Put them in the store before the first sync; the tool's strict mode refuses to start without them.
+
+| Secret | The chart's Secret | Keys |
+| --- | --- | --- |
+| `sdlc/env` | `valxel-tool` | `VALXEL_SESSION_SECRET`, `VALXEL_GITHUB_WEBHOOK_SECRET`, `VALXEL_GIT_BROKER_KEY`, the sign-in's client secret, the Apps' OAuth client secrets; elsewhere than AWS also `DATABASE_URL` and `VALXEL_LLM_GATEWAY_API_KEY` |
+| `sdlc/provisioner` | `valxel-provisioner` | `DATABASE_URL` (not on AWS) |
+| `llm-gateway/env` | `valxel-llm-gateway` | `ANTHROPIC_API_KEY`, `SDLC_TOOL_KEY`; elsewhere than AWS also `GATEWAY_DATABASE_URL` |
+| `audit/database` | `valxel-audit-database` | `OWNER_URL`, `WRITER_URL`, `WRITER_PASSWORD` (not on AWS) |
+| `openchoreo/backstage`, `openchoreo/clients`, `openchoreo/thunder-values` | the control plane's | as on AWS today |
+
+On AWS each `DATABASE_URL` is built from RDS's own rotated master secret, so it isn't stored:
+`gitops/apps/valxel/aws` adds those values to the same Secrets (`externalSecrets.items` with `data`
+and `template`), with `audit/db-writer` for the audit writer's password and `langfuse/env` for the
+tool's Langfuse keys.
 
 ## Identities
 
-With `gitops = true` (the tools stacks set it), the cloud module makes one identity per controller
-job, each with only what it needs:
-
-| | Google Cloud | Azure |
-| --- | --- | --- |
-| External Secrets | `<name>-eso`: Secret Accessor on secrets named `valxel-*` only (an IAM condition) | `<name>-external-secrets`: Key Vault Secrets User on the tool's vault (secrets, not keys) |
-| cert-manager and external-dns | `<name>-certs`: DNS Administrator on the project, whose only zone is the tool's | `<name>-certs`: DNS Zone Contributor on the tool's zone |
-
-The chart's own service accounts keep the identities the module already made for them.
+| | AWS (Pod Identity, tofu) | Google Cloud | Azure |
+| --- | --- | --- | --- |
+| The tool (`valxel/valxel`) | Cost Explorer, the inventory role, the delivery App's KMS key, the checkpoint and anchor buckets | its service account (the module's `workloads`) | its managed identity |
+| The provisioner (`valxel/valxel-provisioner`) | the provisioning App's KMS key | the same | the same |
+| The audit sink (`valxel/valxel-audit-sink`) | the audit archive | the same | the same |
+| External Secrets | the cluster's | `<name>-eso`: this cluster's secrets only (`valxel__<name>__*`, an IAM condition) | `<name>-external-secrets`: Key Vault Secrets User on the tool's vault |
+| cert-manager, external-dns | the zone's | `<name>-certs`: DNS Administrator on the project (its only zone is the plane's) | `<name>-certs`: DNS Zone Contributor on the plane's zone |
+| The release rehearsal | `release-rehearsal` | `<name>-rehearsal`: Cloud SQL Admin, the report bucket | `<name>-rehearsal`: a role to restore and delete servers in the plane's resource group, the report container |
 
 ## Applying a tools stack
 
-`tofu/modules/flux` reaches the cluster as the identity applying the stack (Google's access token;
-on Azure, Entra through `kubelogin` from the Azure CLI's sign-in), so the apply's address must be in
-`admin_cidrs`. The first apply is by hand, as before (docs/bootstrap-gcp.md, bootstrap-azure.md);
-then `apply.yml` applies it once that cloud is unlocked.
+The stack reaches the cluster as the identity applying it (AWS and Google Cloud: their tokens;
+Azure: Entra through `kubelogin` from the Azure CLI's sign-in), so the apply's address must be
+allowed to reach the cluster's API. The first apply is by hand (docs/bootstrap.md,
+bootstrap-gcp.md, bootstrap-azure.md); then `apply.yml` applies it once that cloud is unlocked.
 
 Check after the first sync:
 
 ```
-flux get kustomizations                 # sources, gateway-api, controllers, configs, valxel: all Ready
-flux get helmreleases -A                # valxel: Ready
+flux get kustomizations                 # all Ready
+flux get helmreleases -A                # valxel and openchoreo-control-plane: Ready
 kubectl -n valxel get externalsecrets   # all SecretSynced
 kubectl -n valxel logs deploy/valxel-api | grep -i "strict mode"
 ```

@@ -23,4 +23,4 @@ spec:
   rules:
     - from:
         - source:
-            principals: ["cluster.local/ns/grafana/sa/grafana", "cluster.local/ns/valxel-sdlc/sa/valxel-sdlc"]
+            principals: ["cluster.local/ns/grafana/sa/grafana", "cluster.local/ns/valxel/sa/valxel"]

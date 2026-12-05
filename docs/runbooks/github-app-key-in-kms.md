@@ -1,8 +1,9 @@
 # GitHub App key in KMS
 
-The delivery GitHub App's private key acts for the SDLC tool in every product org. It lives in KMS as a
-sign-only key (`alias/valxel-sdlc-github-app`, `tofu/live/tools/main.tf`): the tool asks KMS to sign its
-App JWTs and never holds the key. In live delivery, the tool's strict mode refuses a PEM or key file
+The delivery GitHub App's private key acts for the SDLC tool in every product org; the provisioning
+App's creates repositories. Each lives in KMS as a sign-only key (`alias/valxel-sdlc-github-app` and
+`alias/valxel-sdlc-github-provisioner-app`, `tofu/live/tools/main.tf`): the tool and its provisioner
+ask KMS to sign their App JWTs and never hold the key. Do the steps below for each. In live delivery, the tool's strict mode refuses a PEM or key file
 (`VALXEL_GITHUB_APP_KMS_KEY_ID` must be set, nothing else).
 
 OpenTofu creates the key empty (`origin EXTERNAL`). You import GitHub's PEM into it by hand, so the key
@@ -10,11 +11,11 @@ material never passes through OpenTofu, its state or CI.
 
 ## 1. Create the empty key
 
-Apply `tofu/live/tools` with `github_app_key_imported = false` (the default). The key is in
-`PendingImport`; the tool keeps signing with the PEM it has.
+Apply `tofu/live/tools`. The keys are in `PendingImport`, and the tool can't sign with them yet: its
+strict mode fails the GitHub App check until step 2 is done.
 
 ```sh
-KEY=$(tofu -chdir=tofu/live/tools output -raw github_app_kms_key_arn)
+KEY=$(tofu -chdir=tofu/live/tools output -raw github_app_kms_key_arn)   # or github_provisioner_app_kms_key_arn
 ```
 
 ## 2. Import the key material
@@ -55,24 +56,13 @@ openssl pkey -in app.pem -pubout -outform DER | sha256sum
 
 Then delete the directory (`shred -u *` first, then `rm -r`).
 
-## 3. Switch the tool to KMS
+## 3. Check
 
-Set `github_app_key_imported = true` and apply `tofu/live/tools`. This publishes the
-`github_app_kms_key_id` cluster variable; Flux sets `VALXEL_GITHUB_APP_KMS_KEY_ID` and the tool signs
-through KMS (it prefers KMS when both are set). Check that a delivery step that calls GitHub works.
+The chart already names the keys (`valxel-values`, from the stack), so nothing changes in the cluster:
+restart the tool's pods (`kubectl -n valxel rollout restart deploy`) and check that a delivery step
+that calls GitHub works, and that strict mode passes the GitHub App check.
 
-## 4. Remove the PEM from the platform
-
-In a pull request to this repo:
-
-- remove `VALXEL_GITHUB_APP_PRIVATE_KEY_FILE` from `gitops/apps/sdlc-tool/settings.yaml`;
-- remove the `github-app` volume and mounts from `gitops/apps/sdlc-tool/deployment.yaml`;
-- remove the `sdlc-github-app` ExternalSecret from `gitops/apps/sdlc-tool/secrets.yaml`.
-
-Once merged and reconciled, delete the secret `valxel/<cluster>/sdlc/github-app-key` from Secrets
-Manager. Strict mode now passes the GitHub App check.
-
-## 5. Delete the old keys on GitHub
+## 4. Delete the old keys on GitHub
 
 In the App's settings, delete every private key except the one you imported. Any copy of an old PEM is
 now useless.

@@ -2,7 +2,7 @@
 # in your password manager, and in platform-foundation's TFVARS_GCP_TOOLS secret for the apply job.
 project = "valxel-tools-<suffix>"
 region  = "us-central1"
-domain  = "sdlc.gcp.valxel.dev"
+domain  = "gcp.valxel.dev" # the tool at sdlc.gcp.valxel.dev, OpenChoreo at api., console., thunder.
 admin_cidrs = {
   office = "<office egress range>/32"
 }

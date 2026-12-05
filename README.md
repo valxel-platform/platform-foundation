@@ -48,7 +48,7 @@ gitops/clusters/<cluster>/   what Flux applies there, in order (platform.yaml)
 gitops/infrastructure/       controllers and their configuration, shared by every cluster
 gitops/openchoreo/           the control plane, the planes, environments and the pipeline
 gitops/platform/             Keycloak, Kafka, storage, Crossplane's environment config
-gitops/apps/sdlc-tool/       the SDLC tool
+gitops/apps/valxel/           the SDLC tool, from its Helm chart, on every cloud (docs/tools-clusters.md)
 gitops/apps/agent-observability/   the OTel collector and Langfuse for the tool's agent traces
 gitops/apps/product-telemetry/      products' traces and metrics in each data plane (docs/product-telemetry.md)
 gitops/clusters/product-plane/      a product's own plane on Google Cloud or Azure, from gitops/product-plane/<cloud>

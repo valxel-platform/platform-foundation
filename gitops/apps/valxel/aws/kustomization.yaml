@@ -1,0 +1,79 @@
+# The chart on AWS: Cilium's network policies, Istio's ambient mesh, the artifacts on EFS, the tool's AWS-only settings
+# (Cost Explorer, the inventory role, Langfuse and Grafana beside it), and its databases on RDS, each
+# DATABASE_URL built from RDS's own rotated master secret (${db_<name>_secret}, tofu/modules/database).
+# Sessions use the chart's default RuntimeClass, gvisor, which lands them on Karpenter's gVisor pool.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../base
+  - artifacts.yaml
+patches:
+  - target: { kind: HelmRelease, name: valxel }
+    patch: |
+      - op: replace
+        path: /spec/values/networkPolicy/flavor
+        value: cilium
+      # The tool, its gateway and its sessions in Istio's ambient mesh: mutual TLS, and only the tool's
+      # identity may open a session's runner (docs/agent-sessions.md).
+      - op: add
+        path: /spec/values/mesh
+        value: { istioAmbient: true }
+      - op: add
+        path: /spec/values/tool/otelEndpoint
+        value: http://otel-collector.agent-observability.svc.cluster.local:4318
+      - op: add
+        path: /spec/values/tool/extraSettings/VALXEL_AWS_COST_EXPLORER
+        value: "true"
+      - op: add
+        path: /spec/values/tool/extraSettings/VALXEL_AWS_INVENTORY_ROLE
+        value: valxel-sdlc-inventory
+      - op: add
+        path: /spec/values/tool/extraSettings/VALXEL_LANGFUSE_URL
+        value: http://langfuse-web.langfuse.svc.cluster.local:3000
+      - op: add
+        path: /spec/values/tool/extraSettings/VALXEL_TRACE_URL
+        value: https://langfuse.${domain}/project/valxel/traces/{trace_id}
+      - op: add
+        path: /spec/values/tool/extraSettings/VALXEL_GRAFANA_URL
+        value: https://grafana.${domain}
+      - op: add
+        path: /spec/values/tool/extraSettings/VALXEL_MLFLOW_URL
+        value: "${mlflow_url:=}"
+      - op: replace
+        path: /spec/values/externalSecrets/items
+        value:
+          - secret: valxel-tool
+            key: ${secret_prefix}sdlc${secret_sep}env
+            data:
+              - { secretKey: db_username, remoteRef: { key: "${db_sdlc_secret}", property: username } }
+              - { secretKey: db_password, remoteRef: { key: "${db_sdlc_secret}", property: password } }
+              - { secretKey: langfuse_public, remoteRef: { key: "${secret_prefix}langfuse${secret_sep}env", property: test_public_key } }
+              - { secretKey: langfuse_secret, remoteRef: { key: "${secret_prefix}langfuse${secret_sep}env", property: test_secret_key } }
+              - { secretKey: gateway_key, remoteRef: { key: "${secret_prefix}llm-gateway${secret_sep}env", property: SDLC_TOOL_KEY } }
+            template:
+              DATABASE_URL: "postgresql://{{ .db_username }}:{{ .db_password | urlquery }}@${db_sdlc_host}:5432/valxel_sdlc?sslmode=require"
+              VALXEL_LANGFUSE_PUBLIC_KEY: "{{ .langfuse_public }}"
+              VALXEL_LANGFUSE_SECRET_KEY: "{{ .langfuse_secret }}"
+              VALXEL_LLM_GATEWAY_API_KEY: "{{ .gateway_key }}"
+          - secret: valxel-provisioner
+            data:
+              - { secretKey: db_username, remoteRef: { key: "${db_sdlc_secret}", property: username } }
+              - { secretKey: db_password, remoteRef: { key: "${db_sdlc_secret}", property: password } }
+            template:
+              DATABASE_URL: "postgresql://{{ .db_username }}:{{ .db_password | urlquery }}@${db_sdlc_host}:5432/valxel_sdlc?sslmode=require"
+          - secret: valxel-llm-gateway
+            key: ${secret_prefix}llm-gateway${secret_sep}env
+            data:
+              - { secretKey: db_username, remoteRef: { key: "${db_llm_gateway_secret}", property: username } }
+              - { secretKey: db_password, remoteRef: { key: "${db_llm_gateway_secret}", property: password } }
+            template:
+              GATEWAY_DATABASE_URL: "postgresql://{{ .db_username }}:{{ .db_password | urlquery }}@${db_llm_gateway_host}:5432/llm_gateway?sslmode=require"
+          - secret: valxel-audit-database
+            data:
+              - { secretKey: db_username, remoteRef: { key: "${db_audit_secret}", property: username } }
+              - { secretKey: db_password, remoteRef: { key: "${db_audit_secret}", property: password } }
+              - { secretKey: writer, remoteRef: { key: "${secret_prefix}audit${secret_sep}db-writer", property: password } }
+            template:
+              OWNER_URL: "postgresql://{{ .db_username }}:{{ .db_password | urlquery }}@${db_audit_host}:5432/valxel_audit?sslmode=require"
+              WRITER_URL: "postgresql://audit_writer:{{ .writer | urlquery }}@${db_audit_host}:5432/valxel_audit?sslmode=require"
+              WRITER_PASSWORD: "{{ .writer }}"

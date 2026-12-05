@@ -110,5 +110,14 @@ output "gitops_vars" {
     cert_manager_sa     = google_service_account.gitops["certs"].email
     filestore_ip        = one(google_filestore_instance.artifacts[*].networks[0].ip_addresses[0])
     filestore_share     = one(google_filestore_instance.artifacts[*].file_shares[0].name)
+    # Secret Manager's spelling of valxel/<cluster>/<app>/<name> (no slashes in its names).
+    secret_prefix = "valxel__${one(google_container_cluster.plane[*].name)}__"
+    secret_sep    = "__"
+    # The release rehearsal (gitops.tf): a Cloud SQL clone of the tool's instance.
+    rehearsal_identity       = google_service_account.rehearsal[0].email
+    rehearsal_database_cidr  = "${google_compute_global_address.services.address}/${google_compute_global_address.services.prefix_length}"
+    rehearsal_bucket         = google_storage_bucket.rehearsal[0].name
+    rehearsal_source         = google_sql_database_instance.plane.name
+    rehearsal_instance_class = var.database_tier
   } : null
 }
