@@ -3,6 +3,12 @@ variable "project" {
   type        = string
 }
 
+variable "workspace_project" {
+  description = "gcp-org's workspaces project (its projects output): each customer workspace's own service account lives there (agentic-sdlc ADR 0014)."
+  type        = string
+  default     = ""
+}
+
 variable "region" {
   type    = string
   default = "us-central1"
