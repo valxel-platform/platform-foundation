@@ -30,7 +30,8 @@ are Enterprise features. So each product is an organization named by its id. It 
 source pointed straight at CloudWatch would answer with every product's metrics. Instead each
 plane account has a metrics reader in the `grafana` namespace (generated, one per account and
 region): prom-label-proxy adds `project="<the product's OpenChoreo project>"` to every query and
-series lookup, then a SigV4 signer assumes `valxel-grafana-reader` in that account. The `project`
+series lookup, then a SigV4 signer assumes `valxel/valxel-<workspace>-grafana-reader` in that account
+(the product file's `workspace`; the platform's own products: `valxel`). The `project`
 label is the platform's: the metrics collector copies it from the pod's `openchoreo.dev/project`
 label, so an app can't claim another's. The SDLC tool reads through the same readers, for a product's goals
 (`prometheus: { store: platform }`) and its incident triage, naming the product's project the same
@@ -83,16 +84,22 @@ Later, the SDLC tool writes this file in the pull request that creates the produ
 
 ## What each cloud needs
 
+The same on every cloud: a product's account, project or subscription lets the tools cluster's
+Grafana read its metrics and nothing else, and only when asked. For a customer, that's the connect
+template's optional Grafana input, which the tool fills in when it knows Grafana's identity
+(`VALXEL_GRAFANA_AWS_ROLE_ARN`, `VALXEL_GRAFANA_GCP_SERVICE_ACCOUNT`, `VALXEL_GRAFANA_AZURE_ISSUER` and
+`_SUBJECT`; `gitops/apps/valxel/<cloud>` sets them). For the platform's own AWS accounts it's
+`tofu/modules/account-baseline` (`grafana_role_arn`).
+
 | Cloud | Data source | Grafana's access to a product |
 | --- | --- | --- |
-| AWS | Prometheus, at the plane account's metrics reader, `?project=<project>` | `valxel-grafana-reader` in the plane's account (`tofu/modules/account-baseline`, set `grafana_role_arn`): `cloudwatch:GetMetricData` and `cloudwatch:ListMetrics` only. The readers run as Grafana's Pod Identity role (`tofu/live/tools`), which may assume that role and nothing else |
-| Google Cloud | Prometheus, at Managed Prometheus' query API for the product's project | Grafana's service account gets `roles/monitoring.viewer` on the product's project; the sync puts a fresh token in each data source every run |
-| Azure | Prometheus, at the product's Azure Monitor workspace query endpoint, workload identity | Grafana's managed identity gets Monitoring Data Reader on the product's workspace |
+| AWS | Prometheus, at the plane account's metrics reader, `?project=<project>` | `valxel/valxel-<workspace>-grafana-reader` in the plane's account (the connect stack's `GrafanaPrincipalArn`; account-baseline for the platform's own): `cloudwatch:GetMetricData` and `cloudwatch:ListMetrics` only, trusting only Grafana's Pod Identity role, which may assume such roles and nothing else. No external ID (the signer can't send one): the trust rests on that one principal and the reviewed product file |
+| Google Cloud | Prometheus, at Managed Prometheus' query API for the product's project | `<plane>-grafana` gets Monitoring Viewer on the product's project (the connect template's `valxel_grafana_service_account`); the sync puts a fresh token in each data source every run |
+| Azure | Prometheus, at the product's Azure Monitor workspace query endpoint, workload identity | the connect template's `valxel-grafana` identity in the customer's tenant, trusting only Grafana's service account in the tools cluster (`grafanaIssuer`, `grafanaSubject`), with Monitoring Data Reader; the product file names it (`tenant`, `client_id` on the plane) |
 
 Grafana runs on every tools cluster (`gitops/apps/grafana/<cloud>`), as `<plane>-grafana` on Google
 Cloud and Azure (`tofu/modules/gcp`, `azure`: `gitops.tf`), with its database on the plane's
-PostgreSQL (login `grafana`, password in the store as `grafana/database`). The grants on each
-product's project or workspace come with the product's connection (tracker T-183).
+PostgreSQL (login `grafana`, password in the store as `grafana/database`).
 
 ## Setting it up (once)
 

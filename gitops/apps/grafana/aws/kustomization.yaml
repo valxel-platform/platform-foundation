@@ -1,5 +1,5 @@
 # Grafana on AWS: its database on RDS (the master secret RDS rotates), and products' metrics through
-# each plane account's metrics reader, which its Pod Identity role assumes (valxel-grafana-reader).
+# each plane account's metrics reader, which its Pod Identity role assumes (valxel-<workspace>-grafana-reader).
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:

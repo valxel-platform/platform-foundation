@@ -3,11 +3,12 @@ locals {
   # (VALXEL_AWS_INVENTORY_ROLE, VALXEL_AWS_COST_EXPLORER).
   extra_pod_roles = {
     # Grafana (gitops/apps/grafana): queries each product account's app metrics with PromQL by
-    # assuming valxel-grafana-reader there (tofu/modules/account-baseline). Nothing else.
+    # assuming valxel/valxel-<workspace>-grafana-reader there (the platform's own accounts:
+    # tofu/modules/account-baseline; a customer's: agentic-sdlc's connect stack). Nothing else.
     "grafana" = {
       namespace = "grafana", service_account = "grafana", managed = []
       inline = jsonencode({ Version = "2012-10-17", Statement = [{
-        Effect = "Allow", Action = ["sts:AssumeRole", "sts:TagSession"], Resource = "arn:aws:iam::*:role/valxel-grafana-reader"
+        Effect = "Allow", Action = ["sts:AssumeRole", "sts:TagSession"], Resource = "arn:aws:iam::*:role/valxel/valxel-*-grafana-reader"
       }] })
     }
     "sdlc-tool" = {

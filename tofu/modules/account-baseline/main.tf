@@ -404,7 +404,8 @@ resource "aws_iam_role_policy" "tool_costs" {
 
 resource "aws_iam_role" "grafana_reader" {
   count = var.grafana_role_arn == "" ? 0 : 1
-  name  = "valxel-grafana-reader"
+  name  = "valxel-${var.grafana_workspace}-grafana-reader" # as a customer's connect stack names it
+  path  = "/valxel/"
   assume_role_policy = jsonencode({ Version = "2012-10-17", Statement = [{
     Effect = "Allow", Principal = { AWS = var.grafana_role_arn }, Action = ["sts:AssumeRole", "sts:TagSession"]
   }] })

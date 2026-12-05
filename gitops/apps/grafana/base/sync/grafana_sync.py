@@ -83,8 +83,12 @@ def datasource(product: dict, plane: str, where: dict, cloud: str, token: str = 
                 "jsonData": {"httpMethod": "POST", "httpHeaderName1": "Authorization"},
                 "secureJsonData": {"httpHeaderValue1": f"Bearer {token}"}}
     if cloud == "azure":
+        # In a customer's subscription Grafana signs in as the valxel-grafana identity their connect
+        # template made, which trusts only Grafana's own service account (tenant, client_id).
+        creds = {"authType": "workloadidentity", **({"tenantId": where["tenant"], "clientId": where["client_id"]}
+                                                    if "tenant" in where else {})}
         return {**base, "type": "prometheus", "url": where["query_endpoint"],
-                "jsonData": {"httpMethod": "POST", "azureCredentials": {"authType": "workloadidentity"}}}
+                "jsonData": {"httpMethod": "POST", "azureCredentials": creds}}
     raise ValueError(f"{product['product']}: cloud {cloud!r} isn't aws, gcp or azure")
 
 

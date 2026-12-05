@@ -1,6 +1,6 @@
 # Grafana (OSS) for products' metrics. It reads only this installation's cloud: on AWS, CloudWatch's
 # PromQL API through each plane account's metrics reader, which pins a product's queries to its own
-# project (products.yaml; their Pod Identity role may assume valxel-grafana-reader and nothing else).
+# project (products.yaml; their Pod Identity role may assume *-grafana-reader roles and nothing else).
 # The Valxel SDLC is its only sign-in, opened from a product's Support page: the tool decides who
 # may open which product, and as Viewer or Editor, and its groups claim puts them in that product's
 # organization alone (grafana-sign-in, generated from products/*.json). Its state (users, orgs,

@@ -82,9 +82,15 @@ variable "tool_role_arn" {
 }
 
 variable "grafana_role_arn" {
-  description = "The tools cluster's Grafana role; it may assume valxel-grafana-reader here to query app metrics with PromQL. Empty for none."
+  description = "The tools cluster's Grafana role; it may assume valxel/valxel-<grafana_workspace>-grafana-reader here to query app metrics with PromQL. Empty for none."
   type        = string
   default     = ""
+}
+
+variable "grafana_workspace" {
+  description = "The workspace these accounts' products belong to, which names Grafana's reader role (as agentic-sdlc's connect stack does for a customer's). The platform's own: valxel."
+  type        = string
+  default     = "valxel"
 }
 
 variable "span_retention_days" {
