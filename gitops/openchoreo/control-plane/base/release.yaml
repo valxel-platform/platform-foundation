@@ -67,9 +67,7 @@ spec:
           - cluster-gateway.${domain}
     gateway:
       infrastructure:
-        annotations:
-          service.beta.kubernetes.io/aws-load-balancer-type: nlb
-          service.beta.kubernetes.io/aws-load-balancer-scheme: internet-facing
+        annotations: {}   # the cloud's load balancer (../aws, ../gcp, ../azure)
       tls:
         enabled: true
         hostname: "*.${domain}"

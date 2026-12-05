@@ -9,15 +9,15 @@ reading the code) in a sandbox of its own, not in its own container (agentic-sdl
 | Agent Sandbox v1.0.8 | `gitops/infrastructure/agent-sandbox` | Sandbox, SandboxTemplate, SandboxWarmPool, SandboxClaim; the controller runs with `--extensions` |
 | RuntimeClass `gvisor` | same | Pods that ask for it run under gVisor, on the gvisor nodes only |
 | Node pool `gvisor` | `gitops/infrastructure/configs/nodepools.yaml` | Tainted on-demand nodes that install a pinned gVisor release tarball at boot (`gvisor_release`, checked against `gvisor_sha512` or gVisor's published SHA-512) |
-| Template and warm pool `agent-session` | `gitops/apps/agent-sessions` | The tool's image as `valxel session-runner`: no service account token, read-only root, restricted pod security |
-| Network | same, `sessions-network.yaml` | In: only the tool, on 8081. Out: the package registries and GitHub in `egress.yaml` (a copy of agentic-sdlc's `config/egress.yaml`), the LLM gateway, the trace collector, and DNS for those names only; the DNS and FQDN rules are generated from the list (`scripts/egress-policy.py`, checked in CI). Denied whatever any policy allows: other sandboxes, the API server, the nodes, instance metadata |
+| Template and warm pool `agent-session` | `gitops/apps/valxel` (the chart) | The tool's image as `valxel session-runner`: no service account token, read-only root, restricted pod security |
+| Network | the chart's sessions network policy | In: only the tool, on 8081. Out: the package registries and GitHub in the chart's `sessions.egress` (kept equal to agentic-sdlc's `config/egress.yaml` by the chart's tests), the LLM gateway, the trace collector, and DNS for those names only; on AWS Cilium also limits DNS and FQDNs to those names (`networkPolicy.flavor: cilium`). Denied whatever any policy allows: other sandboxes, the API server, the nodes, instance metadata |
 | RBAC | same, `rbac.yaml` | The tool may create, read and delete sandbox claims there, nothing else |
-| Workload identity | same, `mesh.yaml`; `gitops/apps/llm-gateway/mesh.yaml` | The namespace is in the ambient mesh: each sandbox is `agent-session` (spiffe://cluster.local/ns/valxel-sessions/sa/agent-session, no token mounted). Mutual TLS is required; only the tool's identity (`valxel-sdlc`) may open the runner's port, so the session's spec (a repository token, a gateway session token) crosses the network encrypted to the sandbox it was meant for. The gateway admits only the tool and `agent-session` |
+| Workload identity | same, `mesh.yaml`; `gitops/apps/valxel` (the chart) | The namespace is in the ambient mesh: each sandbox is `agent-session` (spiffe://cluster.local/ns/valxel-sessions/sa/agent-session, no token mounted). Mutual TLS is required; only the tool's identity (`valxel/valxel`) may open the runner's port, so the session's spec (a repository token, a gateway session token) crosses the network encrypted to the sandbox it was meant for. The gateway admits only the tool and `agent-session` |
 
 ## Turning it on
 
 The tool keeps running sessions in its own container (`VALXEL_SESSION_EXECUTOR=local` in
-`gitops/apps/sdlc-tool`) until this has been checked on the cluster:
+`gitops/apps/valxel` (the chart)) until this has been checked on the cluster:
 
 1. `kubectl -n agent-sandbox-system rollout status deploy/agent-sandbox-controller`
 2. A gvisor node joins when the warm pool asks for one: `kubectl get nodes -l valxel.io/runtime=gvisor`.
@@ -40,7 +40,7 @@ The tool keeps running sessions in its own container (`VALXEL_SESSION_EXECUTOR=l
    other pod in the mesh it's refused (RBAC: access denied in ztunnel's log). If a sandbox shows
    protocol TCP, or the tool can't reach it, take the `istio.io/dataplane-mode` label off the
    namespace (sessions then work as before, on Cilium's rules alone) and record why.
-5. Set `VALXEL_SESSION_EXECUTOR=kubernetes` in `gitops/apps/sdlc-tool/deployment.yaml`, run a feature
+5. Set `VALXEL_SESSION_EXECUTOR=kubernetes` in `gitops/apps/valxel` (the chart), run a feature
    through build, and watch one session's claim come and go:
    `kubectl -n valxel-sessions get sandboxclaims -w`.
 

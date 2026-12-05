@@ -1,7 +1,6 @@
-# The tools plane's store named `default` (the tool's Key Vault, as External Secrets' identity) and its
-# certificate issuers are the same as a product plane's on this cloud; the Gateway is the tools plane's own.
+# The tools cluster's secret store named `default` (the tool's Key Vault, as External Secrets' identity)
+# and its certificate issuers: the same as a product plane's on this cloud.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
   - ../../../product-plane/azure/configs
-  - gateway.yaml

@@ -10,16 +10,16 @@ apiVersion: batch/v1
 kind: Job
 metadata:
   name: post-deploy
-  namespace: valxel-sdlc
+  namespace: valxel
 spec:
   backoffLimit: 0
   activeDeadlineSeconds: 2400   # the 15-minute window, and the tool's start
   template:
     metadata:
       labels:
-        app: valxel-sdlc-post-deploy
+        app: valxel-post-deploy
     spec:
-      serviceAccountName: valxel-sdlc
+      serviceAccountName: valxel        # the chart's tool
       restartPolicy: Never
       securityContext:
         runAsNonRoot: true
@@ -34,7 +34,7 @@ spec:
           command: ["valxel", "post-deploy"]
           envFrom:
             - configMapRef:
-                name: sdlc-settings
+                name: valxel-settings     # the chart's settings
           env:
             - name: VALXEL_PROCESS
               value: post-deploy
@@ -43,9 +43,6 @@ spec:
           volumeMounts:
             - name: secrets
               mountPath: /var/run/valxel-secrets
-              readOnly: true
-            - name: github-app
-              mountPath: /var/run/github-app
               readOnly: true
             - name: artifacts
               mountPath: /app/.artifacts
@@ -65,17 +62,7 @@ spec:
             defaultMode: 0440
             sources:
               - secret:
-                  name: sdlc-env
-              - secret:
-                  name: sdlc-langfuse
-              - secret:
-                  name: sdlc-database
-              - secret:
-                  name: sdlc-llm-gateway
-                  optional: true
-        - name: github-app
-          secret:
-            secretName: sdlc-github-app
+                  name: valxel-tool
         - name: artifacts
           persistentVolumeClaim:
-            claimName: sdlc-artifacts
+            claimName: valxel-artifacts

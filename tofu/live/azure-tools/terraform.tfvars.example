@@ -2,7 +2,7 @@
 # your password manager, and in platform-foundation's TFVARS_AZURE_TOOLS secret for the apply job.
 subscription          = "<tools subscription id>"
 location              = "eastus2"
-domain                = "sdlc.azure.valxel.dev"
+domain                = "azure.valxel.dev" # the tool at sdlc.azure.valxel.dev, OpenChoreo at api., console., thunder.
 admin_cidrs           = { office = "<office egress range>/32" }
 admin_group_object_id = "<Entra group that administers production>"
 # backend.hcl (and the BACKEND_HCL_AZURE_TOOLS secret):

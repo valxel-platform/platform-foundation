@@ -99,8 +99,8 @@ variable "cluster_vars" {
   default = {}
 }
 
-variable "github_app_key_imported" {
-  description = "Set once the GitHub App's key material is imported into its KMS key (docs/runbooks/github-app-key-in-kms.md)."
-  type        = bool
-  default     = false
+variable "chart_values" {
+  description = "The chart's values this installation sets on top of the stack's (gitops/apps/valxel): sign-in (auth.*), the GitHub Apps' ids and slugs, gateway.toolKeySha256... Nothing secret: the chart's Secrets come from Secrets Manager (docs/tools-clusters.md)."
+  type        = any
+  default     = {}
 }

@@ -1,0 +1,32 @@
+# The tool's artifacts (feature documents, transcripts, attachments) on the cluster's shared EFS file
+# system (tofu/modules/cluster, shared_files), one access point under /sdlc, mounted read-write by every
+# API and worker pod. Retain: deleting the claim never deletes the files.
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: efs-shared
+provisioner: efs.csi.aws.com
+reclaimPolicy: Retain
+volumeBindingMode: Immediate
+mountOptions:
+  - tls
+  - iam
+parameters:
+  provisioningMode: efs-ap
+  fileSystemId: ${shared_files_id}
+  directoryPerms: "700"
+  uid: "10001"
+  gid: "10001"
+  basePath: /sdlc
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: valxel-artifacts
+  namespace: valxel
+spec:
+  accessModes: ["ReadWriteMany"]
+  storageClassName: efs-shared
+  resources:
+    requests:
+      storage: 100Gi     # EFS has no size: this is only what Kubernetes asks for

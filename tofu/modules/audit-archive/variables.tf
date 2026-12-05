@@ -9,7 +9,7 @@ variable "kms_key_arn" {
 }
 
 variable "retention_days" {
-  description = "Days each file is locked; the sink's AUDIT_SINK_ARCHIVE_RETENTION_DAYS (gitops/apps/audit) must match."
+  description = "Days each file is locked; the sink's AUDIT_SINK_ARCHIVE_RETENTION_DAYS (the chart's audit sink, gitops/apps/valxel) must match."
   type        = number
   default     = 2190
 }

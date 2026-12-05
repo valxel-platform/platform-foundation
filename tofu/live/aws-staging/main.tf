@@ -96,7 +96,7 @@ module "env" {
   tool_signals_url      = var.tool_signals_url
   tool_role_arn         = var.tool_role_arn
   grafana_role_arn      = var.grafana_role_arn
-  # The SDLC tool's artifacts, shared by its API and worker pods (gitops/apps/sdlc-tool).
+  # The SDLC tool's artifacts, shared by its API and worker pods (the chart, gitops/apps/valxel).
   shared_files = true
   # No release rehearsal here: it rehearses against production's database (tofu/live/tools).
   extra_pod_roles = merge(local.extra_pod_roles, module.trace_store.pod_roles, module.audit_archive.pod_roles)
@@ -134,7 +134,7 @@ module "trace_store" {
   structure_days = 7
 }
 
-# The archive of the platform's audit records (ss-audit-sink, gitops/apps/audit).
+# The archive of the platform's audit records (ss-audit-sink, the chart's audit sink, gitops/apps/valxel).
 module "audit_archive" {
   source         = "../../modules/audit-archive"
   name           = "valxel-staging"

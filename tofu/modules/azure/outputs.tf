@@ -143,5 +143,13 @@ output "gitops_vars" {
     files_account              = one(azurerm_storage_account.files[*].name)
     files_share                = one(azurerm_storage_share.artifacts[*].name)
     files_resource_group       = azurerm_resource_group.plane.name
+    # Key Vault's spelling of valxel/<cluster>/<app>/<name> (letters, digits and dashes only).
+    secret_prefix = "valxel--${one(azurerm_kubernetes_cluster.plane[*].name)}--"
+    secret_sep    = "--"
+    # The release rehearsal (gitops.tf): a point-in-time restore of the tool's server.
+    rehearsal_identity       = azurerm_user_assigned_identity.rehearsal[0].client_id
+    rehearsal_bucket         = "${local.blob}/rehearsals"
+    rehearsal_source         = azurerm_postgresql_flexible_server.plane.name
+    rehearsal_instance_class = var.database_sku
   } : null
 }

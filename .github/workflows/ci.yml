@@ -94,8 +94,6 @@ jobs:
         run: python3 scripts/check-releases.py
       - name: The release rehearsal's script
         run: python3 scripts/test-rehearsal.py
-      - name: Agent sessions' network policy matches egress.yaml
-        run: python3 scripts/egress-policy.py --check
       - name: Langfuse's retention job works
         run: python3 scripts/test-langfuse-retention.py
       - name: MLflow's jobs work

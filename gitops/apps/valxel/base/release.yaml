@@ -1,12 +1,13 @@
-# The SDLC tool from its chart (agentic-sdlc deploy/helm/valxel; docs/tools-clusters.md): the API,
-# workers and provisioner, the LLM gateway, the audit Kafka (Strimzi) and sink, the egress proxy and
-# agent sessions, in the valxel namespace.
+# The SDLC tool from its chart (agentic-sdlc deploy/helm/valxel; docs/tools-clusters.md), on every
+# cloud: the API, workers and provisioner, the LLM gateway, the audit Kafka (Strimzi) and sink, the
+# egress proxy and agent sessions, in the valxel namespace, behind OpenChoreo's gateway.
 #
 # Values come from two places. valxel-values (flux-system) is what the plane stack knows: the cloud,
 # the archive buckets, the GitHub Apps' keys, each service account's identity, sign-in, and anything
 # the installation sets (tofu/modules/flux, from the cloud module's chart_values and the stack's
-# chart_values). The values below are the same for every chart-based tools cluster, and win: the
-# images releases.yaml pins, where people reach it, and where its secrets come from.
+# chart_values). The values below are the same for every tools cluster, and win: the images
+# releases.yaml pins, where people reach it, and where its secrets come from. ../<cloud> adds that
+# cloud's own.
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:
@@ -49,28 +50,36 @@ spec:
     auditSink:
       image:
         ref: ${audit_sink_image}
-    publicUrl: https://${domain}
+    publicUrl: https://sdlc.${domain}
     route:
       gatewayApi:
         enabled: true
         parentRefs:
-          - { name: tools, namespace: kgateway-system, sectionName: https }   # gitops/tools-plane/<cloud>/configs
-    # GKE and AKS enforce Kubernetes NetworkPolicy, not Cilium's: sessions reach only the egress proxy
-    # and the gateway, and the proxy enforces the allowlist (docs/gcp-egress.md).
+          - { name: gateway-default, namespace: openchoreo-control-plane, sectionName: https }   # OpenChoreo's gateway
+    tool:
+      openchoreo:
+        tokenUrl: https://thunder.${domain}/oauth2/token
+        consoleUrl: https://console.${domain}
+      configRepo: valxel-platform/sdlc-config
+      releaseRepo: valxel-platform/platform-foundation   # main's images, proposed to releases.yaml
+      extraSettings:
+        VALXEL_EVAL_APPROVERS: valxel-platform/platform
+    # GKE and AKS enforce Kubernetes NetworkPolicy; EKS runs Cilium (../aws). Either way sessions
+    # reach only the egress proxy and the gateway, and the proxy enforces the allowlist.
     networkPolicy:
       flavor: kubernetes
     kafka:
       mode: strimzi
-    # The chart's Secrets, each from a JSON secret of the same name in the plane's store (Secret Manager
-    # or Key Vault; External Secrets reads valxel-* only). docs/tools-clusters.md lists their keys.
+    # The chart's Secrets, each from a JSON secret in the cluster's store, named as that store spells
+    # valxel/<cluster>/<app>/<name> (${secret_prefix}, ${secret_sep}). docs/tools-clusters.md lists their keys.
     externalSecrets:
       enabled: true
       storeRef: { kind: ClusterSecretStore, name: default }
       items:
-        - { secret: valxel-tool, key: valxel-tool }
-        - { secret: valxel-provisioner, key: valxel-provisioner }
-        - { secret: valxel-llm-gateway, key: valxel-llm-gateway }
-        - { secret: valxel-audit-database, key: valxel-audit-database }
+        - { secret: valxel-tool, key: "${secret_prefix}sdlc${secret_sep}env" }
+        - { secret: valxel-provisioner, key: "${secret_prefix}sdlc${secret_sep}provisioner" }
+        - { secret: valxel-llm-gateway, key: "${secret_prefix}llm-gateway${secret_sep}env" }
+        - { secret: valxel-audit-database, key: "${secret_prefix}audit${secret_sep}database" }
     # The plane's shared file share, through the claim in artifacts.yaml.
     artifacts:
       existingClaim: valxel-artifacts

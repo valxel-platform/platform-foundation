@@ -11,7 +11,7 @@ llm-gateway ──SCRAM/TLS──> Kafka `audit` (namespace kafka), topic audit.
                                                                                └─> S3 valxel-platform-audit-<account>: Object Lock
 ```
 
-- **Kafka** (`gitops/apps/audit/kafka.yaml`): three KRaft nodes run by Strimzi. The gateway refuses a
+- **Kafka** (`gitops/apps/valxel` (the chart)): three KRaft nodes run by Strimzi. The gateway refuses a
   request whose record Kafka doesn't acknowledge, so one node can go without stopping the agents.
   The gateway may only write `audit.v1`; the sink may only read it in its own consumer groups.
   Records stay seven days, the longest either of the sink's destinations may be down.

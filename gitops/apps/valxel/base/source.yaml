@@ -10,8 +10,8 @@ spec:
   interval: 30m
   url: https://github.com/valxel-platform/agentic-sdlc
   ref:
-    # agentic-sdlc main at #323 (image.ref), 2026-12-04.
-    commit: e7d8844225e26025927bce0d95ade941de599805
+    # agentic-sdlc main at #325 (secrets built from single values), 2026-12-05.
+    commit: dc792b95b9159b820dd3672cd523a0a2b0f6e9bc
   ignore: |
     /**
     !/deploy/

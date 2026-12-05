@@ -14,7 +14,7 @@ variable "name" {
 }
 
 variable "domain" {
-  description = "The tool's DNS name, e.g. sdlc.staging.valxel.dev. A public zone is made for it."
+  description = "The plane's DNS zone; a public zone is made for it. A staging plane's tool is at its apex (e.g. sdlc.staging-gcp.valxel.dev); a tools plane's at sdlc.<domain>, beside OpenChoreo's api., console. and thunder. (e.g. gcp.valxel.dev)."
   type        = string
 }
 

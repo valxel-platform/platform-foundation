@@ -1,13 +1,13 @@
 # When Flux runs this plane (var.gitops; docs/tools-clusters.md): the controllers it installs act as
 # Google service accounts of their own, through Workload Identity, each with only what it needs.
 #
-#   eso    External Secrets: reads Secret Manager secrets named valxel-* (the chart's Secrets), no others
+#   eso    External Secrets: reads this cluster's Secret Manager secrets (valxel__<cluster>__*), no others
 #   certs  cert-manager (DNS-01 proofs) and external-dns (the tool's records): DNS Administrator on the
 #          project, whose only zone is the tool's (dns.tf); both list zones, which a zone-level grant
 #          doesn't allow
 locals {
   gitops_accounts = var.gitops ? {
-    eso   = { about = "External Secrets: Secret Manager's valxel-* secrets", ksas = ["external-secrets/external-secrets"] }
+    eso   = { about = "External Secrets: this cluster's Secret Manager secrets", ksas = ["external-secrets/external-secrets"] }
     certs = { about = "cert-manager and external-dns: the tool's DNS zone", ksas = ["cert-manager/cert-manager", "external-dns/external-dns"] }
   } : {}
   gitops_bindings = var.mode == "down" ? {} : merge([
@@ -36,9 +36,9 @@ resource "google_project_iam_member" "eso_secrets" {
   role    = "roles/secretmanager.secretAccessor"
   member  = "serviceAccount:${google_service_account.gitops["eso"].email}"
   condition {
-    title       = "valxel-secrets-only"
-    description = "Only the chart's secrets (valxel-*), not the rest of the project's."
-    expression  = "resource.name.startsWith(\"projects/${data.google_project.this.number}/secrets/valxel-\")"
+    title       = "this-clusters-secrets-only"
+    description = "Only this cluster's secrets (valxel__<cluster>__*), not the rest of the project's."
+    expression  = "resource.name.startsWith(\"projects/${data.google_project.this.number}/secrets/valxel__${var.name}__\")"
   }
 }
 
@@ -47,4 +47,54 @@ resource "google_project_iam_member" "certs_dns" {
   project = var.project
   role    = "roles/dns.admin"
   member  = "serviceAccount:${google_service_account.gitops["certs"].email}"
+}
+
+# The release rehearsal (gitops/apps/release-rehearsal, docs/runbooks/upgrades.md): each proposed
+# release run against a Cloud SQL clone of the tool's database. Its pods act as <name>-rehearsal:
+# Cloud SQL Admin on the project (clone, set the copy's password, delete it; the project holds only
+# this plane) and object creator on the report bucket.
+resource "google_storage_bucket" "rehearsal" {
+  count                       = var.gitops ? 1 : 0
+  project                     = var.project
+  name                        = "${var.name}-rehearsals-${data.google_project.this.number}"
+  location                    = var.region
+  uniform_bucket_level_access = true
+  public_access_prevention    = "enforced"
+  labels                      = local.labels
+  encryption {
+    default_kms_key_name = google_kms_crypto_key.keys["storage"].id
+  }
+  lifecycle_rule {
+    condition { age = 90 }
+    action { type = "Delete" }
+  }
+}
+
+resource "google_service_account" "rehearsal" {
+  count        = var.gitops ? 1 : 0
+  project      = var.project
+  account_id   = "${var.name}-rehearsal"
+  display_name = "${var.name}: the release rehearsal"
+}
+
+resource "google_service_account_iam_member" "rehearsal_workload_identity" {
+  count              = var.gitops && var.mode != "down" ? 1 : 0
+  service_account_id = google_service_account.rehearsal[0].name
+  role               = "roles/iam.workloadIdentityUser"
+  member             = "serviceAccount:${var.project}.svc.id.goog[valxel-rehearsal/release-rehearsal]"
+  depends_on         = [google_container_cluster.plane]
+}
+
+resource "google_project_iam_member" "rehearsal_sql" {
+  count   = var.gitops ? 1 : 0
+  project = var.project
+  role    = "roles/cloudsql.admin"
+  member  = "serviceAccount:${google_service_account.rehearsal[0].email}"
+}
+
+resource "google_storage_bucket_iam_member" "rehearsal_reports" {
+  count  = var.gitops ? 1 : 0
+  bucket = google_storage_bucket.rehearsal[0].name
+  role   = "roles/storage.objectCreator"
+  member = "serviceAccount:${google_service_account.rehearsal[0].email}"
 }

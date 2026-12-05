@@ -1,0 +1,13 @@
+# OpenChoreo's control plane on Azure: its gateway behind the AKS cluster's public Standard Load
+# Balancer, a LoadBalancer Service's default, with a health probe on the listener's own port.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../base
+patches:
+  - target: { kind: HelmRelease, name: openchoreo-control-plane }
+    patch: |
+      - op: replace
+        path: /spec/values/gateway/infrastructure/annotations
+        value:
+          service.beta.kubernetes.io/azure-load-balancer-health-probe-protocol: tcp

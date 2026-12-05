@@ -1,0 +1,6 @@
+# OpenChoreo's control plane on Google Cloud: its gateway behind GKE's external passthrough load
+# balancer, a LoadBalancer Service's default.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../base

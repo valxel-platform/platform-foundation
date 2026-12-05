@@ -1,0 +1,6 @@
+# The AWS tools cluster's secret store (Secrets Manager), certificate issuers and Karpenter node pools,
+# the same as every AWS cluster's.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../../infrastructure/configs

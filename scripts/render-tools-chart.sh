@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Renders the tool's chart as a Google Cloud or Azure tools cluster's HelmRelease would
+# Renders the tool's chart as each cloud's tools cluster's HelmRelease would
 # (gitops/apps/valxel): the chart at the commit source.yaml pins, the plane's and installation's values
 # (sample-chart-values/<cloud>.yaml stands in for valxel-values), then the HelmRelease's own values
 # with Flux's substitutions (sample-cluster-vars.env, releases.yaml), in Flux's order: valuesFrom first,
 # spec.values last. helm refuses what the chart refuses (strict mode's checks), so this fails if the
 # two don't fit. Needs helm, kustomize, git and python3 with PyYAML (GitHub's runners have them).
 #
-#   scripts/render-tools-chart.sh [gcp|azure ...]   (default: both)
+#   scripts/render-tools-chart.sh [aws|gcp|azure ...]   (default: all three)
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(dirname "$here")
@@ -23,7 +23,7 @@ git -C "$work/chart" checkout -q FETCH_HEAD
 
 status=0
 clouds=("$@")
-[ ${#clouds[@]} -gt 0 ] || clouds=(gcp azure)
+[ ${#clouds[@]} -gt 0 ] || clouds=(aws gcp azure)
 for c in "${clouds[@]}"; do
   kustomize build --load-restrictor LoadRestrictionsNone "$root/gitops/apps/valxel/$c" > "$work/$c.yaml"
   python3 - "$work/$c.yaml" "$here/sample-cluster-vars.env" "$root/gitops/clusters/tools/releases.yaml" \

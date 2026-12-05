@@ -11,8 +11,8 @@ locals {
       }] })
     }
     "sdlc-tool" = {
-      namespace       = "valxel-sdlc"
-      service_account = "valxel-sdlc"
+      namespace       = "valxel" # the chart's tool, API and workers (gitops/apps/valxel)
+      service_account = "valxel"
       managed         = []
       inline = jsonencode({ Version = "2012-10-17", Statement = concat([
         { Effect = "Allow", Action = ["sts:AssumeRole", "sts:TagSession"], Resource = "arn:aws:iam::*:role/valxel-sdlc-inventory" },
@@ -22,11 +22,18 @@ locals {
         ],
         # Write regulated lanes' checkpoint history to its archive, and nothing else there.
         module.checkpoint_archive.tool_statements,
+        # The audit chains' heads, under Object Lock.
+        module.audit_archive.tool_statements,
       ) })
     }
+    # The chart's provisioner: signs the provisioning App's JWTs; the key never leaves KMS.
+    "sdlc-provisioner" = {
+      namespace       = "valxel"
+      service_account = "valxel-provisioner"
+      managed         = []
+      inline = jsonencode({ Version = "2012-10-17", Statement = [
+        { Effect = "Allow", Action = ["kms:Sign", "kms:GetPublicKey"], Resource = aws_kms_external_key.github_provisioner_app.arn },
+      ] })
+    }
   }
-
-  # The tool signs with the KMS key only once its key material is imported: until then it keeps
-  # the PEM it has (docs/runbooks/github-app-key-in-kms.md).
-  github_app_vars = var.github_app_key_imported ? { github_app_kms_key_id = aws_kms_external_key.github_app.arn } : {}
 }
