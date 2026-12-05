@@ -62,6 +62,7 @@ module "plane" {
   deletion_protection = true
   sandbox_max_nodes   = var.sandbox_max_nodes
   gitops              = true
+  workspace_project   = var.workspace_project
 }
 
 # Flux syncs gitops/clusters/tools/gcp: the chart, at the images releases.yaml pins, with the values

@@ -220,7 +220,8 @@ if [ -n "$quota" ]; then
 fi
 
 # A failed create (the billing link) leaves a project marked for replacement; the project is fine.
-for role in security tools nonprod prod; do
+# (workspaces holds only service accounts and needs no billing: agentic-sdlc ADR 0014.)
+for role in security tools nonprod prod workspaces; do
   tofu -chdir="$dir" untaint "module.org.google_project.projects[\"$role\"]" >/dev/null 2>&1 || true
 done
 

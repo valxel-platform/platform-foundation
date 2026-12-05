@@ -73,6 +73,8 @@ output "chart_values" {
       region         = var.region
       project        = var.project
       serviceAccount = google_service_account.workloads["tool"].email
+      # Each workspace's own account lives here (ADR 0014); "" until set.
+      workspaceProject = var.workspace_project
     }
     archives = {
       checkpointBucket   = "gs://${google_storage_bucket.locked["checkpoints"].name}"
