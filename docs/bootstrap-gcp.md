@@ -8,7 +8,7 @@ here is specific to Valxel but the defaults.
 |---|---|
 | management account | the admin project, `valxel-admin-<suffix>`: state and organization API quota |
 | OUs security, platform, nonprod, prod, sandbox | folders `valxel-security`, `-platform`, `-nonprod`, `-prod`; `valxel-sandbox` comes with staging ([gcp-staging.md](gcp-staging.md)) |
-| accounts security, tools, nonprod, prod | projects `valxel-security-<suffix>`, `-tools-`, `-nonprod-`, `-prod-`, each with a budget alert |
+| accounts security, tools, nonprod, prod | projects `valxel-security-<suffix>`, `-tools-`, `-nonprod-`, `-prod-`, each with a budget alert; and `-workspaces-`, which holds only each customer workspace's own service account (agentic-sdlc ADR 0014) and needs no billing. Pass it to `gcp-tools` as `workspace_project` |
 | guardrail SCP | organization policies, below |
 | organization trail to the security account | an organization sink: every project's audit logs to the `org-audit` log bucket in the security project (400 days) |
 | GuardDuty, Security Hub | Security Command Center, Standard tier: turned on in the console (free) |

@@ -3,6 +3,12 @@ variable "project" {
   type        = string
 }
 
+variable "workspace_project" {
+  description = "A project that holds only customer workspaces' service accounts (agentic-sdlc ADR 0014; gcp-org's workspaces project). Empty: connections use the tool's own account, as before."
+  type        = string
+  default     = ""
+}
+
 variable "region" {
   description = "Region for the cluster, the database, the buckets and the keys, e.g. us-central1."
   type        = string

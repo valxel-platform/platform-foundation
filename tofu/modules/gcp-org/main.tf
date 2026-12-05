@@ -33,6 +33,10 @@ locals {
     tools    = "platform"
     nonprod  = "nonprod"
     prod     = "prod"
+    # Each customer workspace's own service account, and nothing else (agentic-sdlc ADR 0014): the
+    # tool may create accounts and make their tokens here, so nothing else may live here. IAM
+    # needs no billing.
+    workspaces = "platform"
   }
   labels = { "valxel-managed-by" = "platform-foundation", "valxel-stack" = "gcp-org" }
 }
