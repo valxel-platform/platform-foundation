@@ -24,6 +24,10 @@ patches:
       - op: add
         path: /spec/values/tool/extraSettings/VALXEL_AWS_INVENTORY_ROLE
         value: valxel-sdlc-inventory
+      # Customers' connect stacks may let this role read their products' metrics (docs/grafana.md).
+      - op: add
+        path: /spec/values/tool/extraSettings/VALXEL_GRAFANA_AWS_ROLE_ARN
+        value: "${grafana_role_arn}"
       - op: add
         path: /spec/values/tool/extraSettings/VALXEL_MLFLOW_URL
         value: "${mlflow_url:=}"

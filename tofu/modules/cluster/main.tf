@@ -361,8 +361,10 @@ resource "kubernetes_config_map_v1" "cluster_vars" {
     data_security_group_id = aws_security_group.data.id
     # How this cloud's secret store spells valxel/<cluster>/<app>/<name>: manifests every cloud
     # shares write ${secret_prefix}<app>${secret_sep}<name> (docs/tools-clusters.md).
-    secret_prefix = "valxel/${module.eks.cluster_name}/"
-    secret_sep    = "/"
+    # The tools cluster's Grafana role, which customers' connect stacks may let read metrics.
+    grafana_role_arn = try(aws_iam_role.pod["grafana"].arn, "")
+    secret_prefix    = "valxel/${module.eks.cluster_name}/"
+    secret_sep       = "/"
   }, var.cluster_vars)
   depends_on = [helm_release.flux]
 }

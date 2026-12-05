@@ -51,7 +51,7 @@ class Generator(unittest.TestCase):
         self.assertEqual(out.count("kind: Deployment"), 2)  # 111.. (both products) and 222..
         self.assertIn("name: metrics-reader-111111111111-us-east-1", out)
         self.assertIn("- -label=project", out)
-        self.assertIn("--role-arn=arn:aws:iam::222222222222:role/valxel-grafana-reader", out)
+        self.assertIn("--role-arn=arn:aws:iam::222222222222:role/valxel/valxel-valxel-grafana-reader", out)
 
     def test_bad_entries_are_refused(self) -> None:
         bad = {"product": "pay", "project": "Not_A_Label", "teams": {}, "planes": {"qa": {"project": "p"}}}

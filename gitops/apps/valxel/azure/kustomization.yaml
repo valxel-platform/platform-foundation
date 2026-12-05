@@ -8,6 +8,13 @@ resources:
 patches:
   - target: { kind: HelmRelease, name: valxel }
     patch: |
+      # Customers' connect templates may let Grafana read their products' metrics (docs/grafana.md).
+      - op: add
+        path: /spec/values/tool/extraSettings/VALXEL_GRAFANA_AZURE_ISSUER
+        value: "${oidc_issuer}"
+      - op: add
+        path: /spec/values/tool/extraSettings/VALXEL_GRAFANA_AZURE_SUBJECT
+        value: system:serviceaccount:grafana:grafana
       - op: add
         path: /spec/values/sessions
         value:

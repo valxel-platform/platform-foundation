@@ -95,7 +95,7 @@ tool's Langfuse keys.
 | The release rehearsal | `release-rehearsal` | `<name>-rehearsal`: Cloud SQL Admin, the report bucket | `<name>-rehearsal`: a role to restore and delete servers in the plane's resource group, the report container |
 | Langfuse (`langfuse/langfuse`) | its bucket (trace-store) | `<name>-langfuse`: its bucket only | none: the in-cluster store |
 | The agent collector (`agent-observability/otel-collector`) | X-Ray, the agent-events log group | `<name>-otel`: Cloud Trace agent, Logs Writer | none: the plane's Application Insights connection string |
-| Grafana (`grafana/grafana`) | `valxel-grafana-reader` in plane accounts | `<name>-grafana`: what each product grants | `<name>-grafana`: what each product grants |
+| Grafana (`grafana/grafana`) | `valxel-<workspace>-grafana-reader` in plane accounts | `<name>-grafana`: what each product grants | `<name>-grafana`: what each product grants |
 
 On Google Cloud and Azure the plane's PostgreSQL also gets `grafana` and `langfuse` databases; make
 their logins (passwords in the store) with the tool's, before the first sync.

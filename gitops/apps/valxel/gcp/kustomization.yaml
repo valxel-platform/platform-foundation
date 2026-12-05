@@ -5,3 +5,10 @@ kind: Kustomization
 resources:
   - ../base
   - artifacts.yaml
+patches:
+  # Customers' connect templates may let Grafana read their products' metrics (docs/grafana.md).
+  - target: { kind: HelmRelease, name: valxel }
+    patch: |
+      - op: add
+        path: /spec/values/tool/extraSettings/VALXEL_GRAFANA_GCP_SERVICE_ACCOUNT
+        value: "${grafana_sa}"

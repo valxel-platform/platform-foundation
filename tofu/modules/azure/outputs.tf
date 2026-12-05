@@ -155,6 +155,7 @@ output "gitops_vars" {
     # send to the plane's Application Insights.
     database_host           = azurerm_postgresql_flexible_server.plane.fqdn
     grafana_client_id       = azurerm_user_assigned_identity.grafana[0].client_id
+    oidc_issuer             = one(azurerm_kubernetes_cluster.plane[*].oidc_issuer_url) # customers' templates trust Grafana through it
     agents_insights_connect = nonsensitive(azurerm_application_insights.agents.connection_string)
   } : null
 }
