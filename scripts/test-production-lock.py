@@ -63,7 +63,7 @@ class Settings(unittest.TestCase):
         self.assertTrue(got and "can't read it" in got[0])
 
     def test_every_workflow_environment_is_checked(self):
-        self.assertTrue({"staging", "tools", "gcp-tools", "azure-tools", "nonprod", "prod"}
+        self.assertTrue({"staging", "aws-tools", "gcp-tools", "azure-tools", "nonprod", "prod"}
                         <= CHECK.workflow_environments())
 
 
