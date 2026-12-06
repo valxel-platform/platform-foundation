@@ -75,6 +75,24 @@ cluster never receives products' telemetry: it reads it, through grants made for
 | Product logs | the cloud's node agent | CloudWatch Logs / Cloud Logging / Log Analytics | the observer only: the platform never reads logs directly |
 | The tool's agent traces | agent sessions, to the tools cluster's collector | Langfuse, whole; a copy without content to the tools account's trace and log stores | people, in Langfuse; evals |
 
+How a product's metrics are collected and viewed, on each cloud:
+
+<details open><summary>AWS</summary>
+
+![AWS: how a product's metrics are collected and viewed](docs/diagrams/metrics-aws.svg)
+
+</details>
+<details><summary>Google Cloud</summary>
+
+![Google Cloud: how a product's metrics are collected and viewed](docs/diagrams/metrics-gcp.svg)
+
+</details>
+<details><summary>Azure</summary>
+
+![Azure: how a product's metrics are collected and viewed](docs/diagrams/metrics-azure.svg)
+
+</details>
+
 Details: [products' telemetry](docs/product-telemetry.md), [Grafana](docs/grafana.md),
 [agent observability](docs/agent-observability.md), [MLflow](docs/mlflow.md),
 [tools clusters](docs/tools-clusters.md), [product data planes](docs/product-data-planes.md).
