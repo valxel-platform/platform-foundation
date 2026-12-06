@@ -8,7 +8,7 @@ resource "azurerm_key_vault" "plane" {
   location                      = var.location
   resource_group_name           = azurerm_resource_group.plane.name
   tenant_id                     = data.azurerm_client_config.current.tenant_id
-  sku_name                      = "premium"
+  sku_name                      = var.hsm_keys ? "premium" : "standard"
   rbac_authorization_enabled    = true
   purge_protection_enabled      = true
   soft_delete_retention_days    = 90
@@ -20,11 +20,15 @@ resource "azurerm_key_vault" "plane" {
   tags = local.tags
 }
 
+# HSM keys only where a regulated product's production data is (var.hsm_keys): Key Vault bills an
+# HSM key of this size every month per key and per version in use; software keys only per request.
+# The name follows the key type, so changing it makes the new key before its users move off the old.
 resource "azurerm_key_vault_key" "keys" {
+  #checkov:skip=CKV_AZURE_112:HSM is var.hsm_keys: on for a PHI or payments product's production plane, software elsewhere to avoid a monthly fee per key and version
   for_each     = toset(["etcd", "product"])
-  name         = each.value
+  name         = var.hsm_keys ? "${each.value}-hsm" : each.value
   key_vault_id = azurerm_key_vault.plane.id
-  key_type     = "RSA-HSM"
+  key_type     = var.hsm_keys ? "RSA-HSM" : "RSA"
   key_size     = 3072
   key_opts     = ["wrapKey", "unwrapKey", "encrypt", "decrypt"]
   # Rotated yearly by the policy below; the first version's own expiry is a backstop.
@@ -38,7 +42,8 @@ resource "azurerm_key_vault_key" "keys" {
   }
   tags = local.tags
   lifecycle {
-    ignore_changes = [expiration_date]
+    ignore_changes        = [expiration_date]
+    create_before_destroy = true
   }
 }
 

@@ -98,6 +98,7 @@ module "plane" {
 
   observer_client_secret      = var.observer_client_secret
   mlflow_signin_client_secret = var.mlflow_signin_client_secret
+  hsm_keys                    = var.hsm_keys
 }
 
 output "plane" {
