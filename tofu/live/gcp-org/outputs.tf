@@ -1,5 +1,5 @@
 output "projects" {
-  description = "Project IDs by role: security, tools, nonprod, prod."
+  description = "Project IDs by role: security, tools."
   value       = module.org.projects
 }
 

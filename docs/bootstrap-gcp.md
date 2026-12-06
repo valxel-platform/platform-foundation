@@ -7,8 +7,8 @@ here is specific to Valxel but the defaults.
 | AWS (tofu/live/aws-org) | Google Cloud (tofu/live/gcp-org) |
 |---|---|
 | management account | the admin project, `valxel-admin-<suffix>`: state and organization API quota |
-| OUs security, platform, nonprod, prod, sandbox | folders `valxel-security`, `-platform`, `-nonprod`, `-prod`; `valxel-sandbox` comes with staging ([gcp-staging.md](gcp-staging.md)) |
-| accounts security, tools, nonprod, prod | projects `valxel-security-<suffix>`, `-tools-`, `-nonprod-`, `-prod-`, each with a budget alert; and `-workspaces-`, which holds only each customer workspace's own service account (agentic-sdlc ADR 0014) and needs no billing. Pass it to `gcp-tools` as `workspace_project` |
+| OUs security, platform, sandbox | folders `valxel-security`, `-platform`; `valxel-sandbox` comes with staging ([gcp-staging.md](gcp-staging.md)) |
+| accounts security, tools | projects `valxel-security-<suffix>`, `-tools-`, each with a budget alert; and `-workspaces-`, which holds only each customer workspace's own service account (agentic-sdlc ADR 0014) and needs no billing. Pass it to `gcp-tools` as `workspace_project` |
 | guardrail SCP | organization policies, below |
 | organization trail to the security account | an organization sink: every project's audit logs to the `org-audit` log bucket in the security project (400 days) |
 | GuardDuty, Security Hub | Security Command Center, Standard tier: turned on in the console (free) |
@@ -18,6 +18,12 @@ The projects start empty. The production tool plane is written, not applied, and
 ([clouds.md](clouds.md), the production lock):
 `tofu/live/gcp-tools`, the staging plane at production sizes (regional cluster, Cloud SQL with a
 standby, deletion protection, always up), with its state in the tools project's own bucket.
+
+
+An earlier version also made `nonprod` and `prod` folders and projects. The organization no longer
+holds them (design D16): `scripts/bootstrap-gcp-org.sh` forgets them, deleting nothing. To
+repurpose one as the sandbox customer's, move it to the sandbox folder and give it to
+`scripts/bootstrap-gcp-sandbox.sh` as `--nonprod` or `--prod`.
 
 ## The production tool, when it's time
 

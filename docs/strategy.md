@@ -57,7 +57,8 @@ already runs for products.
 1. Organization and the security account (`live/aws-org`, `live/aws-security`, then `live/aws-org` again for
    the organization trail).
 2. aws-tools: the control plane and the SDLC tool.
-3. Valxel's workspace: connect the nonprod and prod accounts; the tool builds the workspace's
+3. Valxel's workspace, as a customer (design D16): its own two accounts, made the way the tool's
+   onboarding guide tells any customer and connected to the tool; the tool builds the workspace's
    planes at the first product gate; first product to development, then a first promotion.
 4. PHI and payments products: the workspace's plane meets the strictest data class present (D11),
    before EMR and APX take real data. MSK for production Kafka when the first production product needs it.

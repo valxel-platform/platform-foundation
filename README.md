@@ -20,13 +20,12 @@ Organization (management account: billing, Organizations, SCPs; nothing runs her
 ├── security   org CloudTrail (object-locked), GuardDuty and Security Hub for every account
 ├── tools      EKS valxel-platform: OpenChoreo control plane + Thunder, the SDLC tool (2 replicas, RDS),
 │              its agents' traces (OTel collector, Langfuse), Grafana for products' metrics
-├── nonprod    EKS valxel-nonprod: data, workflow and observability planes; dev and staging;
-│              Keycloak (RDS), Kafka (Strimzi), catalog-provisioned resources
-└── prod       EKS valxel-prod: data and observability planes; production; Keycloak (RDS, Multi-AZ)
-               (prod-phi and prod-payments join before EMR and APX go live)
+└── sandbox    staging (the tool, up for a release run) and a stand-in customer's two accounts
 ```
 
-The planes in nonprod and prod dial the control plane in tools (OpenChoreo's cluster gateway,
+Products, Valxel's own included, run in their workspace's own accounts: the SDLC tool builds a
+workspace's non-production and production clusters there (design D16, docs/product-data-planes.md).
+Their planes dial the control plane in tools (OpenChoreo's cluster gateway,
 mTLS); nothing reaches into a workload account from outside. The SDLC tool runs in its own
 account and cluster so that a broken product cluster never takes down the thing that repairs it.
 

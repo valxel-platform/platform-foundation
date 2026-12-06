@@ -11,15 +11,15 @@ makes what, on each cloud, and how production stays locked until it's meant to r
 | **Staging** | The tool, where a release proves itself; up only for a release run | `tofu/live/aws-staging` | `tofu/live/gcp-staging` | `tofu/live/azure-staging` |
 | **Sandbox** | A stand-in customer (non-production and production accounts); GitHub's trust; the nightly checks | `tofu/live/aws-sandbox` | `tofu/live/gcp-sandbox` | `tofu/live/azure-sandbox` |
 | **Production tool** | The SDLC tool customers use; **locked**. Flux syncs `gitops/clusters/tools/<cloud>` ([tools-clusters.md](tools-clusters.md)) | `tofu/live/aws-tools` | `tofu/live/gcp-tools` | `tofu/live/azure-tools` |
-| **Workspaces' planes** | A workspace's non-production and production clusters, built by the SDLC tool at the product gate in the account the workspace connected (Valxel's own: the nonprod and prod accounts) | `tofu/stacks/product-plane-aws` | `tofu/stacks/product-plane-gcp` | `tofu/stacks/product-plane-azure` |
+| **Workspaces' planes** | A workspace's non-production and production clusters, built by the SDLC tool at the product gate in the account the workspace connected (Valxel's own products: a workspace like any customer's, in its own accounts) | `tofu/stacks/product-plane-aws` | `tofu/stacks/product-plane-gcp` | `tofu/stacks/product-plane-azure` |
 
-Each cloud's accounts, by place in its hierarchy:
+Each cloud's accounts, by place in its hierarchy. Nothing else (design D16): products, Valxel's
+own included, run in their workspace's own accounts, connected to the tool like any customer's.
 
 | | AWS (OU) | Google Cloud (folder) | Azure (management group) |
 |---|---|---|---|
 | security | security account | `valxel-security-*` | `valxel-security` |
 | platform | tools account | `valxel-tools-*` | `valxel-tools` |
-| nonprod, prod | nonprod, prod accounts | `valxel-nonprod-*`, `valxel-prod-*` | `valxel-nonprod`, `valxel-prod` |
 | sandbox | staging, sandbox-nonprod, sandbox-prod | `valxel-staging-*`, `valxel-sandbox-{nonprod,prod}-*` | `valxel-staging`, `valxel-sandbox-{nonprod,prod}` |
 
 ## One-command setup, per cloud

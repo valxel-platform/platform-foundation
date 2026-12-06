@@ -1,9 +1,11 @@
 # Valxel's Google Cloud organization, the counterpart of tofu/modules/org on AWS (docs/bootstrap-gcp.md):
 #
-#   folders    security, platform, nonprod, prod (the sandbox folder already exists, made with
-#              staging: docs/gcp-staging.md)
-#   projects   security (the organization's audit logs), tools (the production SDLC tool), nonprod
-#              and prod (Valxel's own products), each on the billing account with a budget alert
+#   folders    security, platform (the sandbox folder already exists, made with staging:
+#              docs/gcp-staging.md)
+#   projects   security (the organization's audit logs) and tools (the production SDLC tool), each
+#              on the billing account with a budget alert, and workspaces (customers' service
+#              accounts). Nothing else (design D16): products, Valxel's own included, run in their
+#              workspace's own projects, connected to the tool like any customer's
 #   guardrails organization policies on the whole organization, the counterpart of the AWS
 #              guardrail SCP; none of them changes what already runs
 #   audit      an organization sink sending every project's audit logs (admin activity, system
@@ -24,15 +26,11 @@ locals {
   folders = {
     security = "The organization's audit logs; no workloads"
     platform = "Valxel's own platform: the production SDLC tool"
-    nonprod  = "Valxel's own products, development and test"
-    prod     = "Valxel's own products, production"
   }
   # Each project, in its folder.
   projects = {
     security = "security"
     tools    = "platform"
-    nonprod  = "nonprod"
-    prod     = "prod"
     # Each customer workspace's own service account, and nothing else (agentic-sdlc ADR 0014): the
     # tool may create accounts and make their tokens here, so nothing else may live here. IAM
     # needs no billing.

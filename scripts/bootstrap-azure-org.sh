@@ -7,7 +7,7 @@
 # it keeps what exists, and the apply shows its plan and asks first.
 #
 #   1. checks the tools and your sign-ins (az, gh)
-#   2. finds the four subscriptions by name (or makes them, with --billing-scope), and staging's
+#   2. finds the security and tools subscriptions by name (or makes them, with --billing-scope), and staging's
 #      and the sandbox customer's if they exist
 #   3. registers the resource providers the stack uses, in each
 #   4. a storage account for OpenTofu's state (Entra ID only), in the security subscription
@@ -21,7 +21,7 @@
 #
 # Options:
 #   --budget-email E   who the budget alerts go to (required)
-#   --name N           names: <N>-security, <N>-tools, <N>-nonprod, <N>-prod (default valxel)
+#   --name N           names: <N>-security, <N>-tools (default valxel)
 #   --billing-scope S  make missing subscriptions under this Microsoft Customer Agreement invoice
 #                      section; without it, make them in the portal first (Subscriptions, + Add)
 #   --location L       default eastus2
@@ -68,8 +68,8 @@ say "signed in to tenant $(az account show --query tenantId -o tsv) as $(az ad s
 # ---------------------------------------------------------------- 2. subscriptions
 step "2. Subscriptions"
 find_sub() { az account list --all --query "[?name=='$1' && state=='Enabled'].id | [0]" -o tsv; }
-sub_security="" sub_tools="" sub_nonprod="" sub_prod=""
-for role in security tools nonprod prod; do
+sub_security="" sub_tools=""
+for role in security tools; do
   display="$name-$role"
   id=$(find_sub "$display")
   if [ -z "$id" ] && [ -n "$billing_scope" ]; then
@@ -80,7 +80,7 @@ for role in security tools nonprod prod; do
     id=$(az account alias show --name "$display" --query properties.subscriptionId -o tsv)
   fi
   [ -n "$id" ] || stop "no enabled subscription named $display: make it in the portal (Subscriptions, + Add), or give --billing-scope"
-  case "$role" in security) sub_security=$id ;; tools) sub_tools=$id ;; nonprod) sub_nonprod=$id ;; prod) sub_prod=$id ;; esac
+  case "$role" in security) sub_security=$id ;; tools) sub_tools=$id ;; esac
   say "$display: $id"
 done
 sandbox=""
@@ -89,11 +89,17 @@ for role in staging sandbox-nonprod sandbox-prod; do
   [ -z "$id" ] || { sandbox="$sandbox \"$id\","; say "$name-$role: $id (into $name-sandbox)"; }
 done
 [ -n "$sandbox" ] || say "no staging or sandbox subscriptions yet: run this again after scripts/bootstrap-azure-sandbox.sh"
+# The organization holds only the tool's subscriptions (design D16). An earlier version's nonprod
+# and prod are left as they are; to repurpose one as the sandbox customer's, rename it.
+for role in nonprod prod; do
+  id=$(find_sub "$name-$role")
+  [ -z "$id" ] || say "$name-$role ($id) is no longer the organization's: to make it the sandbox customer's, az account subscription rename --id $id --name $name-sandbox-$role, then run this again"
+done
 
 # ---------------------------------------------------------------- 3. resource providers
 step "3. Resource providers"
 providers="Microsoft.Insights Microsoft.OperationalInsights Microsoft.Consumption Microsoft.Management Microsoft.PolicyInsights Microsoft.ManagedIdentity Microsoft.Storage"
-all_subs="$sub_security $sub_tools $sub_nonprod $sub_prod $(printf '%s' "$sandbox" | tr -d '",')"
+all_subs="$sub_security $sub_tools $(printf '%s' "$sandbox" | tr -d '",')"
 for s in $all_subs; do
   for rp in $providers; do az provider register --namespace "$rp" --subscription "$s" >/dev/null; done
 done
@@ -139,8 +145,6 @@ cat >"$dir/terraform.tfvars" <<EOF
 subscriptions = {
   security = "$sub_security"
   tools    = "$sub_tools"
-  nonprod  = "$sub_nonprod"
-  prod     = "$sub_prod"
 }
 sandbox_subscriptions = [${sandbox%,} ]
 location              = "$location"
@@ -150,7 +154,7 @@ github_owner_id       = "$(gh api "orgs/$org" --jq .id)"
 repository_ids = {
   platform-foundation = "$(gh api "repos/$org/platform-foundation" --jq .id)"
 }
-# monthly_budgets_usd = { security = 20, tools = 400, nonprod = 50, prod = 50 }
+# monthly_budgets_usd = { security = 20, tools = 400 }
 EOF
 umask 022
 say "wrote tofu/live/azure-org/terraform.tfvars and backend.hcl"
@@ -164,7 +168,30 @@ if az account management-group show --name "$name-sandbox" >/dev/null 2>&1 &&
     "/providers/Microsoft.Management/managementGroups/$name-sandbox" >/dev/null
   say "adopted the existing $name-sandbox (it moves under $name)"
 fi
-# Subscriptions scripts/bootstrap-azure-sandbox.sh already put in it.
+# What the organization no longer holds (design D16): an earlier version's nonprod and prod groups,
+# their subscriptions' places, activity log exports and budgets. Out of the state, as they are in
+# Azure: nothing is deleted.
+for key in 'azurerm_management_group.groups["nonprod"]' 'azurerm_management_group.groups["prod"]' \
+  'azurerm_management_group_subscription_association.placement["nonprod"]' \
+  'azurerm_management_group_subscription_association.placement["prod"]' \
+  'azurerm_monitor_diagnostic_setting.activity["nonprod"]' 'azurerm_monitor_diagnostic_setting.activity["prod"]' \
+  'azurerm_consumption_budget_subscription.budgets["nonprod"]' 'azurerm_consumption_budget_subscription.budgets["prod"]'; do
+  tofu -chdir="$dir" state list 2>/dev/null | grep -qxF "module.org.$key" || continue
+  tofu -chdir="$dir" state rm "module.org.$key" >/dev/null
+  say "forgot $key (it stays in Azure as it is)"
+done
+# Subscriptions scripts/bootstrap-azure-sandbox.sh already put in it, and a repurposed one's
+# activity log export (it keeps it: adopted under its new key).
+i=0
+for s in $(printf '%s' "$sandbox" | tr -d '",'); do
+  key="module.org.azurerm_monitor_diagnostic_setting.activity[\"sandbox-$i\"]"
+  i=$((i + 1))
+  if ! tofu -chdir="$dir" state list 2>/dev/null | grep -qF "$key" &&
+    az monitor diagnostic-settings subscription show --name "$name-audit" --subscription "$s" >/dev/null 2>&1; then
+    tofu -chdir="$dir" import -input=false "$key" "/subscriptions/$s|$name-audit" >/dev/null
+    say "adopted $s's activity log export"
+  fi
+done
 for s in $(printf '%s' "$sandbox" | tr -d '",'); do
   key="module.org.azurerm_management_group_subscription_association.sandbox[\"$s\"]"
   tofu -chdir="$dir" state list 2>/dev/null | grep -qF "$key" && continue

@@ -61,16 +61,20 @@ tofu -chdir=tofu/live/aws-org output account_ids
   organization, no address used twice;
 - adopts what already exists instead of creating it again: an organization the console made, and
   any account in `terraform.tfvars` that already exists (matched by email);
+- forgets, never closes, what the organization no longer holds (design D16): an earlier version's
+  `nonprod` and `prod` OUs, and any account no longer in `terraform.tfvars`. An account listed under
+  a new key with its email unchanged (the old `nonprod` as `sandbox-nonprod`) is moved in the state,
+  not made again, and moves to the `sandbox` OU;
 - writes `plan.bin` and stops if it would remove or replace anything, or switch off a trusted
   service the organization uses.
 
-The apply creates the OUs (`security`, `platform`, `nonprod`, `prod` and `sandbox`), the accounts
-in `terraform.tfvars`, the guardrail SCP on every OU but `security`, the tag policy, and hands
+The apply creates the OUs (`security`, `platform` and `sandbox`), the accounts in
+`terraform.tfvars`, the guardrail SCP on every OU but `security`, the tag policy, and hands
 GuardDuty and Security Hub to the security account. An organization the console made keeps what
 the console turned on: resource control policies, and the trusted services `account-access`,
-`account`, `notifications` and `sso`. The example lists the four accounts the platform needs; the
-three sandbox accounts (staging and the sandbox customer, docs/staging-runs.md) are commented out
-until you set staging up.
+`account`, `notifications` and `sso`. The organization holds only the tool's five accounts:
+security, tools, staging and the sandbox customer's two (docs/staging-runs.md). Products,
+Valxel's own included, run in their workspace's own accounts (step 4).
 
 **After the apply:**
 
@@ -162,10 +166,11 @@ Watch it converge: `flux get kustomizations` lists each step in order. The conso
 `https://console.tools.valxel.com`; sign in as the admin the secrets script printed and change
 the password. The tool is at `https://sdlc.tools.valxel.com`.
 
-## 4. Workspaces' planes (nonprod and prod accounts)
+## 4. Workspaces' planes
 
-Valxel's own products run in a workspace like any customer's: the nonprod and prod accounts are
-connected to the tool (its connections page: agentic-sdlc `deploy/customer-stack.yaml`, full mode),
+Products run in their workspace's own accounts, Valxel's own products too: Valxel is a customer
+of the tool like any other (design D16). The workspace's accounts are made the way the tool's
+onboarding guide tells any customer, outside this repository, and connected to the tool (its connections page: agentic-sdlc `deploy/customer-stack.yaml`, full mode),
 and at the product gate the tool builds the workspace's non-production and production clusters there
 with `tofu/stacks/product-plane-aws` ([product-data-planes.md](product-data-planes.md)), registers
 them with OpenChoreo, and makes the workspace's environments. There is no shared nonprod or prod
