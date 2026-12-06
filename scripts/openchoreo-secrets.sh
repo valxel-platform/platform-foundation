@@ -3,7 +3,7 @@
 # ExternalSecrets read them. Nothing it makes is written to this repo or printed, except the
 # first admin's one-time password.
 #
-#   scripts/openchoreo-secrets.sh <admin email> <tools profile> <nonprod profile> <prod profile>
+#   scripts/openchoreo-secrets.sh <admin email> <tools profile>
 #
 # In the tools account (valxel/valxel-platform/openchoreo/...):
 #   thunder-values   Thunder's bootstrap: OpenChoreo's own (v$OPENCHOREO_VERSION) with this
@@ -11,8 +11,8 @@
 #                    every client secret generated
 #   clients          JSON: each OpenChoreo client's secret, by client
 #   backstage        JSON: the console's session secret
-# In nonprod and prod (valxel/valxel-<env>/openchoreo/clients):
-#   observer, alert-webhook   what that environment's observability plane presents
+# Workspaces' data planes get theirs from their own stack (tofu/modules/<cloud>-data-plane secrets.tf):
+# the tool passes each plane's observer secret in when it builds it.
 #
 # Run again with --rotate to replace every secret (then restart Thunder and the planes).
 set -euo pipefail
@@ -22,8 +22,8 @@ NONPROD_DOMAIN=${NONPROD_DOMAIN:-nonprod.valxel.com}
 PROD_DOMAIN=${PROD_DOMAIN:-valxel.com}
 rotate=false
 if [ "${1:-}" = --rotate ]; then rotate=true; shift; fi
-admin=${1:?usage: openchoreo-secrets.sh [--rotate] <admin email> <tools profile> <nonprod profile> <prod profile>}
-tools=${2:?tools AWS profile}; nonprod=${3:?nonprod AWS profile}; prod=${4:?prod AWS profile}
+admin=${1:?usage: openchoreo-secrets.sh [--rotate] <admin email> <tools profile>}
+tools=${2:?tools AWS profile}
 
 work=$(mktemp -d); trap 'rm -rf "$work"' EXIT
 curl -fsSL "https://raw.githubusercontent.com/openchoreo/openchoreo/v$OPENCHOREO_VERSION/install/k3d/common/values-thunder.yaml" \
@@ -109,8 +109,6 @@ PY
 put "$tools" valxel/valxel-platform/openchoreo/thunder-values "$(cat "$work/thunder-values.yaml")"
 put "$tools" valxel/valxel-platform/openchoreo/clients "$(cat "$work/clients.json")"
 put "$tools" valxel/valxel-platform/openchoreo/backstage "$(cat "$work/backstage.json")"
-put "$nonprod" valxel/valxel-nonprod/openchoreo/clients "$(cat "$work/env-clients.json")"
-put "$prod" valxel/valxel-prod/openchoreo/clients "$(cat "$work/env-clients.json")"
 
 echo
 echo "Thunder's first admin: $admin, one-time password: $(cat "$work/admin-password")"

@@ -7,11 +7,11 @@ makes what, on each cloud, and how production stays locked until it's meant to r
 
 | Environment | What it is | AWS | Google Cloud | Azure |
 |---|---|---|---|---|
-| **Organization** | Groups, guardrails, audit logs, budgets; applied by hand | `tofu/live/aws-org` + `security` ([bootstrap.md](bootstrap.md)) | `tofu/live/gcp-org` ([bootstrap-gcp.md](bootstrap-gcp.md)) | `tofu/live/azure-org` ([bootstrap-azure.md](bootstrap-azure.md)) |
+| **Organization** | Groups, guardrails, audit logs, budgets; applied by hand | `tofu/live/aws-org` + `aws-security` ([bootstrap.md](bootstrap.md)) | `tofu/live/gcp-org` ([bootstrap-gcp.md](bootstrap-gcp.md)) | `tofu/live/azure-org` ([bootstrap-azure.md](bootstrap-azure.md)) |
 | **Staging** | The tool, where a release proves itself; up only for a release run | `tofu/live/aws-staging` | `tofu/live/gcp-staging` | `tofu/live/azure-staging` |
 | **Sandbox** | A stand-in customer (non-production and production accounts); GitHub's trust; the nightly checks | `tofu/live/aws-sandbox` | `tofu/live/gcp-sandbox` | `tofu/live/azure-sandbox` |
 | **Production tool** | The SDLC tool customers use; **locked**. Flux syncs `gitops/clusters/tools/<cloud>` ([tools-clusters.md](tools-clusters.md)) | `tofu/live/aws-tools` | `tofu/live/gcp-tools` | `tofu/live/azure-tools` |
-| **Valxel's own products** | Products' non-production and production runtimes | `tofu/live/nonprod`, `prod` | projects `valxel-nonprod-*`, `valxel-prod-*` (empty) | subscriptions `valxel-nonprod`, `valxel-prod` (empty) |
+| **Workspaces' planes** | A workspace's non-production and production clusters, built by the SDLC tool at the product gate in the account the workspace connected (Valxel's own: the nonprod and prod accounts) | `tofu/stacks/product-plane-aws` | `tofu/stacks/product-plane-gcp` | `tofu/stacks/product-plane-azure` |
 
 Each cloud's accounts, by place in its hierarchy:
 
@@ -62,7 +62,7 @@ Switching the subject format, without breaking a run:
 
 1. Apply the stacks with `github_subject_ref = "both"` (the default): every trust accepts the old
    and the new subject. `gcp-sandbox`, `azure-sandbox`, `gcp-org`, `azure-org`; AWS
-   (`account-baseline` in tools, nonprod, prod and aws-staging) once the accounts are back.
+   (`aws-tools` and `aws-staging`, which pass it to the account baseline).
 2. `scripts/github-settings.sh subject ref`, then run a staging run and check its subject (the
    staging workflow prints it). To undo: `scripts/github-settings.sh subject default`.
 3. Set `github_subject_ref = "ref"` and apply again, so the old subjects are no longer trusted.

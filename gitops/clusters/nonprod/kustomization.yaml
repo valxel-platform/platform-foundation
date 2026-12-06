@@ -1,7 +1,0 @@
-# What Flux's root Kustomization ("platform", installed by OpenTofu) applies for this cluster:
-# the ordered Kustomizations in platform.yaml. Listing it keeps Flux from also walking the
-# subdirectories, which those Kustomizations apply themselves.
-apiVersion: kustomize.config.k8s.io/v1beta1
-kind: Kustomization
-resources:
-  - platform.yaml

@@ -153,7 +153,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        stack: [tools, nonprod, prod]
+        # Valxel's AWS tools account; workspaces' planes are the SDLC tool's. secret: its secrets' suffix.
+        include:
+          - { stack: aws-tools, secret: TOOLS }
     steps:
       - uses: actions/checkout@v5
       - uses: opentofu/setup-opentofu@v1
@@ -161,14 +163,14 @@ jobs:
           tofu_version: ${{ env.TOFU_VERSION }}
       - uses: aws-actions/configure-aws-credentials@v5
         with:
-          role-to-assume: arn:aws:iam::${{ secrets[format('AWS_ACCOUNT_{0}', matrix.stack)] }}:role/valxel-foundation-plan
+          role-to-assume: arn:aws:iam::${{ secrets[format('AWS_ACCOUNT_{0}', matrix.secret)] }}:role/valxel-foundation-plan
           aws-region: us-east-1
       - name: Plan
         id: plan
         working-directory: tofu/live/${{ matrix.stack }}
         env:
-          TFVARS: ${{ secrets[format('TFVARS_{0}', matrix.stack)] }}
-          BACKEND_HCL: ${{ secrets[format('BACKEND_HCL_{0}', matrix.stack)] }}
+          TFVARS: ${{ secrets[format('TFVARS_{0}', matrix.secret)] }}
+          BACKEND_HCL: ${{ secrets[format('BACKEND_HCL_{0}', matrix.secret)] }}
         run: |
           printf '%s\n' "$TFVARS" > terraform.tfvars
           printf '%s\n' "$BACKEND_HCL" > backend.hcl

@@ -140,11 +140,10 @@ The apply builds the VPC, the cluster, the SDLC tool's database, and installs Fl
 for `tools.valxel.com` in the parent zone (the prod account owns `valxel.com`; until prod exists,
 create the record wherever `valxel.com` is hosted today).
 
-Generate OpenChoreo's secrets (needs all three workload accounts to exist, so run it after step 1;
-it is idempotent):
+Generate OpenChoreo's secrets (idempotent):
 
 ```bash
-scripts/openchoreo-secrets.sh you@valxel.com tools nonprod prod
+scripts/openchoreo-secrets.sh you@valxel.com tools
 ```
 
 Store the SDLC tool's own secrets in the tools account:
@@ -163,44 +162,27 @@ Watch it converge: `flux get kustomizations` lists each step in order. The conso
 `https://console.tools.valxel.com`; sign in as the admin the secrets script printed and change
 the password. The tool is at `https://sdlc.tools.valxel.com`.
 
-## 4. nonprod
+## 4. Workspaces' planes (nonprod and prod accounts)
 
-```bash
-scripts/bootstrap-state.sh nonprod
-cd tofu/live/nonprod && cp terraform.tfvars.example terraform.tfvars
-tofu init -backend-config=backend.hcl && tofu apply
-```
+Valxel's own products run in a workspace like any customer's: the nonprod and prod accounts are
+connected to the tool (its connections page: agentic-sdlc `deploy/customer-stack.yaml`, full mode),
+and at the product gate the tool builds the workspace's non-production and production clusters there
+with `tofu/stacks/product-plane-aws` ([product-data-planes.md](product-data-planes.md)), registers
+them with OpenChoreo, and makes the workspace's environments. There is no shared nonprod or prod
+cluster to apply by hand, and no stack for those accounts here.
 
-Delegate `nonprod.valxel.com` the same way. Flux installs the controllers, the data, workflow and
-observability planes, Keycloak (on the RDS instance the apply made) and Strimzi's Kafka. The
-plane agents cannot connect yet; register them:
+Delegate each plane's domain to the name servers the build reports (`<plane>.<VALXEL_PLANE_DOMAIN>`).
 
-```bash
-scripts/register-plane.sh nonprod <tools context> <nonprod context>
-git add gitops && git commit -m "Register the nonprod planes" && git push   # through a PR
-```
+## 5. Hand it to CI
 
-Once merged, Flux puts the control plane's CA in nonprod's plane namespaces and the plane
-records (with their agents' CAs) in tools; the agents connect, and the `environments`
-Kustomization creates development and staging. In the console, the planes show as connected.
-
-## 5. prod
-
-As nonprod, with `live/prod`. Production gets a NAT gateway per zone, interface endpoints,
-Multi-AZ Keycloak with three instances, deletion protection, and backups replicated to us-west-2
-(`dr_kms_key_arn`: create that key in us-west-2 first). Register the planes with
-`scripts/register-plane.sh prod ...`.
-
-## 6. Hand it to CI
-
-Each workload account has `valxel-foundation-plan` (read-only, any PR or main) and
-`valxel-foundation-apply` (admin, only from the GitHub environment named after the stack).
-Create the environments `tools`, `nonprod`, `prod` in the repository with a required reviewer,
-the Actions secrets `AWS_ACCOUNT_TOOLS`, `AWS_ACCOUNT_NONPROD`, `AWS_ACCOUNT_PROD` (secrets, not
-variables: the repository and its run logs are public, and a secret is masked in them), and the
+The tools account has `valxel-foundation-plan` (read-only, any PR or main) and
+`valxel-foundation-apply` (admin, only from the GitHub environment `aws-tools`).
+Create the environment `aws-tools` in the repository with a required reviewer
+(`scripts/github-settings.sh environments <login>`), the Actions secret `AWS_ACCOUNT_TOOLS` (a secret, not
+a variable: the repository and its run logs are public, and a secret is masked in them), and the
 repository variable `AWS_FOUNDATION_CI` set to `on`, which turns the plan, apply and drift jobs on.
 The tools account's apply has its own switch, `AWS_TOOLS_CI`: leave it off until production is
 meant to run ([clouds.md](clouds.md), the production lock).
-Copy each stack's `terraform.tfvars` and `backend.hcl` into repository secrets `TFVARS_<STACK>`
-and `BACKEND_HCL_<STACK>` (the PR plan reads them without an environment, so its token carries
+Copy aws-tools's `terraform.tfvars` and `backend.hcl` into repository secrets `TFVARS_TOOLS`
+and `BACKEND_HCL_TOOLS` (the PR plan reads them without an environment, so its token carries
 the read-only role's subject). From now on, nobody applies from a laptop.

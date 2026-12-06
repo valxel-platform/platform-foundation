@@ -1,9 +1,14 @@
-# Products' data planes on Google Cloud and Azure
+# Workspaces' data planes
 
-Internal. How a product gets its own clusters when the installation runs on Google Cloud or Azure
-(agentic-sdlc ADR 0010: one cloud per installation, so every product is on the tool's cloud). On AWS
-the product gate still proposes `ProductCluster` files to the infrastructure repo; this is the
-Google Cloud and Azure path.
+Internal. How a workspace gets its clusters, on any cloud (agentic-sdlc ADR 0010: one cloud per
+installation, so every product is on the tool's cloud). One non-production and one production
+cluster per workspace (D11), shared by its products, each in the account the workspace connected:
+`tofu/stacks/product-plane-<cloud>`, with `tofu/modules/<cloud>-data-plane`.
+
+On AWS the deploy role creates no IAM: the cluster's, nodes' and platform's roles, the flow logs'
+role and the workload permissions boundary come from the connect stack (agentic-sdlc
+`deploy/customer-stack.yaml`, full mode), passed in by ARN as on the other clouds. Nodes come from a
+managed node group (no Karpenter, whose controller would need IAM to launch instances).
 
 ## Who does what
 

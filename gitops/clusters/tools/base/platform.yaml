@@ -186,24 +186,6 @@ spec:
   dependsOn:
     - name: openchoreo-control-plane
 ---
-apiVersion: kustomize.toolkit.fluxcd.io/v1
-kind: Kustomization
-metadata:
-  name: environments
-  namespace: flux-system
-spec:
-  interval: 30m
-  retryInterval: 2m
-  timeout: 10m
-  prune: true
-  wait: false
-  sourceRef:
-    kind: GitRepository
-    name: platform
-  path: ./gitops/openchoreo/environments
-  dependsOn:
-    - name: planes
----
 # The tool, its LLM gateway, the audit Kafka and sink, the egress proxy and agent sessions: one
 # HelmRelease of the chart (gitops/apps/valxel), at the images releases.yaml pins, behind OpenChoreo's
 # gateway. wait: a release that doesn't become healthy marks this Kustomization failed.

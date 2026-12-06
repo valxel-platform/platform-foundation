@@ -1,0 +1,27 @@
+# What the SDLC tool writes (as terraform.tfvars.json) for workspace acme's non-production plane.
+# Placeholder ARNs: the tool takes them from the account's connection (the connect stack's outputs).
+region               = "us-east-1"
+name                 = "acme-nonprod"
+workspace            = "acme"
+product              = "acme"
+env                  = "nonprod"
+domain               = "acme-nonprod.example.com"
+control_plane_domain = "platform.valxel.example"
+acme_email           = "platform@example.com"
+nodes                = { min = 1, max = 10, spot = true }
+admin_cidrs          = { valxel = "203.0.113.10/32" }
+roles = {
+  deploy           = "arn:aws:iam::111111111111:role/valxel/valxel-acme-deploy"
+  cluster          = "arn:aws:iam::111111111111:role/valxel/valxel-acme-eks-cluster"
+  nodes            = "arn:aws:iam::111111111111:role/valxel/valxel-acme-eks-node"
+  flow_logs        = "arn:aws:iam::111111111111:role/valxel/valxel-acme-flow-logs"
+  ebs_csi          = "arn:aws:iam::111111111111:role/valxel/valxel-acme-ebs-csi"
+  crossplane       = "arn:aws:iam::111111111111:role/valxel/valxel-acme-crossplane"
+  db_logins        = "arn:aws:iam::111111111111:role/valxel/valxel-acme-db-logins"
+  cert_manager     = "arn:aws:iam::111111111111:role/valxel/valxel-acme-cert-manager"
+  external_secrets = "arn:aws:iam::111111111111:role/valxel/valxel-acme-external-secrets"
+  observability    = "arn:aws:iam::111111111111:role/valxel/valxel-acme-observability"
+  telemetry        = "arn:aws:iam::111111111111:role/valxel/valxel-acme-telemetry"
+}
+workload_boundary_arn = "arn:aws:iam::111111111111:policy/valxel/valxel-acme-workload-boundary"
+# external_id comes from the connection, in the environment (TF_VAR_external_id).

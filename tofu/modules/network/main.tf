@@ -43,9 +43,11 @@ module "vpc" {
   enable_dns_hostnames = true
   enable_dns_support   = true
 
-  enable_flow_log                                 = true
-  create_flow_log_cloudwatch_log_group            = true
-  create_flow_log_cloudwatch_iam_role             = true
+  enable_flow_log                      = true
+  create_flow_log_cloudwatch_log_group = true
+  # A customer's account gives the deploy role no IAM: its connect stack made the flow logs' role.
+  create_flow_log_cloudwatch_iam_role             = var.flow_log_role_arn == ""
+  flow_log_cloudwatch_iam_role_arn                = var.flow_log_role_arn
   flow_log_cloudwatch_log_group_retention_in_days = var.flow_log_retention_days
   flow_log_cloudwatch_log_group_kms_key_id        = var.kms_key_arn
   flow_log_max_aggregation_interval               = 600

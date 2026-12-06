@@ -21,10 +21,14 @@ RUN curl -fsSLo kubelogin.zip "https://github.com/Azure/kubelogin/releases/downl
  && unzip -q kubelogin.zip -d /dl/kl && mv /dl/kl/bin/linux_amd64/kubelogin /usr/local/bin/
 COPY tofu/modules/gcp-data-plane /stacks/modules/gcp-data-plane
 COPY tofu/modules/azure-data-plane /stacks/modules/azure-data-plane
+COPY tofu/modules/aws-data-plane /stacks/modules/aws-data-plane
+COPY tofu/modules/network /stacks/modules/network
 COPY tofu/stacks /stacks/stacks
+# Providers into the mirror; modules (AWS's come from git, pinned by tag) kept in each stack's
+# .terraform/modules, so a run initialises with -get=false and never fetches code.
 RUN for s in /stacks/stacks/*/; do \
       tofu -chdir="$s" init -backend=false -input=false >/dev/null && tofu -chdir="$s" providers mirror /providers \
-      && rm -rf "$s/.terraform" "$s/.terraform.lock.hcl"; \
+      && rm -rf "$s/.terraform/providers" "$s/.terraform.lock.hcl"; \
     done
 
 FROM debian:bookworm-slim

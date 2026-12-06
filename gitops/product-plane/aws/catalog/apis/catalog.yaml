@@ -1,0 +1,34 @@
+# The catalog's XRDs, AWS's Compositions (and its providers' Pod Identity config), postgres-login's and
+# the in-cluster ones, the RBAC Crossplane and OpenChoreo's agent need, and the provisioner's Postgres
+# and Valkey on AWS.
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: catalog-apis
+  namespace: flux-system
+spec:
+  interval: 30m
+  retryInterval: 2m
+  timeout: 15m
+  prune: true
+  wait: true
+  sourceRef:
+    kind: GitRepository
+    name: catalog-apis
+  path: ./
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: provisioner-apis
+  namespace: flux-system
+spec:
+  interval: 30m
+  retryInterval: 2m
+  timeout: 15m
+  prune: true
+  wait: true
+  sourceRef:
+    kind: GitRepository
+    name: provisioner-apis
+  path: ./provisioner-crossplane

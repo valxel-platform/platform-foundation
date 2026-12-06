@@ -1,0 +1,5 @@
+# The EnvironmentConfigs AWS's Compositions and the provisioner read (valxel-aws, aws), from cluster-vars.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../../platform/crossplane-config

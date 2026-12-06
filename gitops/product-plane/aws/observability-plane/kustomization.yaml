@@ -1,0 +1,13 @@
+# OpenChoreo's observability plane with its AWS modules (CloudWatch logs and metrics, X-Ray traces),
+# as on Valxel's own AWS clusters, reading the plane's secret (valxel/<cluster>/openchoreo/clients,
+# tofu/modules/aws-data-plane secrets.tf); its agent identifies as this plane.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../../openchoreo/observability-plane
+patches:
+  - target: { kind: HelmRelease, name: openchoreo-observability-plane }
+    patch: |
+      - op: replace
+        path: /spec/values/clusterAgent/planeID
+        value: ${plane_id}
