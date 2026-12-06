@@ -82,8 +82,9 @@ module "eks" {
           ebs = {
             volume_size = 50
             volume_type = "gp3"
-            encrypted   = true
-            kms_key_id  = aws_kms_key.keys["cluster"].arn
+            # EBS's own key: Auto Scaling, which launches the nodes, can't use a key this apply
+            # makes before its service-linked role exists.
+            encrypted = true
           }
         }
       }
