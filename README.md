@@ -19,7 +19,7 @@ the catalog (`valxel-platform/platform-resources` and OpenChoreo's `provisioner-
 Organization (management account: billing, Organizations, SCPs; nothing runs here)
 ├── security   org CloudTrail (object-locked), GuardDuty and Security Hub for every account
 ├── tools      EKS valxel-platform: OpenChoreo control plane + Thunder, the SDLC tool (2 replicas, RDS),
-│              its agents' traces (OTel collector, Langfuse; docs/agent-observability.md)
+│              its agents' traces (OTel collector, Langfuse), Grafana for products' metrics
 ├── nonprod    EKS valxel-nonprod: data, workflow and observability planes; dev and staging;
 │              Keycloak (RDS), Kafka (Strimzi), catalog-provisioned resources
 └── prod       EKS valxel-prod: data and observability planes; production; Keycloak (RDS, Multi-AZ)
@@ -49,8 +49,10 @@ gitops/infrastructure/       controllers and their configuration, shared by ever
 gitops/openchoreo/           the control plane, the planes, environments and the pipeline
 gitops/platform/             Keycloak, Kafka, storage, Crossplane's environment config
 gitops/apps/valxel/           the SDLC tool, from its Helm chart, on every cloud (docs/tools-clusters.md)
-gitops/apps/agent-observability/   the OTel collector and Langfuse for the tool's agent traces
+gitops/apps/agent-observability/   the OTel collector and Langfuse for the tool's agent traces, per cloud
+gitops/apps/grafana/                Grafana for products' metrics, per cloud; products/ is written by the SDLC tool
 gitops/apps/product-telemetry/      products' traces and metrics in each data plane (docs/product-telemetry.md)
+gitops/apps/mlflow/                 each cluster's MLflow for products' agent traces (docs/mlflow.md)
 gitops/clusters/product-plane/      a product's own plane on Google Cloud or Azure, from gitops/product-plane/<cloud>
 scripts/                     bootstrap-state, openchoreo-secrets, register-plane, validate-gitops
 docs/                        strategy, bootstrap, runbooks
@@ -60,6 +62,22 @@ Start with [docs/strategy.md](docs/strategy.md) for why it is built this way and
 [docs/bootstrap.md](docs/bootstrap.md) to stand it up. Runbooks:
 [upgrades](docs/runbooks/upgrades.md), [backups and restore](docs/runbooks/backups-and-restore.md),
 [disaster recovery](docs/runbooks/disaster-recovery.md).
+
+## Observability
+
+Products make their telemetry the same way on every cloud; only the stores differ. The tools
+cluster never receives products' telemetry: it reads it, through grants made for that.
+
+| | Made by | Lands in (AWS / Google Cloud / Azure) | Read by |
+| --- | --- | --- | --- |
+| Product metrics | each component's `/metrics` on port 8081, scraped by `otel-metrics` (one per node, every 30 s), labelled with project, component and environment from OpenChoreo | CloudWatch metrics / Managed Service for Prometheus / Azure Monitor workspace, in the product's own account | Grafana (an org per product) and the tool's goals, through a metrics-only grant: the metrics reader that pins `project=` on AWS, `<plane>-grafana` on Google Cloud, `valxel-grafana` on Azure |
+| Product traces | OTLP to `otel-collector`, then `otel-sampler` (errors, agents, slow, 10% of the rest; content stripped), then OpenChoreo's tracing module | X-Ray / Cloud Trace / Application Insights; agent traces also whole to the cluster's MLflow | OpenChoreo's observer, for the console and the tool's triage |
+| Product logs | the cloud's node agent | CloudWatch Logs / Cloud Logging / Log Analytics | the observer only: the platform never reads logs directly |
+| The tool's agent traces | agent sessions, to the tools cluster's collector | Langfuse, whole; a copy without content to the tools account's trace and log stores | people, in Langfuse; evals |
+
+Details: [products' telemetry](docs/product-telemetry.md), [Grafana](docs/grafana.md),
+[agent observability](docs/agent-observability.md), [MLflow](docs/mlflow.md),
+[tools clusters](docs/tools-clusters.md), [product data planes](docs/product-data-planes.md).
 
 ## Checks
 
