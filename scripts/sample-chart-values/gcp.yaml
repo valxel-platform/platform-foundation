@@ -24,9 +24,6 @@ tool:
   provisionerServiceAccountAnnotations: {iam.gke.io/gcp-service-account: valxel-tools-provisioner@valxel-tools-abc.iam.gserviceaccount.com}
 auditSink:
   serviceAccountAnnotations: {iam.gke.io/gcp-service-account: valxel-tools-audit-sink@valxel-tools-abc.iam.gserviceaccount.com}
-agentTelemetry:
-  project: valxel-tools-abc
-  serviceAccountAnnotations: {iam.gke.io/gcp-service-account: valxel-tools-collector@valxel-tools-abc.iam.gserviceaccount.com}
 auth:
   mode: oidc
   oidc: {issuer: https://accounts.google.com, clientId: example.apps.googleusercontent.com}

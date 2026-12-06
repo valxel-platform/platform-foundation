@@ -80,7 +80,10 @@ they disagree. Within ten minutes of the merge, the `grafana-sync` CronJob creat
 its data sources and the dashboard. It runs again every ten minutes and changes nothing when nothing
 changed.
 
-Later, the SDLC tool writes this file in the pull request that creates the product's clusters.
+The SDLC tool writes this file for the products it builds: at the product gate on AWS and Google
+Cloud, and on Azure once both planes are built (each plane's Azure Monitor workspace exists only then),
+with the workspace's `query_endpoint` and, when the subscription's connect template made Grafana an
+identity, its `tenant` and `client_id`.
 
 ## What each cloud needs
 

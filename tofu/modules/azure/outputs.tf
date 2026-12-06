@@ -123,8 +123,8 @@ output "chart_values" {
     auditSink = {
       serviceAccountAnnotations = { "azure.workload.identity/client-id" = azurerm_user_assigned_identity.workloads["audit-sink"].client_id }
     }
-    # The collector's destination; the stack turns it on with its image (chart_values).
-    agentTelemetry = { connectionString = nonsensitive(azurerm_application_insights.agents.connection_string) }
+    # No agentTelemetry: the tool sends its traces to gitops/apps/agent-observability's collector
+    # (tool.otelEndpoint), and the chart refuses both.
   }
 }
 

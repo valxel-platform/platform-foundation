@@ -25,8 +25,6 @@ tool:
   provisionerServiceAccountAnnotations: {azure.workload.identity/client-id: 33333333-3333-3333-3333-333333333333}
 auditSink:
   serviceAccountAnnotations: {azure.workload.identity/client-id: 44444444-4444-4444-4444-444444444444}
-agentTelemetry:
-  connectionString: InstrumentationKey=00000000-0000-0000-0000-000000000000;IngestionEndpoint=https://eastus2-0.in.applicationinsights.azure.com/
 auth:
   mode: oidc
   oidc: {issuer: https://login.microsoftonline.com/00000000-0000-0000-0000-000000000001/v2.0, clientId: 55555555-5555-5555-5555-555555555555, emailVerified: issuer}
