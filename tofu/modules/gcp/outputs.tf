@@ -92,11 +92,8 @@ output "chart_values" {
     auditSink = {
       serviceAccountAnnotations = { "iam.gke.io/gcp-service-account" = google_service_account.workloads["audit-sink"].email }
     }
-    # The collector's destination and identity; the stack turns it on with its image (chart_values).
-    agentTelemetry = {
-      project                   = var.project
-      serviceAccountAnnotations = { "iam.gke.io/gcp-service-account" = google_service_account.workloads["collector"].email }
-    }
+    # No agentTelemetry: the tool sends its traces to gitops/apps/agent-observability's collector
+    # (tool.otelEndpoint), and the chart refuses both.
   }
 }
 
