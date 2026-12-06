@@ -1,5 +1,5 @@
 variable "accounts" {
-  description = "The sandbox OU's accounts (tofu/live/org's account_ids: staging, sandbox-nonprod, sandbox-prod)."
+  description = "The sandbox OU's accounts (tofu/live/aws-org's account_ids: staging, sandbox-nonprod, sandbox-prod)."
   type = object({
     staging = string
     nonprod = string

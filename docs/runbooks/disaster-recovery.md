@@ -16,8 +16,9 @@ Nothing on a cluster is the only copy of anything: state is in RDS, Secrets Mana
 
 ## The region is lost (prod)
 
-1. Copy `tofu/live/prod` to `tofu/live/prod-dr` with `region = "us-west-2"`, a new VPC CIDR
-   (10.31.0.0/16) and the same domain.
+1. Have the tool build the workspace's production plane again in us-west-2
+   (`tofu/stacks/product-plane-aws` with `region = "us-west-2"`, a new VPC CIDR and the same domain;
+   a new state key, so the lost region's state stays as it was).
 2. Restore Keycloak's database from the replicated backup into the new VPC
    (`restore-db-instance-to-point-in-time --source-db-instance-automated-backups-arn ...`),
    then import it into the new stack's state.

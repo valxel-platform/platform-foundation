@@ -37,16 +37,16 @@ tofu/modules/   org, account-baseline, network, cluster, database, environment, 
                 gcp, gcp-billing-export (the tool's plane on Google Cloud, docs/gcp-staging.md);
                 gcp-github-oidc, azure-github-oidc, gcp-conformance, azure-conformance, aws-conformance
                 (GitHub's keyless sign-in and the nightly checks' resources, docs/staging-runs.md)
-tofu/live/      org, security, tools, nonprod, prod   (one state per stack);
-                gcp-staging, azure-staging (up for release runs: scripts/staging.sh,
-                docs/staging-runs.md); gcp-sandbox, azure-sandbox, aws-sandbox (GitHub's trust, nightly checks)
-tofu/modules/   gcp-data-plane, azure-data-plane: products' own clusters on those clouds
-tofu/stacks/    product-plane-gcp, product-plane-azure: what the SDLC tool applies at the product
-                gate, in the customer's project or subscription (docs/product-data-planes.md)
+tofu/live/      <cloud>-org (aws-security too), <cloud>-tools: each cloud's organization and production
+                tool (one state per stack); <cloud>-staging (up for release runs: scripts/staging.sh,
+                docs/staging-runs.md); <cloud>-sandbox (GitHub's trust, nightly checks)
+tofu/modules/   gcp-data-plane, azure-data-plane, aws-data-plane: workspaces' clusters on each cloud
+tofu/stacks/    product-plane-gcp, -azure, -aws: what the SDLC tool applies at the product gate, in the
+                customer's project, subscription or account (docs/product-data-planes.md)
 images/         plane-builder: OpenTofu, kubelogin and those stacks, for the tool to run
 gitops/clusters/<cluster>/   what Flux applies there, in order (platform.yaml)
 gitops/infrastructure/       controllers and their configuration, shared by every cluster
-gitops/openchoreo/           the control plane, the planes, environments and the pipeline
+gitops/openchoreo/           the control plane and the planes (the tool makes each workspace's environments)
 gitops/platform/             Keycloak, Kafka, storage, Crossplane's environment config
 gitops/apps/valxel/           the SDLC tool, from its Helm chart, on every cloud (docs/tools-clusters.md)
 gitops/apps/agent-observability/   the OTel collector and Langfuse for the tool's agent traces, per cloud

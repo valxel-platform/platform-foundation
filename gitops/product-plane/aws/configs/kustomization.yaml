@@ -1,0 +1,14 @@
+# The secret store (Secrets Manager) and the issuers (Let's Encrypt through Route 53, and OpenChoreo's
+# private CA), as on Valxel's own AWS clusters; not their Karpenter node pools. Let's Encrypt writes to
+# the address the workspace gave (acme_email), not Valxel's.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../../infrastructure/configs/secret-store.yaml
+  - ../../../infrastructure/configs/issuers.yaml
+patches:
+  - target: { kind: ClusterIssuer, name: letsencrypt }
+    patch: |
+      - op: replace
+        path: /spec/acme/email
+        value: ${acme_email}

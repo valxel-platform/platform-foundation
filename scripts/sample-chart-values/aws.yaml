@@ -1,4 +1,4 @@
-# What the AWS tools stack writes to valxel-values (tofu/live/tools: values.yaml, then the stack's
+# What the AWS tools stack writes to valxel-values (tofu/live/aws-tools: values.yaml, then the stack's
 # chart_values), with made-up values: scripts/render-tools-chart.sh renders the chart with it. Not for
 # a real install.
 cloud:

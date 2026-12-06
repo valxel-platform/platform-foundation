@@ -1,0 +1,87 @@
+# The catalog (valxel-platform/platform-resources), narrowed to what an AWS data plane applies: the
+# functions and AWS providers (with their Pod Identity config); the XRDs and the aws, sql and k8s
+# Compositions (with postgres-login's and Crossplane's RBAC); the db-logins controller; and
+# OpenChoreo's provisioner-crossplane (Postgres and Valkey on AWS, as the catalog's aws blocks name).
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: GitRepository
+metadata:
+  name: catalog-packages
+  namespace: flux-system
+spec:
+  interval: 30m
+  url: https://github.com/valxel-platform/platform-resources
+  ref:
+    branch: main
+  ignore: |
+    /**
+    !/**/
+    !/functions.yaml
+    !/aws/provider.yaml
+---
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: GitRepository
+metadata:
+  name: catalog-apis
+  namespace: flux-system
+spec:
+  interval: 30m
+  url: https://github.com/valxel-platform/platform-resources
+  ref:
+    branch: main
+  ignore: |
+    /**
+    !/**/
+    !/apis/*/definition.yaml
+    !/aws/*-composition.yaml
+    !/aws/provider-config.yaml
+    !/sql/*-composition.yaml
+    !/k8s/*-composition.yaml
+    !/k8s/crossplane-rbac.yaml
+    !/cluster-agent-rbac.yaml
+---
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: GitRepository
+metadata:
+  name: db-logins
+  namespace: flux-system
+spec:
+  interval: 30m
+  url: https://github.com/valxel-platform/platform-resources
+  ref:
+    branch: main
+  ignore: |
+    /**
+    !/**/
+    !/controllers/db-logins/deploy/*.yaml
+---
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: GitRepository
+metadata:
+  name: provisioner-packages
+  namespace: flux-system
+spec:
+  interval: 30m
+  url: https://github.com/openchoreo/community-modules
+  ref:
+    branch: main   # pin a commit before production (docs/runbooks/upgrades.md)
+  ignore: |
+    /**
+    !/**/
+    !/provisioner-crossplane/aws/provider.yaml
+---
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: GitRepository
+metadata:
+  name: provisioner-apis
+  namespace: flux-system
+spec:
+  interval: 30m
+  url: https://github.com/openchoreo/community-modules
+  ref:
+    branch: main   # pin a commit before production (docs/runbooks/upgrades.md)
+  ignore: |
+    /**
+    !/**/
+    !/provisioner-crossplane/apis/*/definition.yaml
+    !/provisioner-crossplane/aws/*-composition.yaml
+    !/provisioner-crossplane/cluster-agent-crossplane-rbac.yaml

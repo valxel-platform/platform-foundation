@@ -95,7 +95,7 @@ managed identity with one federated credential per subject.
    - Azure, once the three subscriptions exist: `scripts/bootstrap-azure-sandbox.sh --budget-email <address>`
      (it also makes the management group, the admin group, the budgets and the state storage, and
      registers the resource providers)
-   - AWS, once `tofu/live/org` has made the sandbox OU's accounts:
+   - AWS, once `tofu/live/aws-org` has made the sandbox OU's accounts:
      `scripts/bootstrap-aws-sandbox.sh --budget-email <address> [--sso-user <name>]` (staging's
      first apply, left down, in the staging account; the nightly checks' role and resources; the
      release role's reach into the sandbox accounts; the budget; Identity Center access)

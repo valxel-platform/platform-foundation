@@ -1,0 +1,28 @@
+# The db-logins controller (platform-resources controllers/db-logins), its image pinned by digest from
+# cluster-vars (db_logins_image). Its ServiceAccount reaches AWS through the plane's Pod Identity
+# association with the connect stack's db-logins role: no annotation.
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: db-logins-controller
+  namespace: flux-system
+spec:
+  interval: 30m
+  retryInterval: 2m
+  timeout: 10m
+  prune: true
+  wait: true
+  sourceRef:
+    kind: GitRepository
+    name: db-logins
+  path: ./controllers/db-logins/deploy
+  patches:
+    - target: { kind: Deployment, name: db-logins }
+      patch: |
+        - op: replace
+          path: /spec/template/spec/containers/0/image
+          value: ${db_logins_image}
+  postBuild:
+    substituteFrom:
+      - kind: ConfigMap
+        name: cluster-vars

@@ -132,3 +132,19 @@ variable "mode" {
     error_message = "mode is up, idle or down."
   }
 }
+
+variable "github_environment" {
+  description = "The GitHub environment whose runs may apply this account (aws-tools for the tools account). Empty: env."
+  type        = string
+  default     = ""
+}
+
+variable "github_subject_ref" {
+  description = "GitHub subject format for platform-foundation's runs (fix 1, D1): default, both while switching, or ref."
+  type        = string
+  default     = "both"
+  validation {
+    condition     = contains(["default", "both", "ref"], var.github_subject_ref)
+    error_message = "github_subject_ref is default, both or ref."
+  }
+}

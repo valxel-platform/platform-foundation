@@ -38,3 +38,9 @@ variable "tags" {
   type    = map(string)
   default = {}
 }
+
+variable "flow_log_role_arn" {
+  description = "An existing role for the flow logs to write with (a customer's connect stack's). Empty: the module makes one."
+  type        = string
+  default     = ""
+}

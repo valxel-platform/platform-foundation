@@ -2,7 +2,7 @@
 
 The delivery GitHub App's private key acts for the SDLC tool in every product org; the provisioning
 App's creates repositories. Each lives in KMS as a sign-only key (`alias/valxel-sdlc-github-app` and
-`alias/valxel-sdlc-github-provisioner-app`, `tofu/live/tools/main.tf`): the tool and its provisioner
+`alias/valxel-sdlc-github-provisioner-app`, `tofu/live/aws-tools/main.tf`): the tool and its provisioner
 ask KMS to sign their App JWTs and never hold the key. Do the steps below for each. In live delivery, the tool's strict mode refuses a PEM or key file
 (`VALXEL_GITHUB_APP_KMS_KEY_ID` must be set, nothing else).
 
@@ -11,11 +11,11 @@ material never passes through OpenTofu, its state or CI.
 
 ## 1. Create the empty key
 
-Apply `tofu/live/tools`. The keys are in `PendingImport`, and the tool can't sign with them yet: its
+Apply `tofu/live/aws-tools`. The keys are in `PendingImport`, and the tool can't sign with them yet: its
 strict mode fails the GitHub App check until step 2 is done.
 
 ```sh
-KEY=$(tofu -chdir=tofu/live/tools output -raw github_app_kms_key_arn)   # or github_provisioner_app_kms_key_arn
+KEY=$(tofu -chdir=tofu/live/aws-tools output -raw github_app_kms_key_arn)   # or github_provisioner_app_kms_key_arn
 ```
 
 ## 2. Import the key material

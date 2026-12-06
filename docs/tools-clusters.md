@@ -6,7 +6,7 @@ layout, synced by Flux; only what the cloud itself differs in is in that cloud's
 
 | Cloud | Stack | Flux syncs |
 | --- | --- | --- |
-| AWS | `tofu/live/tools` | `gitops/clusters/tools/aws` |
+| AWS | `tofu/live/aws-tools` | `gitops/clusters/tools/aws` |
 | Google Cloud | `tofu/live/gcp-tools` | `gitops/clusters/tools/gcp` |
 | Azure | `tofu/live/azure-tools` | `gitops/clusters/tools/azure` |
 

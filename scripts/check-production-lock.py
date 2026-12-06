@@ -2,7 +2,7 @@
 """The production lock (docs/clouds.md): nothing reaches a cloud's production tool until that cloud's
 repository variable is on.
 
-  AWS           tofu/live/tools          environment tools        AWS_TOOLS_CI
+  AWS           tofu/live/aws-tools      environment aws-tools    AWS_TOOLS_CI
   Google Cloud  tofu/live/gcp-tools      environment gcp-tools    GCP_TOOLS_CI
   Azure         tofu/live/azure-tools    environment azure-tools  AZURE_TOOLS_CI
 
@@ -39,7 +39,7 @@ import yaml
 
 ROOT = Path(__file__).resolve().parent.parent
 LOCKS = {  # environment -> (stack directory, variable, cloud)
-    "tools": ("tofu/live/tools", "AWS_TOOLS_CI", "aws"),
+    "aws-tools": ("tofu/live/aws-tools", "AWS_TOOLS_CI", "aws"),
     "gcp-tools": ("tofu/live/gcp-tools", "GCP_TOOLS_CI", "gcp"),
     "azure-tools": ("tofu/live/azure-tools", "AZURE_TOOLS_CI", "azure"),
 }
@@ -85,7 +85,7 @@ def check_workflows() -> list[str]:
     return problems
 
 
-PRODUCTION = {"tools", "gcp-tools", "azure-tools", "prod"}  # environments that change production
+PRODUCTION = {"aws-tools", "gcp-tools", "azure-tools"}  # environments that change production
 
 
 def workflow_environments() -> set[str]:
@@ -150,7 +150,7 @@ def reaches(path: str) -> set[str]:
 
 def check_changes(changed: list[str]) -> list[str]:
     cloud = os.environ.get("CLOUD_PROVIDER") or "aws"
-    env = {c: e for e, (_, _, c) in LOCKS.items()}.get(cloud, "tools")
+    env = {c: e for e, (_, _, c) in LOCKS.items()}.get(cloud, "aws-tools")
     var = LOCKS[env][1]
     if os.environ.get(var) == "on":
         return []

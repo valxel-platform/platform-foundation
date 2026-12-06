@@ -1,0 +1,19 @@
+# Copy to terraform.tfvars (git ignores it; keep it in your password manager). Each account needs a
+# root email that no other AWS account uses, now or before: AWS never reuses a closed account's
+# email. A "+" alias of one mailbox works where your mail provider supports it (you+aws-security@...).
+accounts = {
+  security = { name = "<org>-security", email = "you+aws-security@example.com", ou = "security" }
+  tools    = { name = "<org>-platform", email = "you+aws-tools@example.com", ou = "platform" }
+  nonprod  = { name = "<org>-nonprod", email = "you+aws-nonprod@example.com", ou = "nonprod" }
+  prod     = { name = "<org>-prod", email = "you+aws-prod@example.com", ou = "prod" }
+  # Staging and the sandbox customer (docs/staging-runs.md): test data only.
+  # staging         = { name = "<org>-staging", email = "you+aws-staging@example.com", ou = "sandbox" }
+  # sandbox-nonprod = { name = "<org>-sandbox-nonprod", email = "you+aws-sandbox-nonprod@example.com", ou = "sandbox" }
+  # sandbox-prod    = { name = "<org>-sandbox-prod", email = "you+aws-sandbox-prod@example.com", ou = "sandbox" }
+  # Later (docs/strategy.md, Build order):
+  # prod-phi      = { name = "<org>-prod-phi", email = "you+aws-prod-phi@example.com", ou = "prod" }
+  # prod-payments = { name = "<org>-prod-payments", email = "you+aws-prod-payments@example.com", ou = "prod" }
+}
+# Second apply, after live/aws-security (docs/bootstrap.md, step 2):
+# trail_bucket      = "<live/aws-security's trail_bucket output>"
+# trail_kms_key_arn = "arn:aws:kms:us-east-1:<security account id>:key/..."

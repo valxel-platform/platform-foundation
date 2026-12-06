@@ -54,13 +54,13 @@ already runs for products.
 
 ## Build order
 
-1. Organization and the security account (`live/org`, `live/security`, then `live/org` again for
+1. Organization and the security account (`live/aws-org`, `live/aws-security`, then `live/aws-org` again for
    the organization trail).
-2. tools: the control plane and the SDLC tool.
-3. nonprod: the planes, Keycloak, Kafka; register the planes; first product to development.
-4. prod: the same without the workflow plane; first promotion.
-5. prod-phi and prod-payments: copies of `live/prod` with `data_class` set, before EMR and APX
-   take real data. MSK for production Kafka when the first production product needs it.
+2. aws-tools: the control plane and the SDLC tool.
+3. Valxel's workspace: connect the nonprod and prod accounts; the tool builds the workspace's
+   planes at the first product gate; first product to development, then a first promotion.
+4. PHI and payments products: the workspace's plane meets the strictest data class present (D11),
+   before EMR and APX take real data. MSK for production Kafka when the first production product needs it.
 
 ## Not yet
 

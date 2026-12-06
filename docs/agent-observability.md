@@ -75,7 +75,7 @@ covered by your AWS BAA (it runs in your account, on your RDS, S3 and EBS) and t
 
 ## Set it up (tools account, after step 3 of docs/bootstrap.md)
 
-1. Add `langfuse` to `databases` in `tofu/live/tools/terraform.tfvars` (see the example) and apply.
+1. Add `langfuse` to `databases` in `tofu/live/aws-tools/terraform.tfvars` (see the example) and apply.
    The apply also creates the bucket, the log group and the two Pod Identity roles.
 2. Turn on X-Ray's Transaction Search once, so X-Ray takes OTLP spans (AWS's console: X-Ray >
    Settings > Transaction Search, or `aws xray update-trace-segment-destination --destination

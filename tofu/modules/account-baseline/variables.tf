@@ -54,6 +54,12 @@ variable "github_repo" {
   default     = "valxel-platform/platform-foundation"
 }
 
+variable "github_environment" {
+  description = "The GitHub environment whose runs may use valxel-foundation-apply here (aws-tools for the tools account). Empty: the account's env."
+  type        = string
+  default     = ""
+}
+
 variable "github_repo_ids" {
   description = "The organization's and repository's numeric IDs (gh api orgs/<org> --jq .id; gh api repos/<org>/<repo> --jq .id), for GitHub's immutable subject claims: repo:<org>@<org id>/<repo>@<repo id>:... . null for an organization with plain subjects. GitHub's IDs aren't secret."
   type = object({

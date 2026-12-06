@@ -38,6 +38,9 @@ module "baseline" {
   tool_signals_url   = var.tool_signals_url
   tool_role_arn      = var.tool_role_arn
   grafana_role_arn   = var.grafana_role_arn
+  # Which runs may apply here (fix 1): the GitHub environment, and the subject format (D1).
+  github_environment = var.github_environment
+  github_subject_ref = var.github_subject_ref
 }
 
 module "network" {

@@ -1,5 +1,5 @@
 #!/bin/sh
-# plane-build <gcp|azure> <plan|apply>
+# plane-build <gcp|azure|aws> <plan|apply>
 #
 # Builds (or plans) one product data plane from /work/terraform.tfvars.json, which the SDLC tool
 # writes, and prints the stack's `plane` output as JSON on the last line of stdout. The state lives in
@@ -8,11 +8,14 @@
 #   azure  STATE_ACCOUNT (the connect template's), container tfstate, key PLANE.tfstate; signed in
 #          with ARM_USE_OIDC, ARM_OIDC_TOKEN_FILE_PATH, ARM_CLIENT_ID, ARM_TENANT_ID,
 #          ARM_SUBSCRIPTION_ID (kubelogin reads the same, as AZURE_*)
+#   aws    STATE_BUCKET (the connect stack's), key PLANE.tfstate, reached as DEPLOY_ROLE_ARN with the
+#          workspace's EXTERNAL_ID; signed in as the tool's own role (EKS Pod Identity), which assumes
+#          the deploy role for the state and, through the stack's provider, for everything else
 # A first apply makes the cluster before what runs on it, so the Kubernetes providers have an
 # address to plan against.
 set -eu
-cloud=${1:?usage: plane-build <gcp|azure> <plan|apply>}
-action=${2:?usage: plane-build <gcp|azure> <plan|apply>}
+cloud=${1:?usage: plane-build <gcp|azure|aws> <plan|apply>}
+action=${2:?usage: plane-build <gcp|azure|aws> <plan|apply>}
 plane=${PLANE:?PLANE is the plane name}
 vars=${PLANE_VARS:-/work/terraform.tfvars.json}
 work=$(mktemp -d)
@@ -29,7 +32,13 @@ case "$cloud" in
     tofu init -input=false -backend-config="storage_account_name=${STATE_ACCOUNT:?}" \
       -backend-config="container_name=tfstate" -backend-config="key=$plane.tfstate" >&2
     first="-target=module.plane.azurerm_kubernetes_cluster.plane" ;;
-  *) echo "cloud is gcp or azure, not $cloud" >&2; exit 2 ;;
+  aws)
+    # The modules came with the image (-get=false): a run never fetches code.
+    tofu init -input=false -get=false -backend-config="bucket=${STATE_BUCKET:?}" -backend-config="key=$plane.tfstate" \
+      -backend-config="region=${AWS_REGION:?}" -backend-config="encrypt=true" -backend-config="use_lockfile=true" \
+      -backend-config="assume_role={role_arn=\"${DEPLOY_ROLE_ARN:?}\",external_id=\"${EXTERNAL_ID:?}\"}" >&2
+    first="-target=module.plane.module.eks" ;;
+  *) echo "cloud is gcp, azure or aws, not $cloud" >&2; exit 2 ;;
 esac
 
 case "$action" in

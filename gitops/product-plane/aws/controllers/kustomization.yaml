@@ -1,0 +1,13 @@
+# The controllers every AWS data plane runs, as on Valxel's own AWS clusters but without Karpenter
+# (a managed node group scales the nodes): each reaches AWS through Pod Identity, so none needs an
+# annotation. Cilium runs chained on the VPC CNI for OpenChoreo's network policies.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../../infrastructure/cert-manager
+  - ../../../infrastructure/external-secrets
+  - ../../../infrastructure/external-dns
+  - ../../../infrastructure/cilium
+  - ../../../infrastructure/istio
+  - ../../../infrastructure/kgateway
+  - ../../../infrastructure/crossplane

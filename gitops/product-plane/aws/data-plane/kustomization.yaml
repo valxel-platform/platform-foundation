@@ -1,0 +1,11 @@
+# OpenChoreo's data plane, its agent identifying as this plane (plane_id, not the shared clusters' env).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../../openchoreo/data-plane
+patches:
+  - target: { kind: HelmRelease, name: openchoreo-data-plane }
+    patch: |
+      - op: replace
+        path: /spec/values/clusterAgent/planeID
+        value: ${plane_id}

@@ -2,11 +2,11 @@
 # scripts/bootstrap-aws-sandbox.sh --budget-email <address> [options]
 #
 # AWS's staging and sandbox, first time (docs/staging-runs.md, setting it up), from your laptop, signed in to the
-# management account, once tofu/live/org has made the sandbox OU's three accounts
+# management account, once tofu/live/aws-org has made the sandbox OU's three accounts
 # (scripts/bootstrap-org.sh). Safe to run again: every apply shows its plan and asks first.
 #
 #   1. checks the tools and that you're signed in to the organization's management account
-#   2. finds the three sandbox accounts (tofu/live/org's account_ids, or the options below)
+#   2. finds the three sandbox accounts (tofu/live/aws-org's account_ids, or the options below)
 #   3. optionally gives an IAM Identity Center user AdministratorAccess on them (--sso-user)
 #   4. writes tofu/live/aws-sandbox's terraform.tfvars and backend.hcl (state in the management
 #      account's bucket; git ignores both files: keep copies in your password manager)
@@ -25,7 +25,7 @@
 #   --budget-email E   who the budget alerts go to (required the first time)
 #   --budget USD       monthly budget for the three accounts (default 150)
 #   --sso-user U       an IAM Identity Center user name to give AdministratorAccess on the three
-#   --staging ID, --nonprod ID, --prod ID   the accounts, if tofu/live/org's outputs aren't at hand
+#   --staging ID, --nonprod ID, --prod ID   the accounts, if tofu/live/aws-org's outputs aren't at hand
 #   --region R         default us-east-1
 #   --domain D         the staging tool's DNS name (default staging-aws.valxel.com)
 #   --admin-cidr C     who may reach the staging cluster's API (default: this machine's address, /32)
@@ -80,15 +80,15 @@ say "signed in to the management account $account; to GitHub as $(gh api user --
 
 # ---------------------------------------------------------------- 2. the sandbox accounts
 step "2. The sandbox accounts"
-if [ -z "$staging$nonprod$prod" ] && [ -f "$root/tofu/live/org/backend.hcl" ]; then
-  tofu -chdir="$root/tofu/live/org" init -input=false -backend-config=backend.hcl >/dev/null
-  ids=$(tofu -chdir="$root/tofu/live/org" output -json account_ids 2>/dev/null || echo '{}')
+if [ -z "$staging$nonprod$prod" ] && [ -f "$root/tofu/live/aws-org/backend.hcl" ]; then
+  tofu -chdir="$root/tofu/live/aws-org" init -input=false -backend-config=backend.hcl >/dev/null
+  ids=$(tofu -chdir="$root/tofu/live/aws-org" output -json account_ids 2>/dev/null || echo '{}')
   staging=$(jq -r '.staging // empty' <<<"$ids")
   nonprod=$(jq -r '.["sandbox-nonprod"] // empty' <<<"$ids")
   prod=$(jq -r '.["sandbox-prod"] // empty' <<<"$ids")
 fi
 [ -n "$staging" ] && [ -n "$nonprod" ] && [ -n "$prod" ] ||
-  stop "can't find the three sandbox accounts in tofu/live/org's outputs: add them there (docs/bootstrap.md, adding accounts later), or give --staging, --nonprod and --prod"
+  stop "can't find the three sandbox accounts in tofu/live/aws-org's outputs: add them there (docs/bootstrap.md, adding accounts later), or give --staging, --nonprod and --prod"
 for id in "$staging" "$nonprod" "$prod"; do
   status=$(aws organizations describe-account --account-id "$id" --query Account.Status --output text 2>/dev/null) ||
     stop "account $id isn't in this organization"

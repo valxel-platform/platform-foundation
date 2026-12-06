@@ -17,7 +17,7 @@ set -euo pipefail
 
 region=${1:-us-east-1}
 root=$(cd "$(dirname "$0")/.." && pwd)
-dir="$root/tofu/live/org"
+dir="$root/tofu/live/aws-org"
 say() { printf '%s\n' "bootstrap-org: $*" >&2; }
 stop() { say "$*"; exit 1; }
 for tool in aws tofu jq; do command -v "$tool" >/dev/null || stop "needs $tool on the PATH (docs/bootstrap.md, before you start)"; done
@@ -45,12 +45,12 @@ else
 fi
 
 # ---------------------------------------------------------------- 2. state
-"$root/scripts/bootstrap-state.sh" org "$region" >&2
+"$root/scripts/bootstrap-state.sh" aws-org "$region" >&2
 
 # ---------------------------------------------------------------- 3. terraform.tfvars
 if [ ! -f "$dir/terraform.tfvars" ]; then
   cp "$dir/terraform.tfvars.example" "$dir/terraform.tfvars"
-  stop "wrote tofu/live/org/terraform.tfvars from the example: give every account a root email you own, then run this again"
+  stop "wrote tofu/live/aws-org/terraform.tfvars from the example: give every account a root email you own, then run this again"
 fi
 cmp -s "$dir/terraform.tfvars" "$dir/terraform.tfvars.example" &&
   stop "terraform.tfvars is still the example: give every account a root email you own, then run this again"
@@ -104,6 +104,6 @@ if [ -n "$removed" ]; then
   exit 1
 fi
 case "$summary" in
-  *"replace 0, destroy 0") say "nothing is removed or replaced. Read it (tofu -chdir=tofu/live/org show plan.bin), then: tofu -chdir=tofu/live/org apply plan.bin" ;;
-  *) stop "the plan removes or replaces something: read it (tofu -chdir=tofu/live/org show plan.bin) and don't apply until you know why" ;;
+  *"replace 0, destroy 0") say "nothing is removed or replaced. Read it (tofu -chdir=tofu/live/aws-org show plan.bin), then: tofu -chdir=tofu/live/aws-org apply plan.bin" ;;
+  *) stop "the plan removes or replaces something: read it (tofu -chdir=tofu/live/aws-org show plan.bin) and don't apply until you know why" ;;
 esac

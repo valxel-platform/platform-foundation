@@ -4,7 +4,7 @@ The Google Cloud counterpart of [bootstrap.md](bootstrap.md)'s step 1: the organ
 projects, guardrails and audit logs. Self-hosting? Run it as it is with your own `--suffix`; nothing
 here is specific to Valxel but the defaults.
 
-| AWS (tofu/live/org) | Google Cloud (tofu/live/gcp-org) |
+| AWS (tofu/live/aws-org) | Google Cloud (tofu/live/gcp-org) |
 |---|---|
 | management account | the admin project, `valxel-admin-<suffix>`: state and organization API quota |
 | OUs security, platform, nonprod, prod, sandbox | folders `valxel-security`, `-platform`, `-nonprod`, `-prod`; `valxel-sandbox` comes with staging ([gcp-staging.md](gcp-staging.md)) |
