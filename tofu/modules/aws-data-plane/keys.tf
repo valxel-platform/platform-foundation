@@ -2,6 +2,9 @@
 # service, Secrets Manager). Each usable only through this account: the key policy names the account,
 # never another one, and rotates yearly.
 data "aws_iam_policy_document" "key" {
+  #checkov:skip=CKV_AWS_109:A key policy's "*" is this key; the account root is AWS's default key policy, and IAM decides which roles use it
+  #checkov:skip=CKV_AWS_111:A key policy's "*" is this key; the account root is AWS's default key policy, and IAM decides which roles use it
+  #checkov:skip=CKV_AWS_356:A key policy's "*" is this key, never another resource
   statement {
     sid       = "ThisAccount"
     actions   = ["kms:*"]
