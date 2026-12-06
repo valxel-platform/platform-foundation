@@ -2,12 +2,10 @@
 subscriptions = {
   security = "00000000-0000-0000-0000-000000000000"
   tools    = "00000000-0000-0000-0000-000000000000"
-  nonprod  = "00000000-0000-0000-0000-000000000000"
-  prod     = "00000000-0000-0000-0000-000000000000"
 }
 sandbox_subscriptions = [] # staging, sandbox-nonprod, sandbox-prod, once Azure staging is set up
 budget_email          = "you@example.com"
-# monthly_budgets_usd = { security = 20, tools = 400, nonprod = 50, prod = 50 }
+# monthly_budgets_usd = { security = 20, tools = 400 }
 github_owner_id = "000000000"
 repository_ids = {
   platform-foundation = "000000000"

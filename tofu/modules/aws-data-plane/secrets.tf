@@ -12,6 +12,7 @@ resource "random_password" "alert_webhook" {
 }
 
 resource "aws_secretsmanager_secret" "openchoreo_clients" {
+  #checkov:skip=CKV2_AWS_57:The plane's build writes these (OpenChoreo's observer secret, the alert webhook's); a rebuild rotates them, and a Lambda rotator would need to change the tools cluster too
   name       = "valxel/${var.name}/openchoreo/clients"
   kms_key_id = aws_kms_key.keys["workspace"].arn
   tags       = local.tags
@@ -30,6 +31,7 @@ resource "random_bytes" "mlflow_cookie" {
 }
 
 resource "aws_secretsmanager_secret" "mlflow_signin" {
+  #checkov:skip=CKV2_AWS_57:MLflow's cookie key, made by the plane's build; a rebuild rotates it (signing everyone out), which no rotation Lambda can do in place
   name       = "valxel/${var.name}/mlflow/signin"
   kms_key_id = aws_kms_key.keys["workspace"].arn
   tags       = local.tags

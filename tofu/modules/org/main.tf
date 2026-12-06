@@ -31,10 +31,13 @@ resource "aws_organizations_organization" "this" {
 
 locals {
   root = aws_organizations_organization.this.roots[0].id
-  # Organizational units: security tooling, the platform's own tools, workloads by environment, and
-  # the sandbox where a release proves itself before production (docs/staging-runs.md). Keep
+  # Organizational units: security tooling, the platform's own tools, and the sandbox where a
+  # release proves itself before production (docs/staging-runs.md): staging and the sandbox
+  # customer's two accounts. Nothing else (design D16): products, Valxel's own included, run in
+  # their workspace's accounts, connected to the tool like any customer's. The nonprod and prod OUs
+  # an earlier version made are left as they are (scripts/bootstrap-org.sh forgets them). Keep
   # var.accounts' ou validation (variables.tf) in step.
-  ous = ["security", "platform", "nonprod", "prod", "sandbox"]
+  ous = ["security", "platform", "sandbox"]
 }
 
 resource "aws_organizations_organizational_unit" "ou" {
@@ -43,7 +46,8 @@ resource "aws_organizations_organizational_unit" "ou" {
   parent_id = local.root
 }
 
-# One account per job. Workload accounts for PHI and payments come later (README: Build order).
+# One account per job: security, tools, staging, and the sandbox customer's non-production and
+# production.
 resource "aws_organizations_account" "account" {
   for_each                   = var.accounts
   name                       = each.value.name
@@ -143,7 +147,7 @@ resource "aws_organizations_policy" "guardrails" {
 }
 
 resource "aws_organizations_policy_attachment" "workloads" {
-  for_each  = toset(["platform", "nonprod", "prod", "sandbox"])
+  for_each  = toset(["platform", "sandbox"])
   policy_id = aws_organizations_policy.guardrails.id
   target_id = aws_organizations_organizational_unit.ou[each.key].id
 }

@@ -4,7 +4,7 @@ output "folders" {
 }
 
 output "projects" {
-  description = "Project IDs by role: security, tools, nonprod, prod, workspaces."
+  description = "Project IDs by role: security, tools, workspaces."
   value       = { for k, p in google_project.projects : k => p.project_id }
 }
 

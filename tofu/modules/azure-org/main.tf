@@ -1,15 +1,16 @@
 # Valxel's Azure organization, the counterpart of tofu/modules/org on AWS and tofu/modules/gcp-org on
 # Google Cloud (docs/bootstrap-azure.md):
 #
-#   management groups  <name> under the tenant root, and under it security, platform, nonprod, prod
-#                      and sandbox (which scripts/bootstrap-azure-sandbox.sh may have made already)
-#   subscriptions      security, tools, nonprod and prod in theirs (made by
-#                      scripts/bootstrap-azure-org.sh, which needs a billing scope); staging and the
-#                      sandbox customer's two in sandbox
+#   management groups  <name> under the tenant root, and under it security, platform and sandbox
+#                      (which scripts/bootstrap-azure-sandbox.sh may have made already)
+#   subscriptions      security and tools in theirs (made by scripts/bootstrap-azure-org.sh, which
+#                      needs a billing scope); staging and the sandbox customer's two in sandbox.
+#                      Nothing else (design D16): products, Valxel's own included, run in their
+#                      workspace's own subscriptions, connected to the tool like any customer's
 #   guardrails         Azure Policy on <name>: the counterpart of the AWS guardrail SCP and the GCP
 #                      organization policies; none removes what already runs
 #   audit              every subscription's activity log to a Log Analytics workspace in security
-#   budgets            a monthly alert on each of the four
+#   budgets            a monthly alert on security and tools (the sandbox script budgets its three)
 #
 # Applied by hand by a tenant administrator; nothing here runs.
 
@@ -24,15 +25,11 @@ locals {
   groups = {
     security = "The organization's audit logs; no workloads"
     platform = "Valxel's own platform: the production SDLC tool"
-    nonprod  = "Valxel's own products, development and test"
-    prod     = "Valxel's own products, production"
   }
   # Each subscription, in its management group.
   placement = {
     security = "security"
     tools    = "platform"
-    nonprod  = "nonprod"
-    prod     = "prod"
   }
   all_subscriptions = merge(var.subscriptions, { for i, id in var.sandbox_subscriptions : "sandbox-${i}" => id })
 }

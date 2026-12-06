@@ -11,7 +11,11 @@
 #   3. checks terraform.tfvars: no example emails left, no email of a closed account, no email used
 #      twice
 #   4. adopts what already exists instead of creating it again: an organization the console made
-#      (IAM Identity Center makes one), and accounts listed in terraform.tfvars that already exist
+#      (IAM Identity Center makes one), and accounts listed in terraform.tfvars that already exist.
+#      What the organization no longer holds (design D16) is forgotten, never closed or deleted:
+#      the nonprod and prod OUs, and any account no longer in terraform.tfvars. An account listed
+#      under a new key with its email as it was (nonprod repurposed as sandbox-nonprod) is moved in
+#      the state, not made again
 #   5. writes plan.bin and says whether it removes or replaces anything
 set -euo pipefail
 
@@ -78,6 +82,35 @@ if [ -n "$org_id" ] && ! in_state module.org.aws_organizations_organization.this
   say "adopting organization $org_id into the state"
   tofu -chdir="$dir" import -input=false -var-file=terraform.tfvars module.org.aws_organizations_organization.this "$org_id" >&2
 fi
+
+# What the organization no longer holds: out of the state, as it is in AWS. The OUs keep their
+# guardrail policy and whatever accounts are still in them.
+forget() {
+  in_state "$1" || return 0
+  say "forgetting $1 (it stays in AWS as it is)"
+  tofu -chdir="$dir" state rm "$1" >/dev/null
+}
+for ou in nonprod prod; do
+  forget "module.org.aws_organizations_policy_attachment.workloads[\"$ou\"]"
+  forget "module.org.aws_organizations_organizational_unit.ou[\"$ou\"]"
+done
+# Accounts in the state that terraform.tfvars no longer lists: moved to the key that has the same
+# email (repurposed), otherwise forgotten. Never closed.
+tofu -chdir="$dir" show -json 2>/dev/null | jq -r '
+  [.values.root_module.child_modules[]?.resources[]? | select(.type == "aws_organizations_account")]
+  | .[] | "\(.index) \(.values.email | ascii_downcase) \(.values.id)"' |
+while read -r key email id; do
+  jq -e --arg k "$key" 'has($k)' <<<"$wanted" >/dev/null && continue
+  from="module.org.aws_organizations_account.account[\"$key\"]"
+  to=$(jq -r --arg e "$email" 'to_entries[] | select((.value.email | ascii_downcase) == $e) | .key' <<<"$wanted" | head -1)
+  if [ -n "$to" ] && ! in_state "module.org.aws_organizations_account.account[\"$to\"]"; then
+    say "account $id: $key becomes $to (same account, moved in the state)"
+    tofu -chdir="$dir" state mv "$from" "module.org.aws_organizations_account.account[\"$to\"]" >/dev/null
+  else
+    forget "$from"
+  fi
+done
+
 jq -r --argjson have "$existing" '
   to_entries[] | . as $w | $have[]
   | select(.status == "ACTIVE" and .email == ($w.value.email | ascii_downcase)) | "\($w.key) \(.id)"' <<<"$wanted" |

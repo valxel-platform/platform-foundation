@@ -9,9 +9,9 @@ variable "billing_account" {
 }
 
 variable "billed_projects" {
-  description = "Projects linked to the billing account (security, tools, nonprod, prod). The security project needs it for its audit log bucket; the others until something runs in them don't."
+  description = "Projects linked to the billing account (security, tools). The security project needs it for its audit log bucket; the others until something runs in them don't."
   type        = list(string)
-  default     = ["security", "tools", "nonprod", "prod"]
+  default     = ["security", "tools"]
 }
 
 variable "name" {
@@ -26,7 +26,7 @@ variable "suffix" {
 }
 
 variable "monthly_budgets_usd" {
-  description = "Monthly budget alert per project (security, tools, nonprod, prod); 50 if not given."
+  description = "Monthly budget alert per project (security, tools); 50 if not given."
   type        = map(number)
   default     = {}
 }

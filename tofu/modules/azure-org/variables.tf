@@ -5,12 +5,10 @@ variable "name" {
 }
 
 variable "subscriptions" {
-  description = "The four subscriptions by role (scripts/bootstrap-azure-org.sh finds or makes them)."
+  description = "The organization's own subscriptions by role (scripts/bootstrap-azure-org.sh finds or makes them)."
   type = object({
     security = string
     tools    = string
-    nonprod  = string
-    prod     = string
   })
 }
 
@@ -39,7 +37,7 @@ variable "audit_retention_days" {
 }
 
 variable "monthly_budgets_usd" {
-  description = "Monthly budget alert per subscription (security, tools, nonprod, prod); 50 if not given."
+  description = "Monthly budget alert per subscription (security, tools); 50 if not given."
   type        = map(number)
   default     = {}
 }
