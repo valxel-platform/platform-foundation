@@ -104,3 +104,9 @@ variable "chart_values" {
   type        = any
   default     = {}
 }
+
+variable "github_subject_ref" {
+  description = "GitHub subject format for platform-foundation's runs (fix 1, D1, docs/clouds.md): default, both while switching, or ref."
+  type        = string
+  default     = "both"
+}

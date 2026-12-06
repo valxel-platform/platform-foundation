@@ -52,11 +52,11 @@ jobs:
           tofu plan -input=false -no-color -out=plan.bin
           tofu apply -input=false -no-color plan.bin
 
-  # The production tool on AWS (tofu/live/tools): locked until AWS_TOOLS_CI is on.
+  # The production tool on AWS (tofu/live/aws-tools): locked until AWS_TOOLS_CI is on.
   aws-tools:
     if: vars.AWS_FOUNDATION_CI == 'on' && vars.AWS_TOOLS_CI == 'on'
     runs-on: ubuntu-latest
-    environment: tools
+    environment: aws-tools
     steps:
       - uses: actions/checkout@v5
       - uses: opentofu/setup-opentofu@v1
@@ -67,7 +67,7 @@ jobs:
           role-to-assume: arn:aws:iam::${{ secrets.AWS_ACCOUNT_TOOLS }}:role/valxel-foundation-apply
           aws-region: us-east-1
       - name: Apply
-        working-directory: tofu/live/tools
+        working-directory: tofu/live/aws-tools
         env:
           TFVARS: ${{ secrets.TFVARS_TOOLS }}
           BACKEND_HCL: ${{ secrets.BACKEND_HCL_TOOLS }}

@@ -15,7 +15,7 @@ llm-gateway ──SCRAM/TLS──> Kafka `audit` (namespace kafka), topic audit.
   request whose record Kafka doesn't acknowledge, so one node can go without stopping the agents.
   The gateway may only write `audit.v1`; the sink may only read it in its own consumer groups.
   Records stay seven days, the longest either of the sink's destinations may be down.
-- **Database**: the `audit` entry of `databases` in `tofu/live/tools`. The tables and their
+- **Database**: the `audit` entry of `databases` in `tofu/live/aws-tools`. The tables and their
   triggers belong to the RDS master user, used only by the sink's init container; the sink runs as
   `audit_writer`, which may only add rows, so turning the triggers off takes another credential.
 - **Archive** (`tofu/modules/audit-archive`): each file is locked in `COMPLIANCE` mode for 2190 days
@@ -24,7 +24,7 @@ llm-gateway ──SCRAM/TLS──> Kafka `audit` (namespace kafka), topic audit.
 ## Setting it up
 
 1. Add `audit = { database = "valxel_audit", instance_class = "db.t4g.small" }` to `databases` in
-   `tofu/live/tools` and apply: it creates the database and the archive bucket.
+   `tofu/live/aws-tools` and apply: it creates the database and the archive bucket.
 2. Create the writer's password in Secrets Manager (docs/bootstrap.md):
    `aws secretsmanager create-secret --name valxel/valxel-platform/audit/db-writer --secret-string "{\"password\":\"$(openssl rand -hex 24)\"}"`.
 3. Flux creates the rest. The gateway starts publishing once `audit-kafka` exists in its namespace.

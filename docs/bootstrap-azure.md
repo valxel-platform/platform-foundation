@@ -4,7 +4,7 @@ The Azure counterpart of [bootstrap.md](bootstrap.md)'s step 1 and
 [bootstrap-gcp.md](bootstrap-gcp.md): management groups, subscriptions, guardrails, activity logs
 and budgets. The map across clouds is [clouds.md](clouds.md).
 
-| AWS (tofu/live/org) | Azure (tofu/live/azure-org) |
+| AWS (tofu/live/aws-org) | Azure (tofu/live/azure-org) |
 |---|---|
 | organization root | management group `valxel`, under the tenant root |
 | OUs security, platform, nonprod, prod, sandbox | management groups `valxel-security`, `-platform`, `-nonprod`, `-prod`, `-sandbox` |

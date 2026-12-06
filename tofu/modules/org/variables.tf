@@ -23,13 +23,13 @@ variable "allowed_regions" {
 }
 
 variable "trail_bucket" {
-  description = "The organization trail's bucket in the security account (live/security); empty on the first apply."
+  description = "The organization trail's bucket in the security account (live/aws-security); empty on the first apply."
   type        = string
   default     = ""
 }
 
 variable "trail_kms_key_arn" {
-  description = "KMS key that encrypts the organization trail (live/security); empty on the first apply."
+  description = "KMS key that encrypts the organization trail (live/aws-security); empty on the first apply."
   type        = string
   default     = ""
 }

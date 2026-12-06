@@ -3,8 +3,8 @@
 # terminal with an admin's gh login; CI checks the result (scripts/check-production-lock.py --settings).
 #
 #   scripts/github-settings.sh environments <reviewer login>[,<login>...]
-#       Every environment a workflow runs in deploys from main only. Production ones (tools,
-#       gcp-tools, azure-tools, prod) need one of the reviewers to approve each run. Add
+#       Every environment a workflow runs in deploys from main only. Production ones (aws-tools,
+#       gcp-tools, azure-tools) need one of the reviewers to approve each run. Add
 #       PREVENT_SELF_REVIEW=true once there are two or more reviewers: with one, the person who
 #       merged could never approve their own run.
 #
@@ -19,7 +19,7 @@ set -euo pipefail
 
 REPO="${GITHUB_REPOSITORY:-valxel-platform/platform-foundation}"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-PRODUCTION="tools gcp-tools azure-tools prod"
+PRODUCTION="aws-tools gcp-tools azure-tools"
 
 is_production() {
   case " $PRODUCTION " in *" $1 "*) return 0 ;; esac

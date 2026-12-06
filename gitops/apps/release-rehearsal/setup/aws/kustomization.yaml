@@ -1,5 +1,5 @@
 # AWS: an RDS point-in-time copy, the report in S3. The pods' role comes from EKS Pod Identity
-# (tofu/live/tools rehearsal.tf associates it with valxel-rehearsal/release-rehearsal).
+# (tofu/live/aws-tools rehearsal.tf associates it with valxel-rehearsal/release-rehearsal).
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:

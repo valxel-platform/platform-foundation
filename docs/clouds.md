@@ -7,10 +7,10 @@ makes what, on each cloud, and how production stays locked until it's meant to r
 
 | Environment | What it is | AWS | Google Cloud | Azure |
 |---|---|---|---|---|
-| **Organization** | Groups, guardrails, audit logs, budgets; applied by hand | `tofu/live/org` + `security` ([bootstrap.md](bootstrap.md)) | `tofu/live/gcp-org` ([bootstrap-gcp.md](bootstrap-gcp.md)) | `tofu/live/azure-org` ([bootstrap-azure.md](bootstrap-azure.md)) |
+| **Organization** | Groups, guardrails, audit logs, budgets; applied by hand | `tofu/live/aws-org` + `security` ([bootstrap.md](bootstrap.md)) | `tofu/live/gcp-org` ([bootstrap-gcp.md](bootstrap-gcp.md)) | `tofu/live/azure-org` ([bootstrap-azure.md](bootstrap-azure.md)) |
 | **Staging** | The tool, where a release proves itself; up only for a release run | `tofu/live/aws-staging` | `tofu/live/gcp-staging` | `tofu/live/azure-staging` |
 | **Sandbox** | A stand-in customer (non-production and production accounts); GitHub's trust; the nightly checks | `tofu/live/aws-sandbox` | `tofu/live/gcp-sandbox` | `tofu/live/azure-sandbox` |
-| **Production tool** | The SDLC tool customers use; **locked**. Flux syncs `gitops/clusters/tools/<cloud>` ([tools-clusters.md](tools-clusters.md)) | `tofu/live/tools` | `tofu/live/gcp-tools` | `tofu/live/azure-tools` |
+| **Production tool** | The SDLC tool customers use; **locked**. Flux syncs `gitops/clusters/tools/<cloud>` ([tools-clusters.md](tools-clusters.md)) | `tofu/live/aws-tools` | `tofu/live/gcp-tools` | `tofu/live/azure-tools` |
 | **Valxel's own products** | Products' non-production and production runtimes | `tofu/live/nonprod`, `prod` | projects `valxel-nonprod-*`, `valxel-prod-*` (empty) | subscriptions `valxel-nonprod`, `valxel-prod` (empty) |
 
 Each cloud's accounts, by place in its hierarchy:
@@ -38,7 +38,7 @@ applying, and saves its outputs as Actions secrets.
 |---|---|---|
 | `nightly` | agentic-sdlc's `main` | The sandbox non-production account's test resources |
 | `release` | platform-foundation's `staging` environment | Staging (owner) and the sandbox accounts; **nothing in production** |
-| `production` (AWS: the tools account's `valxel-foundation-apply`) | platform-foundation's `tools`, `gcp-tools`, `azure-tools` environments | That cloud's production tool only |
+| `production` (AWS: the tools account's `valxel-foundation-apply`) | platform-foundation's `aws-tools`, `gcp-tools`, `azure-tools` environments | That cloud's production tool only |
 
 Every subject carries GitHub's immutable organization and repository IDs (docs/staging-runs.md).
 
@@ -49,8 +49,8 @@ GitHub's default subject for an environment run names the environment, not the b
 branch act as `release` or `production`. Three layers keep it to `main`:
 
 1. **The environments' settings** (`scripts/github-settings.sh environments <reviewer>`): every
-   environment a workflow runs in deploys from `main` only; `tools`, `gcp-tools`, `azure-tools` and
-   `prod` also need a reviewer. With one reviewer, leave `PREVENT_SELF_REVIEW` off: the person who
+   environment a workflow runs in deploys from `main` only; `aws-tools`, `gcp-tools` and `azure-tools`
+   also need a reviewer. With one reviewer, leave `PREVENT_SELF_REVIEW` off: the person who
    merged must be able to approve their own run.
 2. **The branch in the subject** (decision D1): platform-foundation's subject template is
    `["repo", "context", "ref"]`, so subjects read `repo:...:environment:staging:ref:refs/heads/main`.
@@ -73,7 +73,7 @@ Nothing reaches a cloud's production tool until that cloud's repository variable
 
 | Cloud | Variable | Stack | GitHub environment |
 |---|---|---|---|
-| AWS | `AWS_TOOLS_CI` | `tofu/live/tools` | `tools` |
+| AWS | `AWS_TOOLS_CI` | `tofu/live/aws-tools` | `tools` |
 | Google Cloud | `GCP_TOOLS_CI` | `tofu/live/gcp-tools` | `gcp-tools` |
 | Azure | `AZURE_TOOLS_CI` | `tofu/live/azure-tools` | `azure-tools` |
 
@@ -96,7 +96,7 @@ While a cloud is locked:
 Only after a release has passed that cloud's staging run:
 
 1. Apply the production stack once by hand (key import, first logins: the cloud's staging doc).
-2. In platform-foundation, make the environment (`tools`, `gcp-tools` or `azure-tools`) with
+2. In platform-foundation, make the environment (`aws-tools`, `gcp-tools` or `azure-tools`) with
    `scripts/github-settings.sh environments <reviewer>` (deployment from `main` only, a required
    reviewer), and its secrets (`TFVARS_<STACK>`, `BACKEND_HCL_<STACK>`).
 3. Set the variable to `on`. From then on each change applies after the reviewer approves, and

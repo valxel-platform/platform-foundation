@@ -36,7 +36,7 @@ delete them after.
 **Root emails, one per account,** that no AWS account uses or has used: AWS never reuses a closed
 account's email. One mailbox with `+` aliases works (`you+aws-security@example.com`).
 
-## 1. The organization
+## 1. The organization (`aws-org`)
 
 ```bash
 export AWS_PROFILE=management                      # your management account's profile
@@ -44,12 +44,12 @@ aws sts get-caller-identity                        # the account you expect
 git clone https://github.com/valxel-platform/platform-foundation && cd platform-foundation
 
 scripts/bootstrap-org.sh                           # first run: writes terraform.tfvars and stops
-$EDITOR tofu/live/org/terraform.tfvars             # names and root emails
+$EDITOR tofu/live/aws-org/terraform.tfvars             # names and root emails
 scripts/bootstrap-org.sh                           # checks, adopts what exists, writes a plan
 
-tofu -chdir=tofu/live/org show plan.bin            # read it
-tofu -chdir=tofu/live/org apply plan.bin
-tofu -chdir=tofu/live/org output account_ids
+tofu -chdir=tofu/live/aws-org show plan.bin            # read it
+tofu -chdir=tofu/live/aws-org apply plan.bin
+tofu -chdir=tofu/live/aws-org output account_ids
 ```
 
 `scripts/bootstrap-org.sh` applies nothing. It:
@@ -74,7 +74,7 @@ until you set staging up.
 
 **After the apply:**
 
-- Keep `tofu/live/org/terraform.tfvars` and `backend.hcl` in your password manager: they aren't in
+- Keep `tofu/live/aws-org/terraform.tfvars` and `backend.hcl` in your password manager: they aren't in
   git, and the next change to the organization needs the same `terraform.tfvars`.
   (`bootstrap-state.sh` can write `backend.hcl` again.)
 - In IAM Identity Center, assign yourself `AdministratorAccess` on the new accounts (and
@@ -113,24 +113,24 @@ its exact email and OU; the script adopts accounts it finds by email. An account
 | `Instance cannot be destroyed` (`prevent_destroy`) | An existing account is missing from `terraform.tfvars` | Put it back, exactly as it is |
 | The plan wants to create accounts you already have | The state is new or lost, and their emails in `terraform.tfvars` don't match | Make the emails match; the script adopts them |
 
-## 2. Security
+## 2. Security (`aws-security`)
 
 ```bash
-scripts/bootstrap-state.sh security                 # security account credentials
-cd tofu/live/security && tofu init -backend-config=backend.hcl && tofu apply
+scripts/bootstrap-state.sh aws-security                 # security account credentials
+cd tofu/live/aws-security && tofu init -backend-config=backend.hcl && tofu apply
 ```
 
-Then back in `live/org`, set `trail_bucket` and `trail_kms_key_arn` from its outputs and apply
+Then back in `live/aws-org`, set `trail_bucket` and `trail_kms_key_arn` from its outputs and apply
 again: the organization trail now writes to the locked bucket.
 
-## 3. tools
+## 3. The tools account (`aws-tools`)
 
 **The production tool: locked** ([clouds.md](clouds.md), the production lock). Do this step only
 once a release has passed AWS staging (docs/staging-runs.md) and you mean production to run.
 
 ```bash
-scripts/bootstrap-state.sh tools
-cd tofu/live/tools
+scripts/bootstrap-state.sh aws-tools
+cd tofu/live/aws-tools
 cp terraform.tfvars.example terraform.tfvars        # admin role ARN from Identity Center
 tofu init -backend-config=backend.hcl && tofu apply
 ```

@@ -54,7 +54,7 @@ already runs for products.
 
 ## Build order
 
-1. Organization and the security account (`live/org`, `live/security`, then `live/org` again for
+1. Organization and the security account (`live/aws-org`, `live/aws-security`, then `live/aws-org` again for
    the organization trail).
 2. tools: the control plane and the SDLC tool.
 3. nonprod: the planes, Keycloak, Kafka; register the planes; first product to development.

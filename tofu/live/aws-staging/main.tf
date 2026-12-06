@@ -78,6 +78,7 @@ module "env" {
     aws.dr = aws.dr
   }
   env                   = "staging"
+  github_subject_ref    = var.github_subject_ref
   mode                  = var.mode
   production            = false
   data_plane            = var.data_plane
@@ -98,7 +99,7 @@ module "env" {
   grafana_role_arn      = var.grafana_role_arn
   # The SDLC tool's artifacts, shared by its API and worker pods (the chart, gitops/apps/valxel).
   shared_files = true
-  # No release rehearsal here: it rehearses against production's database (tofu/live/tools).
+  # No release rehearsal here: it rehearses against production's database (tofu/live/aws-tools).
   extra_pod_roles = merge(local.extra_pod_roles, module.trace_store.pod_roles, module.audit_archive.pod_roles)
   cluster_vars    = merge(var.cluster_vars, module.trace_store.cluster_vars, module.audit_archive.cluster_vars, module.checkpoint_archive.cluster_vars, local.github_app_vars)
 }

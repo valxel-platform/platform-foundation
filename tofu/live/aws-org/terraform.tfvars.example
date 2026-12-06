@@ -14,6 +14,6 @@ accounts = {
   # prod-phi      = { name = "<org>-prod-phi", email = "you+aws-prod-phi@example.com", ou = "prod" }
   # prod-payments = { name = "<org>-prod-payments", email = "you+aws-prod-payments@example.com", ou = "prod" }
 }
-# Second apply, after live/security (docs/bootstrap.md, step 2):
-# trail_bucket      = "<live/security's trail_bucket output>"
+# Second apply, after live/aws-security (docs/bootstrap.md, step 2):
+# trail_bucket      = "<live/aws-security's trail_bucket output>"
 # trail_kms_key_arn = "arn:aws:kms:us-east-1:<security account id>:key/..."

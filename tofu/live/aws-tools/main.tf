@@ -54,6 +54,8 @@ module "env" {
     aws.dr = aws.dr
   }
   env                   = "tools"
+  github_environment    = "aws-tools" # platform-foundation's GitHub environment for this stack
+  github_subject_ref    = var.github_subject_ref
   production            = var.production
   data_plane            = var.data_plane
   data_class            = var.data_class

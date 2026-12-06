@@ -3,9 +3,9 @@
 # Run once per account, with that account's admin credentials, before the stack's first
 # `tofu init -backend-config=backend.hcl`. Safe to run again.
 #
-#   scripts/bootstrap-state.sh <stack> [region]      # stack: org, security, tools, nonprod, prod, aws-sandbox, aws-staging
+#   scripts/bootstrap-state.sh <stack> [region]      # stack: aws-org, aws-security, aws-tools, aws-sandbox, aws-staging
 set -euo pipefail
-stack=${1:?usage: bootstrap-state.sh <org|security|tools|nonprod|prod|aws-sandbox|aws-staging> [region]}
+stack=${1:?usage: bootstrap-state.sh <aws-org|aws-security|aws-tools|aws-sandbox|aws-staging> [region]}
 region=${2:-us-east-1}
 root=$(cd "$(dirname "$0")/.." && pwd)
 dir="$root/tofu/live/$stack"

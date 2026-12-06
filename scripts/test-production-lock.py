@@ -34,9 +34,9 @@ def fake(envs: dict, branches: dict | None = None):
 
 class Settings(unittest.TestCase):
     def test_main_only_with_a_reviewer_passes(self):
-        got = CHECK.check_settings({"staging", "tools"}, fake({
+        got = CHECK.check_settings({"staging", "aws-tools"}, fake({
             "staging": {"deployment_branch_policy": MAIN_ONLY},
-            "tools": {"deployment_branch_policy": MAIN_ONLY, "protection_rules": REVIEWER}}))
+            "aws-tools": {"deployment_branch_policy": MAIN_ONLY, "protection_rules": REVIEWER}}))
         self.assertEqual(got, [])
 
     def test_any_branch_fails(self):
@@ -54,7 +54,7 @@ class Settings(unittest.TestCase):
         self.assertTrue(got and "not main alone" in got[0])
 
     def test_production_without_a_reviewer_fails(self):
-        for env in ("tools", "gcp-tools", "azure-tools", "prod"):
+        for env in ("aws-tools", "gcp-tools", "azure-tools"):
             got = CHECK.check_settings({env}, fake({env: {"deployment_branch_policy": MAIN_ONLY}}))
             self.assertTrue(got and "no required reviewer" in got[0], env)
 

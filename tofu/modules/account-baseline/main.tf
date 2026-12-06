@@ -201,6 +201,7 @@ locals {
   # subject claims (valxel-platform does), else repo:<org>/<repo>.
   github_subject = var.github_repo_ids == null ? "repo:${var.github_repo}" : format("repo:%s@%s/%s@%s",
   split("/", var.github_repo)[0], var.github_repo_ids.owner, split("/", var.github_repo)[1], var.github_repo_ids.repository)
+  github_environment = var.github_environment != "" ? var.github_environment : var.env
   # GitHub's default subject names the environment, not the branch; with the repository's subject
   # template ["repo", "context", "ref"] (scripts/github-settings.sh) every subject ends with the ref.
   ci_subjects = {
@@ -209,8 +210,8 @@ locals {
       var.github_subject_ref == "default" ? [] : ["${local.github_subject}:pull_request:ref:refs/pull/*", "${local.github_subject}:ref:refs/heads/main:ref:refs/heads/main"],
     )
     apply = concat(
-      var.github_subject_ref == "ref" ? [] : ["${local.github_subject}:environment:${var.env}"],
-      var.github_subject_ref == "default" ? [] : ["${local.github_subject}:environment:${var.env}:ref:refs/heads/main"],
+      var.github_subject_ref == "ref" ? [] : ["${local.github_subject}:environment:${local.github_environment}"],
+      var.github_subject_ref == "default" ? [] : ["${local.github_subject}:environment:${local.github_environment}:ref:refs/heads/main"],
     )
   }
 }

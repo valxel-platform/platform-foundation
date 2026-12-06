@@ -1,4 +1,4 @@
-# The AWS tools cluster (tofu/live/tools): every tools cluster's layout (../base). The pinned images
+# The AWS tools cluster (tofu/live/aws-tools): every tools cluster's layout (../base). The pinned images
 # (../releases.yaml) are every cloud's.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
