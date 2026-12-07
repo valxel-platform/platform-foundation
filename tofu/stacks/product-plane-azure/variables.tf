@@ -47,3 +47,9 @@ variable "mlflow_signin_client_secret" {
   sensitive = true
   default   = ""
 }
+
+variable "hsm_keys" {
+  description = "HSM-protected keys: set by the SDLC tool for a production plane of a PHI or payments product."
+  type        = bool
+  default     = false
+}

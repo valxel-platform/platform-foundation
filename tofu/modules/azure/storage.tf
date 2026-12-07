@@ -81,11 +81,17 @@ resource "azurerm_role_assignment" "admins" {
   principal_id         = var.admin_group_object_id
 }
 
+# Software-protected keys: Key Vault charges only per request for them, where an HSM key of this size
+# is billed every month per key and per version in use. The tools and staging clusters hold no
+# customer's product data. The vault stays premium (no fee of its own) so a key can go back to HSM.
+# The name changed with the key type: the HSM keys an earlier version made are deleted after their
+# users have moved (soft-deleted under purge protection, and no longer billed once unused).
 resource "azurerm_key_vault_key" "keys" {
+  #checkov:skip=CKV_AZURE_112:Software-protected by choice: the tools and staging clusters hold no product's data, and an HSM key of this size is billed monthly per key and version
   for_each        = local.plane_keys
-  name            = "${var.name}-${each.key}"
+  name            = "${var.name}-${each.key}-sw"
   key_vault_id    = azurerm_key_vault.vaults["plane"].id
-  key_type        = "RSA-HSM"
+  key_type        = "RSA"
   key_size        = 3072
   key_opts        = ["wrapKey", "unwrapKey", "encrypt", "decrypt"]
   expiration_date = timeadd(plantimestamp(), "17520h")
@@ -100,7 +106,8 @@ resource "azurerm_key_vault_key" "keys" {
   }
 
   lifecycle {
-    ignore_changes = [expiration_date]
+    ignore_changes        = [expiration_date]
+    create_before_destroy = true
   }
 
   depends_on = [azurerm_role_assignment.applier_keys]

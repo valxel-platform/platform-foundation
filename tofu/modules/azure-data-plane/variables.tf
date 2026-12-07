@@ -160,3 +160,9 @@ variable "mlflow_signin_client_secret" {
   sensitive   = true
   default     = "" # until the tool registers the plane's client: MLflow's sign-in then refuses everyone
 }
+
+variable "hsm_keys" {
+  description = "Keep the plane's keys (etcd, the product's) in Key Vault's HSM: the SDLC tool sets it for a production plane of a PHI or payments product. Otherwise software-protected keys, billed only per request."
+  type        = bool
+  default     = false
+}
