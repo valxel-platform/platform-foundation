@@ -50,9 +50,9 @@ variable "admin_group_object_id" {
 }
 
 variable "kubernetes_version" {
-  description = "AKS minor version; patches follow the stable channel."
+  description = "AKS minor version. Empty (the default): AKS's default for new clusters, and the stable channel upgrades it, so a pinned minor never ages into one AKS offers only with LTS."
   type        = string
-  default     = "1.33"
+  default     = null
 }
 
 variable "node_vm_size" {

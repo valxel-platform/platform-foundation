@@ -15,9 +15,9 @@ resource "azurerm_application_insights" "plane" {
   workspace_id        = azurerm_log_analytics_workspace.plane.id
   application_type    = "other"
   # Products' traces arrive already sampled, a whole trace at a time (product-telemetry's sampler).
-  sampling_percentage           = 100
-  local_authentication_disabled = false # the trace collector's exporter signs in with the connection string
-  tags                          = local.tags
+  sampling_percentage          = 100
+  local_authentication_enabled = true # the trace collector's exporter signs in with the connection string
+  tags                         = local.tags
 }
 
 resource "azurerm_monitor_workspace" "plane" {

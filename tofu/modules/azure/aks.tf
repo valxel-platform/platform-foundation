@@ -152,6 +152,6 @@ resource "azurerm_application_insights" "agents" {
   sampling_percentage = 100
   # The collector's Azure Monitor exporter signs in with the connection string, which Microsoft
   # doesn't count as a secret: it only lets a sender write here.
-  local_authentication_disabled = false
-  tags                          = local.tags
+  local_authentication_enabled = true
+  tags                         = local.tags
 }
