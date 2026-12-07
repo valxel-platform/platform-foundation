@@ -122,7 +122,21 @@ say "the three subscriptions are in $group"
 
 # ---------------------------------------------------------------- 4. resource providers
 step "4. Resource providers"
-providers=(Microsoft.ContainerService Microsoft.DBforPostgreSQL Microsoft.KeyVault Microsoft.Storage
+# Host encryption (every node pool sets it) is a Compute feature each subscription registers once;
+# without it AKS refuses the cluster (SubscriptionNotEnabledEncryptionAtHost).
+host_encryption() {
+  az feature register --namespace Microsoft.Compute --name EncryptionAtHost --subscription "$1" >/dev/null
+  for _ in $(seq 60); do
+    state=$(az feature show --namespace Microsoft.Compute --name EncryptionAtHost --subscription "$1" --query properties.state -o tsv)
+    [ "$state" = Registered ] && break
+    sleep 10
+  done
+  [ "$state" = Registered ] || stop "EncryptionAtHost is still $state in $1: run this again in a few minutes"
+  az provider register --namespace Microsoft.Compute --subscription "$1" >/dev/null
+  say "host encryption enabled in $1"
+}
+for role in staging sandbox-nonprod sandbox-prod; do host_encryption "$(sub "$role")"; done
+providers=(Microsoft.Compute Microsoft.ContainerService Microsoft.DBforPostgreSQL Microsoft.KeyVault Microsoft.Storage
   Microsoft.Network Microsoft.ManagedIdentity Microsoft.OperationalInsights Microsoft.Insights Microsoft.Consumption)
 for role in staging sandbox-nonprod sandbox-prod; do
   for rp in "${providers[@]}"; do az provider register --namespace "$rp" --subscription "$(sub "$role")" >/dev/null; done
