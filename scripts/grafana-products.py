@@ -108,7 +108,7 @@ def check_dashboards(p: dict) -> list[str]:
     if len(json.dumps(boards, separators=(",", ":"))) > MAX_PRODUCT_BYTES:
         out.append(f"dashboards: at most {MAX_PRODUCT_BYTES // 1000} kB of JSON")
     uids = [str(b.get("uid", "")) for b in boards]
-    for b, uid in zip(boards, uids):
+    for b, uid in zip(boards, uids, strict=True):
         if not DASHBOARD_UID.match(uid) or not uid.startswith(f"valxel-{pid}-") or uid == "valxel-http":
             out.append(f"dashboards: uid {uid or '(none)'} must be valxel-{pid}-<name>")
         if not str(b.get("title", "")).strip():
@@ -163,10 +163,12 @@ def render(products: list[dict]) -> str:
     out = (HEADER + "apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: grafana-sign-in\n  namespace: grafana\n"
            "data:\n  values.yaml: |\n" + _indent(json.dumps(values, indent=2), 4) +
            "---\napiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: grafana-products\n  namespace: grafana\n"
-           "data:\n  products.json: |\n" + _indent(json.dumps([_listed(p) for p in products], indent=2, sort_keys=True), 4)
+           "data:\n  products.json: |\n"
+           + _indent(json.dumps([_listed(p) for p in products], indent=2, sort_keys=True), 4)
            + "".join(f"  dashboards-{p['product']}.json: |\n" + _indent(json.dumps(p["dashboards"], sort_keys=True), 4)
                      for p in products if p.get("dashboards")))
-    if (size := len(out.encode())) > MAX_CONFIGMAP_BYTES:  # sign-in and products ConfigMaps together: an upper bound
+    # The sign-in and products ConfigMaps together: an upper bound for the products one.
+    if (size := len(out.encode())) > MAX_CONFIGMAP_BYTES:
         raise SystemExit(f"grafana-products would be {size} bytes, over Kubernetes' 1 MiB for a ConfigMap: "
                          "split the dashboards into a ConfigMap of their own (docs/grafana.md)")
     readers = sorted({(w["account"], w["region"], reader_role(p)) for p, _, w in aws_planes(products)})
