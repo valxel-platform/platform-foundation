@@ -7,8 +7,8 @@ and budgets. The map across clouds is [clouds.md](clouds.md).
 | AWS (tofu/live/aws-org) | Azure (tofu/live/azure-org) |
 |---|---|
 | organization root | management group `valxel`, under the tenant root |
-| OUs security, platform, nonprod, prod, sandbox | management groups `valxel-security`, `-platform`, `-nonprod`, `-prod`, `-sandbox` |
-| accounts security, tools, nonprod, prod | subscriptions `valxel-security`, `-tools`, `-nonprod`, `-prod`, each with a budget alert |
+| OUs security, platform, sandbox | management groups `valxel-security`, `-platform`, `-sandbox` |
+| accounts security, tools | subscriptions `valxel-security`, `-tools`, each with a budget alert (staging's and the sandbox customer's: the sandbox script) |
 | guardrail SCP | Azure Policy on `valxel`, below |
 | organization trail | every subscription's activity log to the `valxel-audit` Log Analytics workspace in security (400 days, delete-locked) |
 | `valxel-foundation-apply` in tools | `gh-production` in tools: only platform-foundation's `azure-tools` environment may act as it |
@@ -16,6 +16,12 @@ and budgets. The map across clouds is [clouds.md](clouds.md).
 `tofu/live/azure-tools` (the production tool) is written and locked (clouds.md, the production
 lock); its state account is made here. When it's applied it installs Flux, which installs the tool
 from its chart (docs/tools-clusters.md).
+
+An earlier version also made `valxel-nonprod` and `valxel-prod`. The organization no longer holds
+them (design D16): the script forgets their management groups, places, activity log exports and
+budgets, deleting nothing. To repurpose one as the sandbox customer's, rename it
+(`az account subscription rename --id <id> --name valxel-sandbox-nonprod`) and run
+`scripts/bootstrap-azure-sandbox.sh`, then this script again.
 
 ## Before you start
 
@@ -30,7 +36,7 @@ az login
 scripts/bootstrap-azure-org.sh --budget-email <address>     # --help for the options
 ```
 
-It finds (or makes) the four subscriptions, registers resource providers, makes the state storage
+It finds (or makes) the security and tools subscriptions, registers resource providers, makes the state storage
 (Entra ID only), writes `terraform.tfvars` and `backend.hcl`, adopts `valxel-sandbox` if
 `bootstrap-azure-sandbox.sh` made it first, applies after showing the plan, and saves
 `AZURE_PRODUCTION_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_TOOLS_SUBSCRIPTION` and

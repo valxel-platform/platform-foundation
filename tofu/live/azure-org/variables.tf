@@ -1,10 +1,8 @@
 variable "subscriptions" {
-  description = "The four subscriptions by role (security, tools, nonprod, prod)."
+  description = "The organization's own subscriptions by role (security, tools)."
   type = object({
     security = string
     tools    = string
-    nonprod  = string
-    prod     = string
   })
 }
 

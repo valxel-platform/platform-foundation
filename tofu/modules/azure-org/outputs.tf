@@ -1,5 +1,5 @@
 output "management_groups" {
-  description = "Management group IDs by name (root, security, platform, nonprod, prod, sandbox)."
+  description = "Management group IDs by name (root, security, platform, sandbox)."
   value = merge({ root = azurerm_management_group.root.id, sandbox = azurerm_management_group.sandbox.id },
   { for k, g in azurerm_management_group.groups : k => g.id })
 }

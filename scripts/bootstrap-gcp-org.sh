@@ -14,11 +14,11 @@
 #      public address), so enforcing them breaks nothing
 #   6. writes tofu/live/gcp-org's terraform.tfvars and backend.hcl (git ignores them: keep copies in
 #      your password manager)
-#   7. links the four projects to billing where the billing account's quota allows (a new account
+#   7. links the security and tools projects to billing where the billing account's quota allows (a new account
 #      takes only a few projects; the rest wait, and you ask Google for more), adopts the
 #      organization policies Google already set (new organizations get some by default), then
-#      applies tofu/live/gcp-org: folders security, platform, nonprod and prod; projects security,
-#      tools, nonprod and prod with budget alerts; the organization policies; the audit log sink;
+#      applies tofu/live/gcp-org: folders security and platform; projects security and
+#      tools with budget alerts, and workspaces; the organization policies; the audit log sink;
 #      GitHub's promotion identity in the tools project
 #   8. saves its outputs as Actions secrets in <org>/platform-foundation
 #
@@ -175,7 +175,7 @@ github_owner_id = "$(gh api "orgs/$gh_org" --jq .id)"
 repository_ids = {
   platform-foundation = "$(gh api "repos/$gh_org/platform-foundation" --jq .id)"
 }
-# monthly_budgets_usd  = { security = 20, tools = 400, nonprod = 50, prod = 50 }
+# monthly_budgets_usd  = { security = 20, tools = 400 }
 # allowed_customer_ids = ["C0xxxxxxx"]   # only identities of your Workspace or Cloud Identity may be granted roles
 # lock_audit_bucket    = true            # for good, once the retention is right
 EOF
@@ -192,7 +192,7 @@ tofu -chdir="$dir" init -input=false -backend-config=backend.hcl >/dev/null
 # Billing: link each project that exists, in order of need, until the billing account's quota
 # stops it. The stack then keeps exactly those linked (billed_projects).
 billed="" quota=""
-for role in security tools nonprod prod; do
+for role in security tools; do
   p="$name-$role-$suffix"
   if ! gcloud projects describe "$p" >/dev/null 2>&1; then
     billed="$billed \"$role\","; continue # the apply makes it, billed
@@ -221,7 +221,22 @@ fi
 
 # A failed create (the billing link) leaves a project marked for replacement; the project is fine.
 # (workspaces holds only service accounts and needs no billing: agentic-sdlc ADR 0014.)
-for role in security tools nonprod prod workspaces; do
+# What the organization no longer holds (design D16): an earlier version's nonprod and prod
+# folders, projects and budgets. Out of the state, as they are in Google Cloud: nothing is deleted.
+for role in nonprod prod; do
+  for key in "google_billing_budget.projects[\"$role\"]" "google_project.projects[\"$role\"]" "google_folder.folders[\"$role\"]"; do
+    tofu -chdir="$dir" state list 2>/dev/null | grep -qxF "module.org.$key" || continue
+    tofu -chdir="$dir" state rm "module.org.$key" >/dev/null
+    say "forgot $key (it stays in Google Cloud as it is)"
+  done
+  if gcloud projects describe "$name-$role-$suffix" >/dev/null 2>&1; then
+    say "$name-$role-$suffix is no longer the organization's: to make it the sandbox customer's, move it to the sandbox"
+    say "  folder (gcloud projects move $name-$role-$suffix --folder <sandbox folder>) and give it to"
+    say "  scripts/bootstrap-gcp-sandbox.sh as --$role"
+  fi
+done
+
+for role in security tools workspaces; do
   tofu -chdir="$dir" untaint "module.org.google_project.projects[\"$role\"]" >/dev/null 2>&1 || true
 done
 
