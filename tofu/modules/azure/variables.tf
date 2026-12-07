@@ -174,3 +174,13 @@ variable "gitops" {
   type        = bool
   default     = false
 }
+
+variable "node_zones" {
+  description = "Availability zones for the node pools. A subscription may offer a VM size in fewer than the region's three (az vm list-skus --location <region> --size <size> --query \"[].restrictions\"): give it the zones it allows."
+  type        = list(string)
+  default     = ["1", "2", "3"]
+  validation {
+    condition     = length(var.node_zones) > 0 && alltrue([for z in var.node_zones : contains(["1", "2", "3"], z)])
+    error_message = "node_zones: one or more of \"1\", \"2\", \"3\"."
+  }
+}

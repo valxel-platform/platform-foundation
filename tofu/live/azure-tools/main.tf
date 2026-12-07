@@ -64,6 +64,7 @@ provider "azurerm" {
 
 module "plane" {
   source                  = "../../modules/azure"
+  node_zones              = var.node_zones
   location                = var.location
   name                    = "valxel-tools"
   domain                  = var.domain

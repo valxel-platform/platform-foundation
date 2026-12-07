@@ -20,3 +20,7 @@ chart_values = {
   github = { appId = "<delivery App id>", provisionerAppId = "<provisioning App id>", appSlug = "<slug>", appClientId = "<client id>", provisionerAppSlug = "<slug>", provisionerAppClientId = "<client id>" }
   gateway = { toolKeySha256 = "<sha256 of the tool's gateway key>" }
 }
+
+# The zones the subscription allows for the node size, if fewer than three:
+#   az vm list-skus --location eastus2 --size Standard_D4ds_v5 --query "[].restrictions" -o json
+# node_zones = ["3"]

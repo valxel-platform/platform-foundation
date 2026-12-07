@@ -83,7 +83,7 @@ resource "azurerm_kubernetes_cluster" "plane" {
     auto_scaling_enabled         = true
     min_count                    = 2
     max_count                    = 6
-    zones                        = ["1", "2", "3"]
+    zones                        = var.node_zones
     os_sku                       = "AzureLinux"
     os_disk_type                 = "Ephemeral"
     os_disk_size_gb              = 128
@@ -120,7 +120,7 @@ resource "azurerm_kubernetes_cluster_node_pool" "sandbox" {
   auto_scaling_enabled    = true
   min_count               = 0
   max_count               = var.sandbox_max_nodes
-  zones                   = ["1", "2", "3"]
+  zones                   = var.node_zones
   host_encryption_enabled = true
   max_pods                = 50
   node_labels             = { "valxel.dev/pool" = "sessions" }
