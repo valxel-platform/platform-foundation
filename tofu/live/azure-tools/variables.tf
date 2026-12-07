@@ -53,3 +53,9 @@ variable "chart_values" {
   type        = any
   default     = {}
 }
+
+variable "node_zones" {
+  description = "Availability zones for the cluster's nodes: the ones the subscription allows for the node size (some subscriptions get fewer than three)."
+  type        = list(string)
+  default     = ["1", "2", "3"]
+}

@@ -3,3 +3,7 @@ location              = "eastus2"
 domain                = "sdlc.azure-staging.valxel.dev"
 admin_cidrs           = { office = "203.0.113.0/24" }
 admin_group_object_id = "00000000-0000-0000-0000-000000000000"
+
+# The zones the subscription allows for the node size, if fewer than three:
+#   az vm list-skus --location eastus2 --size Standard_D4ds_v5 --query "[].restrictions" -o json
+# node_zones = ["3"]
