@@ -24,7 +24,20 @@ are Enterprise features. So each product is an organization named by its id. It 
   product's metrics;
 - the platform's **HTTP requests** dashboard, in the Platform folder: requests per second, the share
   of server errors and latency (p50, p95, p99) per route, for one component in one environment.
-  Teams copy it to change it; the sync rewrites the original.
+  Teams copy it to change it; the sync rewrites the original;
+- the product's own dashboards, in the Product folder: what the SDLC tool renders from the
+  observability plan approved at G4, a row per component from the platform's template for its kind
+  (HTTP service, event worker, agent, ...) with its approved targets. They arrive in the product
+  file's `dashboards`, through the same reviewed pull request as the rest of it; the sync writes
+  them as listed and removes any it no longer lists. To change one, change the plan (G4, or the
+  tool's tuning review): the next product file carries it.
+
+**A product's dashboards read only its planes.** `scripts/grafana-products.py` refuses a dashboard
+whose panels name any data source but `$datasource` (the plane picker, which lists only the
+organization's own data sources), whose uid isn't `valxel-<product>-<name>`, or that is too large:
+20 dashboards and 200 kB of JSON per product, and all products' together under Kubernetes' 1 MiB
+for the `grafana-products` ConfigMap. Past that it fails CI, and the dashboards need a ConfigMap of
+their own.
 
 **Only the product's own series.** On AWS every product shares its plane's account, so a data
 source pointed straight at CloudWatch would answer with every product's metrics. Instead each
@@ -130,6 +143,9 @@ The admin account signs in only through the API: the login form is off. The sync
 
 - How CloudWatch names the request histogram in PromQL. The dashboard expects
   `http_server_requests_seconds`, with `_count` for rates, and the `project` label.
+- That CloudWatch's PromQL has `histogram_fraction` for native histograms: the products'
+  dashboards read the share of requests within the latency target with it on AWS (the bucket
+  counts elsewhere).
 - The signer's image tag (`public.ecr.aws/aws-observability/aws-sigv4-proxy:1.13.1`, from its
   v1.13.1 release).
 
