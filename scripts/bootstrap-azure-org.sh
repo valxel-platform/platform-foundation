@@ -98,6 +98,20 @@ done
 
 # ---------------------------------------------------------------- 3. resource providers
 step "3. Resource providers"
+# Host encryption (every node pool sets it) is a Compute feature each subscription registers once;
+# without it AKS refuses the cluster (SubscriptionNotEnabledEncryptionAtHost).
+host_encryption() {
+  az feature register --namespace Microsoft.Compute --name EncryptionAtHost --subscription "$1" >/dev/null
+  for _ in $(seq 60); do
+    state=$(az feature show --namespace Microsoft.Compute --name EncryptionAtHost --subscription "$1" --query properties.state -o tsv)
+    [ "$state" = Registered ] && break
+    sleep 10
+  done
+  [ "$state" = Registered ] || stop "EncryptionAtHost is still $state in $1: run this again in a few minutes"
+  az provider register --namespace Microsoft.Compute --subscription "$1" >/dev/null
+  say "host encryption enabled in $1"
+}
+host_encryption "$sub_tools"
 providers="Microsoft.Insights Microsoft.OperationalInsights Microsoft.Consumption Microsoft.Management Microsoft.PolicyInsights Microsoft.ManagedIdentity Microsoft.Storage"
 all_subs="$sub_security $sub_tools $(printf '%s' "$sandbox" | tr -d '",')"
 for s in $all_subs; do
