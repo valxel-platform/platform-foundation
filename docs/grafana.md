@@ -26,8 +26,8 @@ are Enterprise features. So each product is an organization named by its id. It 
   of server errors and latency (p50, p95, p99) per route, for one component in one environment.
   Teams copy it to change it; the sync rewrites the original;
 - the product's own dashboards, in the Product folder: what the SDLC tool renders from the
-  observability plan approved at G4, a row per component from the platform's template for its kind
-  (HTTP service, event worker, agent, ...) with its approved targets. They arrive in the product
+  observability plan approved at G4, a row per component from its dashboard template (the
+  catalog entry for its kind: HTTP service, event worker, agent, ...) with its approved targets. They arrive in the product
   file's `dashboards`, through the same reviewed pull request as the rest of it; the sync writes
   them as listed and removes any it no longer lists. To change one, change the plan (G4, or the
   tool's tuning review): the next product file carries it.
