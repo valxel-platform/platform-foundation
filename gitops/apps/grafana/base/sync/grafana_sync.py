@@ -10,7 +10,10 @@ team sync are Enterprise features. So each product is its own organization, name
   API through that account's metrics reader, which adds the product's project to every query;
   Managed Service for Prometheus in its Google Cloud project; or its Azure Monitor workspace;
 - the platform's dashboards (HTTP requests, errors and latency per route), the same PromQL on every
-  cloud apart from how a latency percentile is read.
+  cloud apart from how a latency percentile is read, in its Platform folder;
+- the product's own dashboards (dashboards-<PRODUCT>.json beside products.json): what the Valxel SDLC
+  rendered from the observability plan approved at G4, in its Product folder. One that is no
+  longer listed is removed; the platform's checks let them read only the product's planes.
 
 Who may open an organization is the Valxel SDLC's, at each sign-in (its Support page): Grafana's only
 sign-in is the tool, whose groups claim (<PRODUCT>/<Viewer|Editor>) the generated org_mapping turns
@@ -36,6 +39,7 @@ from typing import Any
 NATIVE_HISTOGRAMS = {"aws": True, "gcp": False, "azure": False}
 PLANES = ("prod", "nonprod")  # prod first: the dashboards open on production
 DASHBOARD_UID = "valxel-http"
+PRODUCT_FOLDER = "product"
 
 
 class Grafana:
@@ -194,13 +198,44 @@ def sync_product(g: Grafana, product: dict, cloud: str, token: str = "", tool_ur
     g.call("POST", "/api/dashboards/db", {"dashboard": dashboard(cloud, product["product"], tool_url),
                                           "folderUid": folder["uid"],
                                           "overwrite": True, "message": "platform sync"}, org=org)
-    return {"product": product["product"], "org": org, "datasources": sources}
+    own = product_dashboards(g, org, product.get("dashboards") or [])
+    return {"product": product["product"], "org": org, "datasources": sources, "dashboards": own}
+
+
+def product_dashboards(g: Grafana, org: int, boards: list[dict]) -> list[str]:
+    """The product's own dashboards in its Product folder, exactly: listed ones written, others removed."""
+    if not boards and not g.call("GET", f"/api/folders/{PRODUCT_FOLDER}", org=org):
+        return []
+    folder = g.call("GET", f"/api/folders/{PRODUCT_FOLDER}", org=org) or g.call(
+        "POST", "/api/folders", {"uid": PRODUCT_FOLDER, "title": "Product"}, org=org)
+    wanted = []
+    for b in boards:
+        g.call("POST", "/api/dashboards/db", {"dashboard": {**b, "id": None}, "folderUid": folder["uid"],
+                                              "overwrite": True, "message": "product sync"}, org=org)
+        wanted.append(b["uid"])
+    found = g.call("GET", f"/api/search?type=dash-db&folderUIDs={PRODUCT_FOLDER}", org=org) or []
+    for gone in sorted({d["uid"] for d in found} - set(wanted)):
+        g.call("DELETE", f"/api/dashboards/uid/{gone}", org=org)
+    return wanted
+
+
+def with_dashboards(products: list[dict], directory: str) -> list[dict]:
+    """Each product with its own dashboards, from dashboards-<PRODUCT>.json where there is one."""
+    out = []
+    for product in products:
+        path = os.path.join(directory, f"dashboards-{product['product']}.json")
+        if os.path.exists(path):
+            with open(path) as f:
+                product = {**product, "dashboards": json.load(f)}
+        out.append(product)
+    return out
 
 
 def main() -> int:
     cloud = os.environ["CLOUD"]
-    with open(os.environ.get("PRODUCTS", "/config/products.json")) as f:
-        products = json.load(f)
+    path = os.environ.get("PRODUCTS", "/config/products.json")
+    with open(path) as f:
+        products = with_dashboards(json.load(f), os.path.dirname(path))
     g = Grafana(os.environ.get("GRAFANA_URL", "http://grafana.grafana.svc"), os.environ["GF_ADMIN_USER"],
                 os.environ["GF_ADMIN_PASSWORD"])
     token = gcp_token() if cloud == "gcp" else ""

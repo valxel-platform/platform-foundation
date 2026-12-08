@@ -36,6 +36,16 @@ EMR = {"product": "EMR", "project": "emr", "data_class": "general",
        "planes": {"nonprod": {"account": "111111111111", "region": "us-east-1"}}}
 
 
+def board(uid: str = "valxel-pay-components", source: object = None) -> dict:
+    """A product dashboard as the Valxel SDLC renders one from its G4 plan."""
+    ds = {"uid": "$datasource"} if source is None else source
+    return {"uid": uid, "title": "PAY: components",
+            "templating": {"list": [{"name": "datasource", "type": "datasource", "query": "prometheus"},
+                                    {"name": "environment", "type": "query", "datasource": {"uid": "$datasource"}}]},
+            "panels": [{"type": "timeseries", "title": "Requests", "datasource": ds,
+                        "targets": [{"refId": "A", "expr": "sum(rate(x[5m]))", "datasource": ds}]}]}
+
+
 class Generator(unittest.TestCase):
     def test_the_tools_groups_map_each_product_to_its_own_organization(self) -> None:
         out = gen.render([PAY, EMR])
@@ -73,6 +83,28 @@ class Generator(unittest.TestCase):
                          ["statements"], ['delete_key(attributes, "valxel.data_class")'])
         collector = (ROOT / "gitops/apps/product-telemetry/base/collector.yaml").read_text()
         self.assertIn("{ key: valxel.data_class, action: delete }", collector)
+
+    def test_a_products_dashboards_read_only_its_own_planes(self) -> None:
+        self.assertEqual(gen.check({**PAY, "dashboards": [board()]}), [])
+        for bad, why in (
+            ([board(source={"uid": "cloudwatch-other"})], "reads cloudwatch-other"),
+            ([board(source="-- Mixed --")], "reads -- Mixed --"),
+            ([board("valxel-emr-components")], "must be valxel-pay-<name>"),
+            ([board("valxel-http")], "must be valxel-pay-<name>"),
+            ([board(), board()], "twice"),
+            ([{**board(), "title": ""}], "needs a title"),
+            ({"uid": "x"}, "must be a list"),
+        ):
+            self.assertIn(why, " ".join(gen.check({**PAY, "dashboards": bad})), why)
+
+    def test_dashboards_go_beside_the_products_not_in_them(self) -> None:
+        out = gen.render([{**PAY, "dashboards": [board()]}, EMR])
+        listed = json.loads(out.split("products.json: |\n", 1)[1].split("  dashboards-", 1)[0])
+        self.assertNotIn("dashboards", listed[0])
+        self.assertIn("  dashboards-PAY.json: |\n", out)
+        self.assertNotIn("dashboards-EMR.json", out)
+        big = [board(f"valxel-pay-b{i}") | {"description": "x" * 12000} for i in range(19)]
+        self.assertIn("kB of JSON", " ".join(gen.check({**PAY, "dashboards": big})))
 
     def test_duplicates_fail_and_the_files_are_read_in_order(self) -> None:
         with tempfile.TemporaryDirectory() as d:
@@ -133,6 +165,12 @@ class FakeGrafana:
         if path == "/api/dashboards/db":
             self.dashboards[(org, body["dashboard"]["uid"])] = body
             return {}, 200
+        if path.startswith("/api/search?"):
+            folder = path.split("folderUIDs=", 1)[1]
+            return [{"uid": u} for (o, u), b in self.dashboards.items() if o == org and b["folderUid"] == folder], 200
+        if path.startswith("/api/dashboards/uid/") and method == "DELETE":
+            self.dashboards.pop((org, path.rsplit("/", 1)[1]))
+            return {}, 200
         raise AssertionError(f"unexpected {method} {path}")
 
 
@@ -143,7 +181,7 @@ class Sync(unittest.TestCase):
 
     def test_a_product_gets_its_own_org_datasources_and_dashboard_and_repeating_changes_nothing(self) -> None:
         out = sync.sync_product(self.g, PAY, "aws")
-        self.assertEqual(out, {"product": "PAY", "org": 2, "datasources": ["pay-prod", "pay-nonprod"]})
+        self.assertEqual(out, {"product": "PAY", "org": 2, "datasources": ["pay-prod", "pay-nonprod"], "dashboards": []})
         prod = self.fake.datasources[(2, "pay-prod")]
         self.assertEqual(prod["type"], "prometheus")
         self.assertEqual(prod["url"], "http://metrics-reader-222222222222-us-east-1.grafana.svc")
@@ -156,6 +194,26 @@ class Sync(unittest.TestCase):
         sync.sync_product(self.g, PAY, "aws")
         self.assertEqual(self.fake.orgs, {"Main Org.": 1, "PAY": 2})
         self.assertEqual(len(self.fake.datasources), 2)
+
+    def test_a_products_own_dashboards_are_kept_exactly_in_its_product_folder(self) -> None:
+        out = sync.sync_product(self.g, {**PAY, "dashboards": [board(), board("valxel-pay-agents")]}, "aws")
+        org = out["org"]
+        self.assertEqual(out["dashboards"], ["valxel-pay-components", "valxel-pay-agents"])
+        self.assertEqual(self.fake.dashboards[(org, "valxel-pay-agents")]["folderUid"], "product")
+        self.assertEqual(self.fake.dashboards[(org, "valxel-http")]["folderUid"], "valxel")
+        # One no longer listed goes; the platform's stays.
+        sync.sync_product(self.g, {**PAY, "dashboards": [board()]}, "aws")
+        self.assertNotIn((org, "valxel-pay-agents"), self.fake.dashboards)
+        self.assertIn((org, "valxel-pay-components"), self.fake.dashboards)
+        sync.sync_product(self.g, PAY, "aws")
+        self.assertEqual({u for o, u in self.fake.dashboards if o == org}, {"valxel-http"})
+
+    def test_the_job_reads_each_products_dashboards_beside_the_list(self) -> None:
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / "dashboards-PAY.json").write_text(json.dumps([board()]))
+            got = sync.with_dashboards([PAY, EMR], d)
+        self.assertEqual(got[0]["dashboards"][0]["uid"], "valxel-pay-components")
+        self.assertNotIn("dashboards", got[1])
 
     def test_gcp_and_azure_datasources(self) -> None:
         gcp = sync.datasource(PAY, "prod", {"project": "acme-pay-prod"}, "gcp", token="tok")
