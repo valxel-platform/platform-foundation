@@ -1,0 +1,43 @@
+# One replica, looping every minute (watchdog.py). It reaches the tool the way people do, through
+# its public address, and the operator's webhook, PagerDuty and SMTP; nothing else.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: valxel-watchdog
+  namespace: valxel-watchdog
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: valxel-watchdog }
+  template:
+    metadata:
+      labels: { app: valxel-watchdog }
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: watchdog
+          image: python:3.13-slim
+          command: [python3, -u, /watchdog/watchdog.py]
+          env:
+            - name: TOOL_URL
+              value: https://sdlc.${domain}
+          envFrom:
+            - secretRef: { name: valxel-watchdog }
+          resources:
+            requests: { cpu: 10m, memory: 32Mi }
+            limits: { memory: 64Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          volumeMounts:
+            - { name: watchdog, mountPath: /watchdog, readOnly: true }
+      volumes:
+        - name: watchdog
+          configMap:
+            name: valxel-watchdog
