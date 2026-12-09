@@ -7,11 +7,14 @@ from __future__ import annotations
 
 import importlib.util
 import io
+import hashlib
+import hmac
 import json
 import sys
 import tempfile
 import unittest
 import urllib.error
+from typing import Any
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -44,6 +47,14 @@ def board(uid: str = "valxel-pay-components", source: object = None) -> dict:
                                     {"name": "environment", "type": "query", "datasource": {"uid": "$datasource"}}]},
             "panels": [{"type": "timeseries", "title": "Requests", "datasource": ds,
                         "targets": [{"refId": "A", "expr": "sum(rate(x[5m]))", "datasource": ds}]}]}
+
+
+def rules(*names: str, product: str = "PAY") -> list[dict]:
+    """G4's rules as the Valxel SDLC renders them into the product file."""
+    return [{"alert": n, "expr": 'sum(rate(x{component="api"}[1h])) > 0.0144', "for": "2m",
+             "labels": {"valxel_product": product, "component": "api", "severity": "critical",
+                        "valxel_alert": "fast-burn"},
+             "annotations": {"summary": f"api: {n}"}} for n in names]
 
 
 class Generator(unittest.TestCase):
@@ -106,6 +117,22 @@ class Generator(unittest.TestCase):
         big = [board(f"valxel-pay-b{i}") | {"description": "x" * 12000} for i in range(19)]
         self.assertIn("kB of JSON", " ".join(gen.check({**PAY, "dashboards": big})))
 
+    def test_alert_rules_are_named_labelled_and_written_beside_the_products(self) -> None:
+        self.assertEqual(gen.check({**PAY, "alerts": rules("api-fast-burn")}), [])
+        for bad, why in (
+            (rules("API fast"), "lower case"),
+            (rules("api-fast-burn", product="EMR"), "labelled with its product (PAY)"),
+            ([{**rules("a")[0], "labels": {"valxel_product": "PAY"}}], "and a component"),
+            ([{**rules("a")[0], "expr": " "}], "needs an expr"),
+            ([{**rules("a")[0], "for": "two minutes"}], "a duration like 5m"),
+            (rules("a", "a"), "twice"),
+            ({"alert": "a"}, "must be a list"),
+        ):
+            self.assertIn(why, " ".join(gen.check({**PAY, "alerts": bad})), why)
+        out = gen.render([{**PAY, "alerts": rules("api-fast-burn")}, EMR])
+        self.assertIn("  alerts-PAY.json: |\n", out)
+        self.assertNotIn('"alerts"', out.split("products.json: |\n", 1)[1].split("  alerts-", 1)[0])
+
     def test_duplicates_fail_and_the_files_are_read_in_order(self) -> None:
         with tempfile.TemporaryDirectory() as d:
             for name in ("b.json", "a.json"):
@@ -118,7 +145,40 @@ class Generator(unittest.TestCase):
         self.assertEqual(gen.main(["--check"]), 0)
 
 
-class FakeGrafana:
+class _Provisioning:
+    """Grafana's alerting provisioning API, per organization."""
+
+    def provisioning(self, method: str, path: str, body: Any, org: int) -> Any:
+        store = self.alerting.setdefault(org, {"points": {}, "rules": {}, "policy": None})
+        if path == "contact-points":
+            if method == "GET":
+                return list(store["points"].values())
+            store["points"][body["uid"]] = body
+            return body
+        if path.startswith("contact-points/"):
+            store["points"][path.split("/", 1)[1]] = body
+            return body
+        if path == "policies":
+            store["policy"] = body
+            return {}
+        if path == "alert-rules":
+            if method == "GET":
+                return [{**r, "folderUID": r["folderUID"]} for r in store["rules"].values()]
+            assert body["uid"] not in store["rules"]
+            store["rules"][body["uid"]] = body
+            return body
+        if path.startswith("alert-rules/"):
+            uid = path.split("/", 1)[1]
+            if method == "DELETE":
+                store["rules"].pop(uid)
+            else:
+                assert uid in store["rules"]
+                store["rules"][uid] = body
+            return {}
+        raise AssertionError(path)
+
+
+class FakeGrafana(_Provisioning):
     """Enough of Grafana's API: organizations, data sources and dashboards, per organization."""
 
     def __init__(self) -> None:
@@ -127,6 +187,7 @@ class FakeGrafana:
         self.dashboards: dict[tuple[int, str], dict] = {}
         self.folders: dict[tuple[int, str], dict] = {}
         self.calls: list[tuple[str, str, int | None]] = []
+        self.alerting: dict[int, dict] = {}
 
     def __call__(self, req, timeout=None):
         method, path = req.get_method(), req.full_url.split("svc", 1)[1]
@@ -165,6 +226,8 @@ class FakeGrafana:
         if path == "/api/dashboards/db":
             self.dashboards[(org, body["dashboard"]["uid"])] = body
             return {}, 200
+        if path.startswith("/api/v1/provisioning/"):
+            return self.provisioning(method, path[len("/api/v1/provisioning/"):], body, org), 200
         if path.startswith("/api/search?"):
             folder = path.split("folderUIDs=", 1)[1]
             return [{"uid": u} for (o, u), b in self.dashboards.items() if o == org and b["folderUid"] == folder], 200
@@ -214,6 +277,45 @@ class Sync(unittest.TestCase):
             got = sync.with_dashboards([PAY, EMR], d)
         self.assertEqual(got[0]["dashboards"][0]["uid"], "valxel-pay-components")
         self.assertNotIn("dashboards", got[1])
+
+    def test_a_products_rules_run_on_its_production_plane_and_notify_the_tool_with_its_own_token(self) -> None:
+        secret = "the-tools-signals-secret"
+        out = sync.sync_product(self.g, {**PAY, "alerts": rules("api-fast-burn", "api-at-capacity")}, "aws",
+                                tool_url="https://sdlc.example.com/", signals_secret=secret)
+        org = out["org"]
+        alerting = self.fake.alerting[org]
+        [point] = alerting["points"].values()
+        self.assertEqual(point["settings"]["url"], "https://sdlc.example.com/api/signals/alertmanager")
+        # The product's own token, as the tool derives it: it raises signals for PAY only.
+        want = "vxs_" + hmac.new(secret.encode(), b"signals:product:PAY", hashlib.sha256).hexdigest()[:40]
+        self.assertEqual(point["settings"]["authorization_credentials"], want)
+        self.assertNotIn(secret, json.dumps(alerting))
+        self.assertEqual(alerting["policy"]["receiver"], "Valxel SDLC")
+        fast = alerting["rules"]["pay-api-fast-burn"]
+        self.assertEqual(fast["data"][0]["datasourceUid"], "pay-prod")
+        self.assertEqual(fast["labels"]["valxel_product"], "PAY")
+        self.assertEqual((fast["folderUID"], fast["for"], fast["noDataState"]), ("product", "2m", "OK"))
+        # Each organization gets its own product's token, never another's.
+        emr_prod = {**EMR, "planes": {"prod": {"account": "222222222222", "region": "us-east-1"}}}
+        emr = sync.sync_product(self.g, {**emr_prod, "alerts": rules("api-fast-burn", product="EMR")}, "aws",
+                                tool_url="https://sdlc.example.com", signals_secret=secret)
+        [emr_point] = self.fake.alerting[emr["org"]]["points"].values()
+        self.assertNotEqual(emr_point["settings"]["authorization_credentials"], want)
+        # Rules no longer listed go; the next sync updates rather than duplicates.
+        sync.sync_product(self.g, {**PAY, "alerts": rules("api-fast-burn")}, "aws",
+                          tool_url="https://sdlc.example.com", signals_secret=secret)
+        self.assertEqual(sorted(alerting["rules"]), ["pay-api-fast-burn"])
+        self.assertEqual(len(alerting["points"]), 1)
+
+    def test_without_the_secret_or_the_tool_no_organization_notifies_anything(self) -> None:
+        for kwargs in ({"tool_url": "https://sdlc.example.com"}, {"signals_secret": "s"}):
+            out = sync.sync_product(self.g, {**PAY, "alerts": rules("api-fast-burn")}, "aws", **kwargs)
+            self.assertIn("skipped", out["alerts"])
+            self.assertNotIn(out["org"], self.fake.alerting)
+        nonprod = {**PAY, "planes": {"nonprod": PAY["planes"]["nonprod"]}, "alerts": rules("a")}
+        out = sync.sync_product(self.g, nonprod, "aws", tool_url="https://x", signals_secret="s")
+        self.assertEqual(out["alerts"], {"skipped": "no production plane"})
+        self.assertNotIn("alerts", sync.sync_product(self.g, PAY, "aws"))
 
     def test_gcp_and_azure_datasources(self) -> None:
         gcp = sync.datasource(PAY, "prod", {"project": "acme-pay-prod"}, "gcp", token="tok")

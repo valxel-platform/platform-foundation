@@ -69,7 +69,7 @@ Put them in the store before the first sync; the tool's strict mode refuses to s
 
 | Secret | The chart's Secret | Keys |
 | --- | --- | --- |
-| `sdlc/env` | `valxel-tool` | `VALXEL_SESSION_SECRET`, `VALXEL_GITHUB_WEBHOOK_SECRET`, `VALXEL_GIT_BROKER_KEY`, the sign-in's client secret, the Apps' OAuth client secrets; elsewhere than AWS also `DATABASE_URL`. The tool's Langfuse and gateway keys come from `langfuse/env` and `llm-gateway/env` |
+| `sdlc/env` | `valxel-tool` | `VALXEL_SESSION_SECRET`, `VALXEL_SIGNALS_TOKEN` (also read by Grafana's sync, for products' alert notifications), `VALXEL_GITHUB_WEBHOOK_SECRET`, `VALXEL_GIT_BROKER_KEY`, the sign-in's client secret, the Apps' OAuth client secrets; elsewhere than AWS also `DATABASE_URL`. The tool's Langfuse and gateway keys come from `langfuse/env` and `llm-gateway/env` |
 | `sdlc/provisioner` | `valxel-provisioner` | `DATABASE_URL` (not on AWS) |
 | `llm-gateway/env` | `valxel-llm-gateway` | `ANTHROPIC_API_KEY`, `SDLC_TOOL_KEY`; elsewhere than AWS also `GATEWAY_DATABASE_URL` |
 | `audit/database` | `valxel-audit-database` | `OWNER_URL`, `WRITER_URL`, `WRITER_PASSWORD` (not on AWS) |
