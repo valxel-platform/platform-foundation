@@ -13,7 +13,7 @@ concurrency:
 jobs:
   independent:
     if: ${{ vars.INDEPENDENT_REVIEW == 'on' }}
-    uses: valxel-platform/agentic-sdlc/.github/workflows/independent-review.yml@b2e10f700528680bf835eaf29e0ff84ff7a71042
+    uses: valxel-platform/agentic-sdlc/.github/workflows/independent-review.yml@14434fa50f7c554e85de859313031cdb5fbb4bd5
     permissions:
       contents: read
       pull-requests: write
