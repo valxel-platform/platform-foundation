@@ -37,6 +37,11 @@ spec:
                   value: /config/products.json
                 - name: TOOL_URL           # the SDLC tool: dashboards link to a product's Support page
                   value: https://sdlc.${domain}
+                # The tool's signals secret, from which each product's own token is derived for its
+                # organization's contact point (docs/grafana.md). Unset: alert rules aren't synced.
+                - name: VALXEL_SIGNALS_TOKEN
+                  valueFrom:
+                    secretKeyRef: { name: grafana-signals, key: VALXEL_SIGNALS_TOKEN, optional: true }
                 - name: GF_ADMIN_USER
                   valueFrom:
                     secretKeyRef: { name: grafana, key: admin-user }

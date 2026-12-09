@@ -14,6 +14,11 @@ team sync are Enterprise features. So each product is its own organization, name
 - the product's own dashboards (dashboards-<PRODUCT>.json beside products.json): what the Valxel SDLC
   rendered from the observability plan approved at G4, in its Product folder. One that is no
   longer listed is removed; the platform's checks let them read only the product's planes.
+- the product's alert rules (alerts-<PRODUCT>.json): G4's burn-rate and at-capacity rules, run by
+  Grafana on the product's production plane. They notify the SDLC tool's incident flow
+  (/api/signals/alertmanager, which reads Grafana's webhook as Alertmanager's) with the product's
+  own signals token, derived here from the tool's VALXEL_SIGNALS_TOKEN: a product's organization
+  holds its own token only, which raises signals for that product and nothing else.
 
 Who may open an organization is the Valxel SDLC's, at each sign-in (its Support page): Grafana's only
 sign-in is the tool, whose groups claim (<PRODUCT>/<Viewer|Editor>) the generated org_mapping turns
@@ -25,6 +30,8 @@ Only the standard library, so the job needs no packages: stdlib urllib, json.
 from __future__ import annotations
 
 import base64
+import hashlib
+import hmac
 import json
 import os
 import sys
@@ -40,6 +47,8 @@ NATIVE_HISTOGRAMS = {"aws": True, "gcp": False, "azure": False}
 PLANES = ("prod", "nonprod")  # prod first: the dashboards open on production
 DASHBOARD_UID = "valxel-http"
 PRODUCT_FOLDER = "product"
+CONTACT_POINT = "valxel-sdlc"   # each product organization's one contact point: the SDLC tool
+RULE_GROUP = "slo"
 
 
 class Grafana:
@@ -180,7 +189,8 @@ def org_id(g: Grafana, name: str) -> int:
     return int(g.call("POST", "/api/orgs", {"name": name})["orgId"])
 
 
-def sync_product(g: Grafana, product: dict, cloud: str, token: str = "", tool_url: str = "") -> dict:
+def sync_product(g: Grafana, product: dict, cloud: str, token: str = "", tool_url: str = "",
+                 signals_secret: str = "") -> dict:
     """One product's organization, data sources and dashboards. Safe to repeat."""
     wanted = [datasource(product, plane, where, cloud, token)  # a bad entry fails before anything changes
               for plane in PLANES if (where := (product.get("planes") or {}).get(plane))]
@@ -199,7 +209,75 @@ def sync_product(g: Grafana, product: dict, cloud: str, token: str = "", tool_ur
                                           "folderUid": folder["uid"],
                                           "overwrite": True, "message": "platform sync"}, org=org)
     own = product_dashboards(g, org, product.get("dashboards") or [])
-    return {"product": product["product"], "org": org, "datasources": sources, "dashboards": own}
+    out = {"product": product["product"], "org": org, "datasources": sources, "dashboards": own}
+    if product.get("alerts") is not None:
+        out["alerts"] = product_alerts(g, org, product, signals_secret, tool_url)
+    return out
+
+
+def signals_token(secret: str, product_id: str) -> str:
+    """The product's own signals token, as the SDLC tool derives it (ops/signal_tokens.py)."""
+    msg = f"signals:product:{product_id}".encode()
+    return "vxs_" + hmac.new(secret.encode(), msg, hashlib.sha256).hexdigest()[:40]
+
+
+def rule(product: dict, alert: dict, datasource: str) -> dict:
+    """One of G4's rules as a Grafana-managed rule: its PromQL on the production plane, firing
+    while it returns anything (a burn rate over its threshold, pods at the approved maximum).
+    Its group is evaluated at Grafana's default interval, a minute."""
+    pid = product["product"]
+    return {
+        "uid": f"{pid.lower()}-{alert['alert']}"[:40], "title": alert["alert"], "ruleGroup": RULE_GROUP,
+        "folderUID": PRODUCT_FOLDER, "condition": "C", "for": alert.get("for", "5m"),
+        "data": [
+            {"refId": "A", "datasourceUid": datasource, "relativeTimeRange": {"from": 600, "to": 0},
+             "model": {"refId": "A", "expr": alert["expr"], "instant": True}},
+            {"refId": "B", "datasourceUid": "__expr__",
+             "model": {"refId": "B", "type": "reduce", "expression": "A", "reducer": "last"}},
+            {"refId": "C", "datasourceUid": "__expr__",
+             "model": {"refId": "C", "type": "threshold", "expression": "B",
+                       "conditions": [{"evaluator": {"type": "gt", "params": [0]}}]}},
+        ],
+        # Quiet is fine; a query that stops working keeps its last state rather than paging.
+        "noDataState": "OK", "execErrState": "KeepLast",
+        "labels": {**alert.get("labels", {}), "valxel_product": pid},
+        "annotations": alert.get("annotations", {}),
+    }
+
+
+def product_alerts(g: Grafana, org: int, product: dict, secret: str, tool_url: str) -> dict:
+    """The product's rules, exactly, notifying the SDLC tool. Without the secret or the tool's
+    address nothing is changed: an organization never notifies anywhere else."""
+    alerts = product.get("alerts") or []
+    if not secret or not tool_url:
+        return {"skipped": "VALXEL_SIGNALS_TOKEN or TOOL_URL isn't set"}
+    if "prod" not in product.get("planes", {}):
+        return {"skipped": "no production plane"}
+    url = tool_url.rstrip("/") + "/api/signals/alertmanager"
+    point = {"uid": CONTACT_POINT, "name": "Valxel SDLC", "type": "webhook", "disableResolveMessage": False,
+             "settings": {"url": url, "httpMethod": "POST", "authorization_scheme": "Bearer",
+                          "authorization_credentials": signals_token(secret, product["product"])}}
+    points = g.call("GET", "/api/v1/provisioning/contact-points", org=org) or []
+    if any(c.get("uid") == CONTACT_POINT for c in points):
+        g.call("PUT", f"/api/v1/provisioning/contact-points/{CONTACT_POINT}", point, org=org)
+    else:
+        g.call("POST", "/api/v1/provisioning/contact-points", point, org=org)
+    g.call("PUT", "/api/v1/provisioning/policies",
+           {"receiver": "Valxel SDLC", "group_by": ["alertname", "component"],
+            "group_wait": "30s", "group_interval": "5m", "repeat_interval": "4h"}, org=org)
+    if not g.call("GET", f"/api/folders/{PRODUCT_FOLDER}", org=org):
+        g.call("POST", "/api/folders", {"uid": PRODUCT_FOLDER, "title": "Product"}, org=org)
+    wanted = {r["uid"]: r for r in (rule(product, a, f"{product['product'].lower()}-prod") for a in alerts)}
+    have = {r["uid"] for r in g.call("GET", "/api/v1/provisioning/alert-rules", org=org) or []
+            if r.get("folderUID") == PRODUCT_FOLDER}
+    for uid, body in wanted.items():
+        if uid in have:
+            g.call("PUT", f"/api/v1/provisioning/alert-rules/{uid}", body, org=org)
+        else:
+            g.call("POST", "/api/v1/provisioning/alert-rules", body, org=org)
+    for gone in sorted(have - set(wanted)):
+        g.call("DELETE", f"/api/v1/provisioning/alert-rules/{gone}", org=org)
+    return {"rules": sorted(wanted), "notifies": url}
 
 
 def product_dashboards(g: Grafana, org: int, boards: list[dict]) -> list[str]:
@@ -220,13 +298,15 @@ def product_dashboards(g: Grafana, org: int, boards: list[dict]) -> list[str]:
 
 
 def with_dashboards(products: list[dict], directory: str) -> list[dict]:
-    """Each product with its own dashboards, from dashboards-<PRODUCT>.json where there is one."""
+    """Each product with its own dashboards and alert rules, from dashboards-<PRODUCT>.json and
+    alerts-<PRODUCT>.json where there are ones."""
     out = []
     for product in products:
-        path = os.path.join(directory, f"dashboards-{product['product']}.json")
-        if os.path.exists(path):
-            with open(path) as f:
-                product = {**product, "dashboards": json.load(f)}
+        for key in ("dashboards", "alerts"):
+            path = os.path.join(directory, f"{key}-{product['product']}.json")
+            if os.path.exists(path):
+                with open(path) as f:
+                    product = {**product, key: json.load(f)}
         out.append(product)
     return out
 
@@ -242,7 +322,8 @@ def main() -> int:
     failed = 0
     for product in products:
         try:
-            print(json.dumps(sync_product(g, product, cloud, token, os.environ.get("TOOL_URL", ""))))
+            print(json.dumps(sync_product(g, product, cloud, token, os.environ.get("TOOL_URL", ""),
+                                          os.environ.get("VALXEL_SIGNALS_TOKEN", ""))))
         except Exception as exc:  # one product's failure doesn't stop the rest
             failed += 1
             print(json.dumps({"product": product.get("product"), "error": str(exc)}), file=sys.stderr)

@@ -32,6 +32,21 @@ are Enterprise features. So each product is an organization named by its id. It 
   them as listed and removes any it no longer lists. To change one, change the plan (G4, or the
   tool's tuning review): the next product file carries it.
 
+**A product's alerts run in Grafana and open incidents in the tool.** The product file's `alerts` are
+G4's rules for its components (burn rates, at capacity), from the same plan. The sync makes each a
+Grafana-managed rule in the Product folder, evaluated every minute on the product's production
+plane; it fires while its PromQL returns anything. The organization's one contact point posts to
+the tool's `/api/signals/alertmanager` (Grafana's webhook has Alertmanager's shape), and its
+notification policy sends everything there, grouped by alert and component. The tool opens or joins
+the incident, and resolves it when Grafana says it's resolved.
+
+Each organization's contact point carries its own product's signals token (`valxel signals-token
+product <id>` gives the same one), which raises signals for that product only. The sync derives it
+from the tool's `VALXEL_SIGNALS_TOKEN`, read from the tool's own secret (`sdlc/env`) by the
+`grafana-signals` ExternalSecret; Grafana itself never has that secret. Without it, or without
+`TOOL_URL`, the sync leaves alerting alone. A query that stops working keeps its last state rather
+than paging; a plane that goes quiet is fine (no data is OK).
+
 **A product's dashboards read only its planes.** `scripts/grafana-products.py` refuses a dashboard
 whose panels name any data source but `$datasource` (the plane picker, which lists only the
 organization's own data sources), whose uid isn't `valxel-<product>-<name>`, or that is too large:
@@ -143,6 +158,8 @@ The admin account signs in only through the API: the login form is off. The sync
 
 - How CloudWatch names the request histogram in PromQL. The dashboard expects
   `http_server_requests_seconds`, with `_count` for rates, and the `project` label.
+- That a product's alert rule fires and resolves an incident in the tool end to end, and that
+  Grafana's webhook reaches the tool's public address.
 - That CloudWatch's PromQL has `histogram_fraction` for native histograms: the products'
   dashboards read the share of requests within the latency target with it on AWS (the bucket
   counts elsewhere).
