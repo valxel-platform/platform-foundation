@@ -42,12 +42,12 @@ what runs is what that file says, and its history is the release history.
 - **A bad image.** The tool's API and workers roll one pod at a time, and an old pod goes only
   once its replacement is ready (`maxUnavailable: 0`). An image that doesn't start leaves the old
   pods serving; after five minutes the rollout reports `ProgressDeadlineExceeded` and the
-  `sdlc-tool` Kustomization turns not ready (`flux get kustomizations`).
+  `valxel` Kustomization turns not ready (`flux get kustomizations`, `flux get helmreleases -n valxel`).
 - **Roll back.** Revert the release PR. Flux puts the previous digest back the same way.
 - **The gateway and the audit sink** run one replica each, replaced in place (`Recreate`: the
   gateway keeps sessions in memory, the sink is a single Kafka consumer). A bad image there is an
-  outage until the revert; watch `kubectl -n valxel-llm-gateway rollout status deploy/llm-gateway`
-  and the audit sink's after merging.
+  outage until the revert; watch `kubectl -n valxel rollout status deploy/valxel-llm-gateway`
+  and `deploy/valxel-audit-sink` after merging.
 - A release that changes the tool's database schema has to keep working with the previous image,
   or the revert can't roll it back (agentic-sdlc ADR 0012). The release rehearsal checks it.
 
@@ -124,13 +124,13 @@ or `az postgres flexible-server delete --name valxel-rehearsal-sdlc --resource-g
 
 ## After deploying
 
-Once a release's rollout is healthy (the `sdlc-tool`, `llm-gateway` and `audit` Kustomizations are
+Once a release's rollout is healthy (the `valxel` Kustomization, the chart's HelmRelease, is
 ready), the `sdlc-tool-post-deploy` Kustomization runs agentic-sdlc's post-deploy check
-(`valxel post-deploy`) as a Job in `valxel-sdlc`, as the tool. For 15 minutes it:
+(`valxel post-deploy`) as a Job in `valxel`, as the tool. For 15 minutes it:
 
 - probes, every minute, changing nothing: `/api/healthz` answers from the release's image
   (`VALXEL_IMAGE`) in the configured strict mode, the watcher's housekeeping isn't stale, the web
-  app loads, and every worker pod (`valxel-sdlc-worker`, a headless Service) is healthy on the new
+  app loads, and every worker pod (`valxel-worker`, a headless Service) is healthy on the new
   image. A probe failing twice in a row ends it early.
 - judges the window on the tool's own alert thresholds: the API's 5xx ratio, failed agent sessions,
   the oldest queued run's wait, the audit backlog. They count only with enough traffic; a quiet
@@ -146,10 +146,10 @@ rehearsal has already run the release against a copy of production's data, and t
 audit sink run one replica each. Revisit when the tool serves enough traffic to judge a slice of it.
 
 ```sh
-kubectl -n valxel-sdlc logs job/post-deploy          # what it found
+kubectl -n valxel logs job/post-deploy          # what it found
 flux get kustomizations sdlc-tool-post-deploy
 # check again (it runs once per release): delete the Job, then reconcile
-kubectl -n valxel-sdlc delete job post-deploy && flux reconcile kustomization sdlc-tool-post-deploy
+kubectl -n valxel delete job post-deploy && flux reconcile kustomization sdlc-tool-post-deploy
 ```
 
 cert-manager, External Secrets, Karpenter, Istio, Cilium, kgateway, Crossplane and Strimzi are
