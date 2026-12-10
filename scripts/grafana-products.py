@@ -18,8 +18,8 @@ the observability plan approved at G4 (each component's template and targets). T
 them in the product's Product folder, beside the platform's HTTP dashboard, and removes the ones no
 longer listed. They read only the product's planes: every data source in them is `$datasource`.
 `alerts` (optional): its alert rules, rendered from the same plan: name, PromQL, for, every (how
-often it runs, 1m to 1h), labels and annotations. Grafana runs them on the product's production plane and notifies the SDLC tool's
-incident flow; each is labelled with its product and component.
+often it runs, 1m to 1h), labels and annotations. Grafana runs them on the product's production
+plane and notifies the SDLC tool's incident flow; each is labelled with its product and component.
 
 Who may open what isn't here: the Valxel SDLC decides at each sign-in (its Support page), and
 Grafana and each MLflow accept only its sign-in.
