@@ -43,5 +43,5 @@ patches:
         path: /spec/values/config/service/pipelines/metrics
         value:
           receivers: [prometheus]
-          processors: [memory_limiter, resourcedetection, batch]
+          processors: [memory_limiter, resourcedetection, metricstransform/sli, batch]
           exporters: [googlemanagedprometheus]

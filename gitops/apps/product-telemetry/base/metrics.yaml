@@ -112,6 +112,29 @@ spec:
         batch:
           send_batch_size: 1000
           timeout: 30s
+        # Each pod's requests and events, summed over route, method and status: what the products'
+        # alert rules read (agentic-sdlc ops/observability.py), so an evaluation scans a few series
+        # per component, not every route's (query charges are per sample scanned on AWS). Per pod:
+        # each pod is its own scrape target, and this collector runs one per node. The detailed
+        # series stay, for dashboards.
+        metricstransform/sli:
+          transforms:
+            - include: http_server_requests_seconds
+              match_type: strict
+              action: insert
+              new_name: valxel_sli_http_requests_seconds
+              operations:
+                - action: aggregate_labels
+                  label_set: [project, environment, component, role, namespace, pod, outcome]
+                  aggregation_type: sum
+            - include: spring_kafka_listener_seconds
+              match_type: strict
+              action: insert
+              new_name: valxel_sli_events_seconds
+              operations:
+                - action: aggregate_labels
+                  label_set: [project, environment, component, role, namespace, pod, error]
+                  aggregation_type: sum
       exporters:
         debug:
           verbosity: basic       # replaced by the cloud's exporter in the overlay
@@ -119,7 +142,7 @@ spec:
         pipelines:
           metrics:
             receivers: [prometheus]
-            processors: [memory_limiter, batch]
+            processors: [memory_limiter, metricstransform/sli, batch]
             exporters: [debug]
           traces: null
           logs: null

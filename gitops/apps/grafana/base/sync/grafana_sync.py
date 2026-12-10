@@ -48,7 +48,7 @@ PLANES = ("prod", "nonprod")  # prod first: the dashboards open on production
 DASHBOARD_UID = "valxel-http"
 PRODUCT_FOLDER = "product"
 CONTACT_POINT = "valxel-sdlc"   # each product organization's one contact point: the SDLC tool
-RULE_GROUP = "slo"
+RULE_GROUP = "slo"            # rules are grouped by how often they run: slo-1m, slo-5m, slo-30m
 
 
 class Grafana:
@@ -224,10 +224,12 @@ def signals_token(secret: str, product_id: str) -> str:
 def rule(product: dict, alert: dict, datasource: str) -> dict:
     """One of G4's rules as a Grafana-managed rule: its PromQL on the production plane, firing
     while it returns anything (a burn rate over its threshold, pods at the approved maximum).
-    Its group is evaluated at Grafana's default interval, a minute."""
+    Its group is evaluated as often as the rule says (`every`: a slow burn over 3 days needn't be
+    looked at every minute, and each look is charged by the samples it scans on AWS)."""
     pid = product["product"]
     return {
-        "uid": f"{pid.lower()}-{alert['alert']}"[:40], "title": alert["alert"], "ruleGroup": RULE_GROUP,
+        "uid": f"{pid.lower()}-{alert['alert']}"[:40], "title": alert["alert"],
+        "ruleGroup": f"{RULE_GROUP}-{alert.get('every', '1m')}",
         "folderUID": PRODUCT_FOLDER, "condition": "C", "for": alert.get("for", "5m"),
         "data": [
             {"refId": "A", "datasourceUid": datasource, "relativeTimeRange": {"from": 600, "to": 0},
@@ -277,7 +279,18 @@ def product_alerts(g: Grafana, org: int, product: dict, secret: str, tool_url: s
             g.call("POST", "/api/v1/provisioning/alert-rules", body, org=org)
     for gone in sorted(have - set(wanted)):
         g.call("DELETE", f"/api/v1/provisioning/alert-rules/{gone}", org=org)
+    # Each group's interval, read back and written whole (a group is replaced as a whole).
+    for group in sorted({r["ruleGroup"] for r in wanted.values()}):
+        path = f"/api/v1/provisioning/folder/{PRODUCT_FOLDER}/rule-groups/{group}"
+        current = g.call("GET", path, org=org) or {}
+        seconds = _seconds(group.rsplit("-", 1)[1])
+        if current and current.get("interval") != seconds:
+            g.call("PUT", path, {**current, "interval": seconds}, org=org)
     return {"rules": sorted(wanted), "notifies": url}
+
+
+def _seconds(duration: str) -> int:
+    return int(duration[:-1]) * {"s": 1, "m": 60, "h": 3600, "d": 86400}[duration[-1]]
 
 
 def product_dashboards(g: Grafana, org: int, boards: list[dict]) -> list[str]:
