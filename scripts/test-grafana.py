@@ -155,6 +155,16 @@ class _Provisioning:
                 return list(store["points"].values())
             store["points"][body["uid"]] = body
             return body
+        if path.startswith("folder/"):
+            group = path.rsplit("/", 1)[1]
+            if method == "GET":
+                rules = [r for r in store["rules"].values() if r["ruleGroup"] == group]
+                return {"title": group, "interval": store.setdefault("intervals", {}).get(group, 60),
+                        "rules": rules} if rules else None
+            store.setdefault("intervals", {})[group] = body["interval"]
+            assert [r["uid"] for r in body["rules"]] == [r["uid"] for r in store["rules"].values()
+                                                       if r["ruleGroup"] == group], "the group whole"
+            return body
         if path.startswith("contact-points/"):
             store["points"][path.split("/", 1)[1]] = body
             return body
@@ -306,6 +316,19 @@ class Sync(unittest.TestCase):
                           tool_url="https://sdlc.example.com", signals_secret=secret)
         self.assertEqual(sorted(alerting["rules"]), ["pay-api-fast-burn"])
         self.assertEqual(len(alerting["points"]), 1)
+
+    def test_slow_rules_run_less_often_in_groups_of_their_own(self) -> None:
+        fast, slow = rules("api-fast-burn", "api-slow-burn")
+        slow = {**slow, "every": "30m", "for": "1h"}
+        out = sync.sync_product(self.g, {**PAY, "alerts": [fast, slow]}, "aws",
+                                tool_url="https://sdlc.example.com", signals_secret="s")
+        alerting = self.fake.alerting[out["org"]]
+        self.assertEqual(alerting["rules"]["pay-api-slow-burn"]["ruleGroup"], "slo-30m")
+        self.assertEqual(alerting["rules"]["pay-api-fast-burn"]["ruleGroup"], "slo-1m")
+        self.assertEqual(alerting["intervals"], {"slo-30m": 1800})  # slo-1m is already Grafana's default
+        for bad, why in (({"every": "10s"}, "1m to 1h"), ({"every": "2h"}, "1m to 1h"),
+                         ({"every": "30m", "for": "45m"}, "a whole number of every")):
+            self.assertIn(why, " ".join(gen.check({**PAY, "alerts": [{**slow, **bad}]})), why)
 
     def test_without_the_secret_or_the_tool_no_organization_notifies_anything(self) -> None:
         for kwargs in ({"tool_url": "https://sdlc.example.com"}, {"signals_secret": "s"}):

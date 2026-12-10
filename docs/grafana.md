@@ -34,8 +34,14 @@ are Enterprise features. So each product is an organization named by its id. It 
 
 **A product's alerts run in Grafana and open incidents in the tool.** The product file's `alerts` are
 G4's rules for its components (burn rates, at capacity), from the same plan. The sync makes each a
-Grafana-managed rule in the Product folder, evaluated every minute on the product's production
-plane; it fires while its PromQL returns anything. The organization's one contact point posts to
+Grafana-managed rule in the Product folder on the product's production plane, evaluated as often as
+the rule says (a fast burn every minute, a medium one every 5 minutes, a slow one over 3 days every
+30), in a group per interval; it fires while its PromQL returns anything. The rules read summary
+series the product collector makes per pod (`valxel_sli_http_requests_seconds`,
+`valxel_sli_events_seconds`: requests or events by outcome, without route, method or status), so an
+evaluation scans a few series per component. On AWS every query is charged by the samples it scans
+($0.01 per million): read every minute over the detailed series, a component's three burn-rate rules
+came to roughly $350 a month; with the intervals and the summaries, a dollar or two. The organization's one contact point posts to
 the tool's `/api/signals/alertmanager` (Grafana's webhook has Alertmanager's shape), and its
 notification policy sends everything there, grouped by alert and component. The tool opens or joins
 the incident, and resolves it when Grafana says it's resolved.
@@ -158,6 +164,8 @@ The admin account signs in only through the API: the login form is off. The sync
 
 - How CloudWatch names the request histogram in PromQL. The dashboard expects
   `http_server_requests_seconds`, with `_count` for rates, and the `project` label.
+- That the collector's summary series (`metricstransform/sli`) reach each cloud's store under
+  those names, with `_count`, and match the detailed series' totals.
 - That a product's alert rule fires and resolves an incident in the tool end to end, and that
   Grafana's webhook reaches the tool's public address.
 - That CloudWatch's PromQL has `histogram_fraction` for native histograms: the products'
