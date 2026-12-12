@@ -167,9 +167,8 @@ variable "hsm_keys" {
   default     = false
 }
 
-variable "signals_token" {
-  description = "The plane's signals token (its account's, project's or subscription's), for the alarms it sends the tool at cluster_vars.signals_url. Empty: they go nowhere."
+variable "alarm_reader_principal_id" {
+  description = "The workspace's valxel-agents identity (principal ID): reads the plane's alarm event hub. Empty: nothing reads it yet."
   type        = string
-  sensitive   = true
   default     = ""
 }

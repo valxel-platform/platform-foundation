@@ -1,32 +1,10 @@
 # Where this plane's alarms go: every alarm the catalog's Compositions make (named with valxel-aws's
-# namePrefix) reaches the SDLC tool through EventBridge (platform-resources aws/alarm-routing-
-# composition.yaml), with this account's signals token, which the plane's build put in Secrets
-# Manager (tofu/modules/aws-data-plane/alarms.tf). The tool's address is cluster-vars' signals_url.
-apiVersion: external-secrets.io/v1
-kind: ExternalSecret
-metadata:
-  name: tool-signals
-  namespace: crossplane-system
-spec:
-  refreshInterval: 1h
-  secretStoreRef:
-    kind: ClusterSecretStore
-    name: default
-  target:
-    name: tool-signals
-  data:
-    - secretKey: authorization
-      remoteRef:
-        key: valxel/${cluster_name}/tool/signals
-        property: authorization
----
+# namePrefix) is put in a queue in this account (platform-resources aws/alarm-routing-composition.yaml),
+# in the plane's region and us-east-1. The SDLC tool reads it with its own role; nothing of ours is
+# kept here.
 apiVersion: aws.platform.valxel.dev/v1alpha1
 kind: AlarmRouting
 metadata:
   name: sdlc
   namespace: crossplane-system
-spec:
-  endpoint: ${signals_url}/api/signals/cloudwatch
-  tokenSecretRef:
-    name: tool-signals
-    key: authorization
+spec: {}

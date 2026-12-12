@@ -1,25 +1,47 @@
-# Where this plane's alerts go: a Cloud Monitoring webhook channel to the tool
-# (cluster_vars.signals_url + /api/signals/cloud-monitoring), with the project's signals token
-# (agentic-sdlc ops/signal_tokens.py, passed in by the build) as its basic-auth password. The
-# catalog's Compositions attach every alert policy to it (valxel-gcp's alarmChannel, from
-# cluster_vars.alarm_channel); without it they make none. The token lets its holder raise or resolve
-# signals for this project's resources and nothing else.
-locals {
-  signals_url  = trimsuffix(lookup(var.cluster_vars, "signals_url", ""), "/")
-  route_alarms = local.signals_url != "" && nonsensitive(var.signals_token != "")
+# Where this plane's alerts go: a Pub/Sub topic in the project, as Cloud Monitoring's notification
+# channel, and a subscription the SDLC tool pulls with its own account (the connect template lets the
+# project's valxel-agents account consume this subscription and no other). No credential of ours is
+# kept anywhere: Cloud Monitoring publishes as its own service agent, and an alert raised while the
+# tool is down waits in the subscription (7 days). The catalog's Compositions attach every alert
+# policy to the channel (valxel-gcp's alarmChannel, from cluster_vars.alarm_channel).
+data "google_project" "plane" {
+  project_id = var.project
+}
+
+resource "google_pubsub_topic" "alarms" {
+  project = var.project
+  name    = "valxel-sdlc-alarms"
+  labels  = { valxel_managed-by = "opentofu", valxel_plane = var.name }
+}
+
+resource "google_pubsub_subscription" "alarms" {
+  project                    = var.project
+  name                       = "valxel-sdlc-alarms"
+  topic                      = google_pubsub_topic.alarms.id
+  ack_deadline_seconds       = 60
+  message_retention_duration = "604800s"
+  expiration_policy {
+    ttl = "" # never expires, however long the tool is away
+  }
+  labels = { valxel_managed-by = "opentofu", valxel_plane = var.name }
 }
 
 resource "google_monitoring_notification_channel" "tool" {
-  count        = local.route_alarms ? 1 : 0
   project      = var.project
   display_name = "valxel-sdlc (${var.name})"
-  type         = "webhook_basicauth"
+  type         = "pubsub"
   labels = {
-    url      = "${local.signals_url}/api/signals/cloud-monitoring"
-    username = "valxel"
-  }
-  sensitive_labels {
-    password = var.signals_token
+    topic = google_pubsub_topic.alarms.id
   }
   user_labels = { valxel_managed-by = "opentofu", valxel_plane = var.name }
+}
+
+# Cloud Monitoring's notification service agent publishes the alerts; it exists once the project has
+# a notification channel.
+resource "google_pubsub_topic_iam_member" "monitoring_publishes" {
+  project    = var.project
+  topic      = google_pubsub_topic.alarms.name
+  role       = "roles/pubsub.publisher"
+  member     = "serviceAccount:service-${data.google_project.plane.number}@gcp-sa-monitoring-notification.iam.gserviceaccount.com"
+  depends_on = [google_monitoring_notification_channel.tool]
 }
