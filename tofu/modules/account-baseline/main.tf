@@ -387,7 +387,8 @@ resource "aws_iam_role_policy" "tool_inventory" {
   name  = "inventory"
   role  = aws_iam_role.tool_inventory[0].id
   policy = jsonencode({ Version = "2012-10-17", Statement = [
-    { Effect = "Allow", Action = ["tag:GetResources"], Resource = "*" },
+    # ListQueues: names only, to find the plane's alarm queues (*sdlc-alarms) in each region.
+    { Effect = "Allow", Action = ["tag:GetResources", "sqs:ListQueues"], Resource = "*" },
     {
       Effect   = "Allow", Action = ["sqs:ReceiveMessage", "sqs:DeleteMessage", "sqs:GetQueueUrl"],
       Resource = "arn:aws:sqs:*:${local.account}:*sdlc-alarms"
