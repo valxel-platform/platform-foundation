@@ -18,7 +18,8 @@ team sync are Enterprise features. So each product is its own organization, name
   Grafana on the product's production plane. They notify the SDLC tool's incident flow
   (/api/signals/alertmanager, which reads Grafana's webhook as Alertmanager's) with the product's
   own signals token, derived here from the tool's VALXEL_SIGNALS_TOKEN: a product's organization
-  holds its own token only, which raises signals for that product and nothing else.
+  holds its own token only, which raises signals for that product and nothing else. Beside them,
+  the platform's plane-quiet rule: the production plane stopped sending telemetry.
 
 Who may open an organization is the Valxel SDLC's, at each sign-in (its Support page): Grafana's only
 sign-in is the tool, whose groups claim (<PRODUCT>/<Viewer|Editor>) the generated org_mapping turns
@@ -247,6 +248,25 @@ def rule(product: dict, alert: dict, datasource: str) -> dict:
     }
 
 
+def quiet_rule(product: dict, datasource: str) -> dict:
+    """The platform's own rule on every product's production plane: its telemetry stopped (the
+    plane's collector, its exporter or the cloud's metrics store), so every other rule would go
+    quiet instead of firing. `up` is the collector's own series per pod it scrapes: it returns 0
+    while scrapes arrive, the pod count when they stopped within the hour, and nothing after that,
+    which keeps the last state (still firing). A product that never ran in production has nothing
+    either, and so never fires; one whose every pod is scaled away on purpose does."""
+    pid = product["product"]
+    body = rule(product, {
+        "alert": "plane-quiet", "for": "10m",
+        "expr": "(count(up offset 1h) unless count(up)) or (count(up) * 0)",
+        "labels": {"severity": "high", "environment": "production"},
+        "annotations": {"summary": f"No telemetry from {pid}'s production plane",
+                        "description": "Nothing scraped from the product's pods for 10 minutes: its other "
+                                       "alerts can't fire until the plane's metrics pipeline sends again."}},
+        datasource)
+    return {**body, "noDataState": "KeepLast"}
+
+
 def product_alerts(g: Grafana, org: int, product: dict, secret: str, tool_url: str) -> dict:
     """The product's rules, exactly, notifying the SDLC tool. Without the secret or the tool's
     address nothing is changed: an organization never notifies anywhere else."""
@@ -269,7 +289,8 @@ def product_alerts(g: Grafana, org: int, product: dict, secret: str, tool_url: s
             "group_wait": "30s", "group_interval": "5m", "repeat_interval": "4h"}, org=org)
     if not g.call("GET", f"/api/folders/{PRODUCT_FOLDER}", org=org):
         g.call("POST", "/api/folders", {"uid": PRODUCT_FOLDER, "title": "Product"}, org=org)
-    wanted = {r["uid"]: r for r in (rule(product, a, f"{product['product'].lower()}-prod") for a in alerts)}
+    prod = f"{product['product'].lower()}-prod"
+    wanted = {r["uid"]: r for r in [*(rule(product, a, prod) for a in alerts), quiet_rule(product, prod)]}
     have = {r["uid"] for r in g.call("GET", "/api/v1/provisioning/alert-rules", org=org) or []
             if r.get("folderUID") == PRODUCT_FOLDER}
     for uid, body in wanted.items():

@@ -314,8 +314,18 @@ class Sync(unittest.TestCase):
         # Rules no longer listed go; the next sync updates rather than duplicates.
         sync.sync_product(self.g, {**PAY, "alerts": rules("api-fast-burn")}, "aws",
                           tool_url="https://sdlc.example.com", signals_secret=secret)
-        self.assertEqual(sorted(alerting["rules"]), ["pay-api-fast-burn"])
+        self.assertEqual(sorted(alerting["rules"]), ["pay-api-fast-burn", "pay-plane-quiet"])
         self.assertEqual(len(alerting["points"]), 1)
+
+    def test_every_production_plane_alerts_when_its_telemetry_stops(self) -> None:
+        out = sync.sync_product(self.g, {**PAY, "alerts": []}, "aws",
+                                tool_url="https://sdlc.example.com", signals_secret="s")
+        quiet = self.fake.alerting[out["org"]]["rules"]["pay-plane-quiet"]
+        self.assertEqual(quiet["data"][0]["datasourceUid"], "pay-prod")
+        self.assertEqual((quiet["labels"]["valxel_product"], quiet["labels"]["severity"]), ("PAY", "high"))
+        # Never reported: nothing, and stays quiet; stopped: fires and keeps firing after the hour.
+        self.assertEqual(quiet["noDataState"], "KeepLast")
+        self.assertIn("count(up offset 1h) unless count(up)", quiet["data"][0]["model"]["expr"])
 
     def test_slow_rules_run_less_often_in_groups_of_their_own(self) -> None:
         fast, slow = rules("api-fast-burn", "api-slow-burn")
