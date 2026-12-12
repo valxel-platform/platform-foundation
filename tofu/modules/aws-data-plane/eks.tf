@@ -97,7 +97,7 @@ module "eks" {
 # The platform's AWS callers, each through EKS Pod Identity to the connect stack's role for its job.
 locals {
   crossplane_providers = ["dynamodb", "kinesis", "sqs", "s3", "sns", "cloudwatch", "cloudwatchevents", "rds",
-  "elasticache", "ec2", "kms", "iam", "eks"]
+  "elasticache", "ec2", "kms", "iam", "eks", "route53"]
   observability_service_accounts = ["cloudwatch-agent", "logs-adapter-aws-cloudwatch", "cloudwatch-setup",
     "events-collector", "metrics-adapter-aws-cloudwatch", "metrics-aws-cloudwatch-retention",
   "metrics-opentelemetry-collector", "opentelemetry-collector", "tracing-adapter-aws-xray"]
