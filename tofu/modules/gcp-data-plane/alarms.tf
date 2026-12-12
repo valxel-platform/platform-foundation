@@ -9,6 +9,7 @@ data "google_project" "plane" {
 }
 
 resource "google_pubsub_topic" "alarms" {
+  #checkov:skip=CKV_GCP_83:Alarm state changes only (names, descriptions, states), no product data; Google-managed encryption
   project = var.project
   name    = "valxel-sdlc-alarms"
   labels  = { valxel_managed-by = "opentofu", valxel_plane = var.name }
