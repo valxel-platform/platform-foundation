@@ -367,8 +367,9 @@ resource "aws_s3_bucket_policy" "trail" {
 # ---------------------------------------------------------------- the SDLC tool reads inventory and costs here
 #
 # Metadata only, never data: the tool lists what is tagged for a product (tag:GetResources, all the
-# inventory calls: agentic-sdlc cloud/aws/inventory.py) and reads costs. AWS's ReadOnlyAccess would also
-# read S3 objects, DynamoDB items and log events, which the platform must never reach.
+# inventory calls: agentic-sdlc cloud/aws/inventory.py), which alarms are firing (DescribeAlarms, for
+# its catch-up after downtime: agentic-sdlc ops/catch_up.py) and reads costs. AWS's ReadOnlyAccess
+# would also read S3 objects, DynamoDB items and log events, which the platform must never reach.
 
 resource "aws_iam_role" "tool_inventory" {
   count = var.tool_role_arn == "" ? 0 : 1
@@ -384,7 +385,8 @@ resource "aws_iam_role_policy" "tool_inventory" {
   name  = "inventory"
   role  = aws_iam_role.tool_inventory[0].id
   policy = jsonencode({ Version = "2012-10-17", Statement = [{
-    Effect = "Allow", Action = ["tag:GetResources"], Resource = "*"
+    # DescribeAlarms has no resource-level scoping: it lists the account's alarms by name and state.
+    Effect = "Allow", Action = ["tag:GetResources", "cloudwatch:DescribeAlarms"], Resource = "*"
   }] })
 }
 
