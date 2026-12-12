@@ -132,3 +132,10 @@ variable "tags" {
   type    = map(string)
   default = {}
 }
+
+variable "signals_token" {
+  description = "The plane's signals token (its account's, project's or subscription's), for the alarms it sends the tool at cluster_vars.signals_url. Empty: they go nowhere."
+  type        = string
+  sensitive   = true
+  default     = ""
+}

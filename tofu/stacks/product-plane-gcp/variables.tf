@@ -43,3 +43,12 @@ variable "mlflow_signin_client_secret" {
   sensitive = true
   default   = ""
 }
+
+# The plane's signals token (agentic-sdlc ops/signal_tokens.py: its account's, project's or
+# subscription's), for the alarms this plane sends the tool. Passed in the environment
+# (TF_VAR_signals_token), never in a variables file. Empty: the plane's alarms go nowhere.
+variable "signals_token" {
+  type      = string
+  sensitive = true
+  default   = ""
+}

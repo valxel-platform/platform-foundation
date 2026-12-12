@@ -1,0 +1,5 @@
+# Nothing here on Azure: the plane's OpenTofu makes the action group its
+# alerts go to (tofu/modules/azure-data-plane/alarms.tf), so the catalog's Compositions can name it.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources: []

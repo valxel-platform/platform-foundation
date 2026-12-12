@@ -62,6 +62,7 @@ resource "kubernetes_config_map_v1" "cluster_vars" {
     monitor_workspace_resource = azurerm_monitor_workspace.plane.id
     metrics_remote_write_url   = local.metrics_remote_write_url
     acme_email                 = var.acme_email
+    alarm_action_group         = try(azurerm_monitor_action_group.tool[0].id, "")
   }, var.cluster_vars)
   depends_on = [helm_release.flux]
 }

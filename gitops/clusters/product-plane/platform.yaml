@@ -254,6 +254,32 @@ spec:
       - kind: ConfigMap
         name: cluster-vars
 ---
+# Where the plane's alarms go (gitops/product-plane/<cloud>/alarm-routing): on AWS an AlarmRouting
+# with the account's signals token from External Secrets; on Google Cloud and Azure the plane's
+# OpenTofu makes the channel, so nothing is applied here.
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: alarm-routing
+  namespace: flux-system
+spec:
+  interval: 30m
+  retryInterval: 2m
+  timeout: 10m
+  prune: true
+  wait: true
+  sourceRef:
+    kind: GitRepository
+    name: platform
+  path: ./gitops/product-plane/${cloud_provider}/alarm-routing
+  dependsOn:
+    - name: configs
+    - name: crossplane-apis
+  postBuild:
+    substituteFrom:
+      - kind: ConfigMap
+        name: cluster-vars
+---
 # MLflow: this plane's agent traces from the product collector (docs/mlflow.md). Its database, login,
 # bucket and identity come from the platform catalog, so it waits for the catalog's APIs and the
 # db-logins controller.

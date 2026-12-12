@@ -42,6 +42,7 @@ resource "kubernetes_config_map_v1" "cluster_vars" {
     observability_sa     = var.service_accounts.observability
     telemetry_identity   = var.service_accounts.telemetry
     acme_email           = var.acme_email
+    alarm_channel        = try(google_monitoring_notification_channel.tool[0].id, "")
   }, var.cluster_vars)
   depends_on = [helm_release.flux]
 }
