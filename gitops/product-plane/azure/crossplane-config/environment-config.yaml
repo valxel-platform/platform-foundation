@@ -25,6 +25,7 @@ data:
   postgresSubnetId: ${postgres_subnet_id}
   postgresDnsZoneId: ${zone_postgres}
   alarmActionGroup: "${alarm_action_group:=}"
+  applicationInsightsId: "${application_insights_id:=}"
   tags:
     valxel:managed-by: crossplane
     valxel:product: ${product}
