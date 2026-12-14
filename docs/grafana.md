@@ -51,7 +51,16 @@ product <id>` gives the same one), which raises signals for that product only. T
 from the tool's `VALXEL_SIGNALS_TOKEN`, read from the tool's own secret (`sdlc/env`) by the
 `grafana-signals` ExternalSecret; Grafana itself never has that secret. Without it, or without
 `TOOL_URL`, the sync leaves alerting alone. A query that stops working keeps its last state rather
-than paging; a plane that goes quiet is fine (no data is OK).
+than paging, and a product's own rules treat no data as fine.
+
+**A plane that goes quiet raises its own alert.** Beside the product's rules, the sync adds the
+platform's `plane-quiet` rule on the production plane (severity high, a SEV2 in the tool): nothing
+has been scraped from the product's pods for 10 minutes, so its other rules couldn't fire. It reads
+the collector's `up` series, which is 0 while scrapes arrive and the pod count when they stopped in
+the last hour; after the hour there's no data, and the rule keeps its last state, so it keeps
+firing until scrapes return. A product that never ran in production has no `up` at all and never
+fires. One whose every pod is scaled to zero on purpose does. Nonprod has no such rule: G6's check
+that staging saw traffic already fails when staging's telemetry stops.
 
 **A product's dashboards read only its planes.** `scripts/grafana-products.py` refuses a dashboard
 whose panels name any data source but `$datasource` (the plane picker, which lists only the
@@ -168,6 +177,8 @@ The admin account signs in only through the API: the login form is off. The sync
   those names, with `_count`, and match the detailed series' totals.
 - That a product's alert rule fires and resolves an incident in the tool end to end, and that
   Grafana's webhook reaches the tool's public address.
+- That `up` reaches each cloud's store from the collector's Prometheus receiver, and that stopping
+  the collector fires `plane-quiet` within about 15 minutes and keeps it firing past the hour.
 - That CloudWatch's PromQL has `histogram_fraction` for native histograms: the products'
   dashboards read the share of requests within the latency target with it on AWS (the bucket
   counts elsewhere).
