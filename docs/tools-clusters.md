@@ -82,9 +82,10 @@ Put them in the store before the first sync; the tool's strict mode refuses to s
 Where the tool's operator hears about the tool, all optional, also in `sdlc/env`:
 `VALXEL_NOTIFY_WEBHOOK` (a Slack or Teams incoming webhook), `VALXEL_OPERATOR_PAGERDUTY_KEY` (a
 PagerDuty Events API v2 key), `VALXEL_OPERATOR_EMAIL` (addresses, comma-separated) with the
-`VALXEL_SMTP_*` settings. The tool uses them for its own health (agentic-sdlc `notify.operator`),
-and the watchdog (`gitops/apps/valxel-watchdog`) for when the tool doesn't answer: its Secret is
-these keys only, picked from `sdlc/env`.
+`VALXEL_SMTP_*` settings. The tool uses them for its own health (agentic-sdlc `notify.operator`).
+When the tool itself, or another platform component, stops answering, the cloud's heartbeat alarms
+say so instead (docs/heartbeats.md), to the stack's `operator_emails`: they need the tool to be
+running for nothing.
 
 On AWS each `DATABASE_URL` is built from RDS's own rotated master secret, so it isn't stored:
 `gitops/apps/valxel/aws` adds those values to the same Secrets (`externalSecrets.items` with `data`

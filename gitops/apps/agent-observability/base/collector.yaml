@@ -54,6 +54,12 @@ spec:
       limits:
         memory: 512Mi
     ports:
+      # The health check extension's port on the service too: the heartbeats ask it (docs/heartbeats.md).
+      health:
+        enabled: true
+        containerPort: 13133
+        servicePort: 13133
+        protocol: TCP
       otlp:
         enabled: false
       otlp-http:

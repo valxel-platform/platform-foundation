@@ -43,6 +43,12 @@ spec:
     service:
       clusterIP: None
     ports:
+      # The health check extension's port on the service too: the heartbeats ask it (docs/heartbeats.md).
+      health:
+        enabled: true
+        containerPort: 13133
+        servicePort: 13133
+        protocol: TCP
       otlp:
         enabled: true
       otlp-http:

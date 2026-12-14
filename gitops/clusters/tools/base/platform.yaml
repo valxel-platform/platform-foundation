@@ -319,9 +319,10 @@ spec:
       - kind: ConfigMap
         name: cluster-vars
 ---
-# The SDLC tool's watchdog: asks the tool from outside every minute and tells its operator when it
-# doesn't answer or its watcher stopped (gitops/apps/valxel-watchdog). It depends on the secret store
-# only, never on the tool: it has to keep working when the tool doesn't.
+# The tools cluster's heartbeats: one log line a minute per platform component that answers its
+# health check (the tool, Grafana, the agent-trace collector, Langfuse); the cluster's OpenTofu
+# alarms when one stops (gitops/apps/valxel-watchdog, docs/heartbeats.md). It depends on nothing
+# it watches.
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
 metadata:
@@ -336,7 +337,7 @@ spec:
   sourceRef:
     kind: GitRepository
     name: platform
-  path: ./gitops/apps/valxel-watchdog
+  path: ./gitops/apps/valxel-watchdog/tools
   dependsOn:
     - name: configs
     - name: controllers

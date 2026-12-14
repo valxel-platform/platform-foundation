@@ -85,8 +85,9 @@ module "plane" {
 
   # Flux installs the release (below), with the identities and the report container gitops makes,
   # which the corpus evals write to (gitops/apps/release-evals) and the release pipeline reads.
-  gitops         = true
-  report_readers = var.release_principal_id == "" ? [] : [var.release_principal_id]
+  gitops          = true
+  report_readers  = var.release_principal_id == "" ? [] : [var.release_principal_id]
+  operator_emails = var.operator_emails
 }
 
 # Flux syncs gitops/clusters/staging/azure from the release branch: the proposed release, installed

@@ -162,3 +162,9 @@ variable "mlflow_signin_client_secret" {
   sensitive   = true
   default     = "" # until the tool registers the plane's client: MLflow's sign-in then refuses everyone
 }
+
+variable "operator_emails" {
+  description = "Who hears when a platform component's heartbeat stops (docs/heartbeats.md): addresses, or a PagerDuty service's email integration address."
+  type        = list(string)
+  default     = []
+}

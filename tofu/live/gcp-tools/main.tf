@@ -63,6 +63,7 @@ module "plane" {
   sandbox_max_nodes   = var.sandbox_max_nodes
   gitops              = true
   workspace_project   = var.workspace_project
+  operator_emails     = var.operator_emails
 }
 
 # Flux syncs gitops/clusters/tools/gcp: the chart, at the images releases.yaml pins, with the values

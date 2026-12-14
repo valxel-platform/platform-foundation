@@ -1,0 +1,19 @@
+# The tools cluster's components (docs/heartbeats.md). A name is never the start of another (the
+# alarms match the line's text): grafana and public-grafana, not grafana and grafana-public.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../base
+configMapGenerator:
+  - name: heartbeats
+    namespace: valxel-watchdog
+    literals:
+      - |-
+        HEARTBEATS={
+          "sdlc-api": "https://sdlc.${domain}/api/healthz",
+          "sdlc-watcher": "https://sdlc.${domain}/api/healthz/watcher",
+          "grafana": "http://grafana.grafana.svc/api/health",
+          "public-grafana": "https://grafana.${domain}/api/health",
+          "agent-traces": "http://otel-collector.agent-observability.svc:13133/",
+          "langfuse": "http://langfuse-web.langfuse.svc:3000/api/public/health"
+        }

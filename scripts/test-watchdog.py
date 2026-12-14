@@ -1,90 +1,68 @@
 #!/usr/bin/env python3
-"""The SDLC tool's watchdog (gitops/apps/valxel-watchdog/watchdog.py): three failures in a row page
-the operator on every channel set, one success resolves it, and the API being down says it all."""
+"""The platform's heartbeats (gitops/apps/valxel-watchdog): one line per component that answers its
+health check, a different word for one that doesn't, and overlays whose names the alarms can tell
+apart."""
 
 from __future__ import annotations
 
 import importlib.util
 import io
 import json
+import re
 import unittest
 import urllib.error
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent.parent
-spec = importlib.util.spec_from_file_location("watchdog", HERE / "gitops/apps/valxel-watchdog/watchdog.py")
+APP = HERE / "gitops/apps/valxel-watchdog"
+spec = importlib.util.spec_from_file_location("watchdog", APP / "base/watchdog.py")
 wd = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(wd)
 
-ALL = {"VALXEL_NOTIFY_WEBHOOK": "https://hooks.example.com/x", "VALXEL_OPERATOR_PAGERDUTY_KEY": "pd",
-       "VALXEL_OPERATOR_EMAIL": "ops@example.com", "VALXEL_SMTP_HOST": "smtp.example.com"}
 
+def component(states: dict[str, str]):
+    """Health endpoints by host: up, 502, down or stale."""
 
-class Tool:
-    """The tool's two health endpoints, each up or down."""
-
-    def __init__(self) -> None:
-        self.api, self.watcher = "up", "up"
-
-    def __call__(self, req, timeout=None):
-        path = req.full_url.split("example.com", 1)[1]
-        state = self.api if path == "/api/healthz" else self.watcher
-        if self.api == "down":
+    def open_(req, timeout=None):
+        state = states[req.full_url.split("/")[2]]
+        if state == "down":
             raise urllib.error.URLError("connection refused")
         if state == "502":
             raise urllib.error.HTTPError(req.full_url, 502, "bad gateway", {}, io.BytesIO(b""))
-        if path == "/api/healthz/watcher" and state == "stale":
+        if state == "stale":
             return io.BytesIO(json.dumps({"ok": False, "stale": [{"job": "upkeep"}]}).encode())
-        return io.BytesIO(b'{"ok": true}')
+        return io.BytesIO(b'{"status": "OK"}')
+
+    return open_
 
 
-class Watchdog(unittest.TestCase):
-    def setUp(self) -> None:
-        self.tool, self.sent, self.mails = Tool(), [], []
-        self.dog = wd.Watchdog("https://sdlc.example.com/", ALL, send=lambda url, body: self.sent.append((url, body)),
-                               mail=lambda to, subject, text: self.mails.append((to, subject)), opener=self.tool)
+def overlay(name: str) -> dict[str, str]:
+    text = (APP / name / "kustomization.yaml").read_text()
+    return json.loads(text.split("HEARTBEATS=", 1)[1].split("\n\n", 1)[0].replace("\n        ", "\n"))
 
-    def pages(self) -> list[tuple[str, str]]:
-        return [(b["event_action"], b["dedup_key"]) for u, b in self.sent if u == wd.PAGERDUTY_EVENTS]
 
-    def test_three_failures_page_once_and_a_success_resolves(self) -> None:
-        self.tool.api = "502"
-        self.assertEqual(self.dog.tick(), [])
-        self.assertEqual(self.dog.tick(), [])
-        [said] = self.dog.tick()
-        self.assertIn("isn't answering at https://sdlc.example.com (HTTP 502; 3 checks in a row)", said)
-        self.dog.tick()  # still down: said once
-        self.assertEqual(self.pages(), [("trigger", "valxel-watchdog:api")])
-        self.assertEqual([u for u, _ in self.sent], [ALL["VALXEL_NOTIFY_WEBHOOK"], wd.PAGERDUTY_EVENTS])
-        self.assertEqual(self.mails, [("ops@example.com", "Valxel SDLC is down")])
-        self.tool.api = "up"
-        self.dog.tick()
-        self.assertEqual(self.pages()[-1], ("resolve", "valxel-watchdog:api"))
-        self.assertTrue(self.sent[-2][1]["text"].startswith("Resolved: "))
+class Heartbeats(unittest.TestCase):
+    def test_one_line_per_component_and_failures_never_count(self) -> None:
+        checks = {"grafana": "http://grafana/api/health", "sdlc-watcher": "https://sdlc/api/healthz/watcher",
+                  "langfuse": "http://langfuse/api/public/health", "agent-traces": "http://collector:13133/"}
+        lines = wd.tick(checks, component({"grafana": "up", "sdlc": "stale", "langfuse": "502",
+                                           "collector:13133": "down"}))
+        self.assertEqual(lines[0], "heartbeat=grafana")
+        self.assertEqual(lines[1], "heartbeat-failed=sdlc-watcher not ok: upkeep")
+        self.assertEqual(lines[2], "heartbeat-failed=langfuse HTTP 502")
+        self.assertTrue(lines[3].startswith("heartbeat-failed=agent-traces URLError"))
+        # What the alarms match: only a healthy component's own line.
+        self.assertEqual([x for x in lines if re.search(r"\bheartbeat=", x)], ["heartbeat=grafana"])
 
-    def test_a_dead_watcher_is_noticed_from_outside(self) -> None:
-        self.tool.watcher = "stale"
-        for _ in range(3):
-            self.dog.tick()
-        self.assertEqual(self.pages(), [("trigger", "valxel-watchdog:watcher")])
-        self.assertIn("upkeep", [b for u, b in self.sent if u == wd.PAGERDUTY_EVENTS][0]["payload"]["summary"])
-
-    def test_when_the_api_is_down_the_watcher_isnt_paged_too(self) -> None:
-        self.tool.api = "down"
-        for _ in range(5):
-            self.dog.tick()
-        self.assertEqual(self.pages(), [("trigger", "valxel-watchdog:api")])
-
-    def test_one_channel_down_doesnt_stop_the_others_and_none_set_sends_nothing(self) -> None:
-        def flaky(url, body):
-            if url != wd.PAGERDUTY_EVENTS:
-                raise OSError("webhook down")
-            self.sent.append((url, body))
-
-        dog = wd.Watchdog("https://sdlc.example.com", ALL, send=flaky, mail=lambda *a: None, opener=self.tool)
-        self.assertEqual(dog.tell("api", "x", resolved=False), ["pagerduty", "email"])
-        quiet = wd.Watchdog("https://sdlc.example.com", {}, send=flaky, opener=self.tool)
-        self.assertEqual(quiet.tell("api", "x", resolved=False), [])
+    def test_the_overlays_names_are_ones_the_alarms_can_tell_apart(self) -> None:
+        for name in ("tools", "plane"):
+            checks = overlay(name)
+            self.assertTrue(checks, name)
+            for a in checks:
+                self.assertRegex(a, r"^[a-z][a-z0-9-]+$")
+                self.assertFalse([b for b in checks if b != a and b.startswith(a)], f"{a} starts another name")
+        self.assertIn("sdlc-api", overlay("tools"))
+        self.assertIn("product-traces", overlay("plane"))
 
 
 if __name__ == "__main__":

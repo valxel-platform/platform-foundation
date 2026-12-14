@@ -1,6 +1,0 @@
-# The Valxel SDLC tool's watchdog (watchdog.py): in a namespace of its own, so whatever breaks the
-# tool's namespace doesn't break the thing that says so.
-apiVersion: v1
-kind: Namespace
-metadata:
-  name: valxel-watchdog

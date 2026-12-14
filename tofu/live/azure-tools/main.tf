@@ -83,6 +83,7 @@ module "plane" {
   database_ha         = true
   deletion_protection = true
   gitops              = true
+  operator_emails     = var.operator_emails
 }
 
 # Flux syncs gitops/clusters/tools/azure: the chart, at the images releases.yaml pins, with the values

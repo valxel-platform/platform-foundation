@@ -69,6 +69,7 @@ module "plane" {
 
   observer_client_secret      = var.observer_client_secret
   mlflow_signin_client_secret = var.mlflow_signin_client_secret
+  operator_emails             = var.operator_emails
 }
 
 output "plane" {
