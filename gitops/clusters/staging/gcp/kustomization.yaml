@@ -1,0 +1,7 @@
+# The Google Cloud staging plane (tofu/live/gcp-staging, through tofu/modules/flux), synced from release/valxel-images: the
+# candidate's pins (../../tools/releases.yaml on that branch) and every staging plane's layout (../base).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../tools/releases.yaml
+  - ../base

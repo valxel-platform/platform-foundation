@@ -1,0 +1,9 @@
+# The corpus evals' setup on a aws staging plane: the rehearsal's aws setup without its rehearsal
+# (../drop-rehearsal), and the evals' own source and Kustomization (../flux.yaml).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../../release-rehearsal/setup/aws
+  - ../flux.yaml
+components:
+  - ../drop-rehearsal

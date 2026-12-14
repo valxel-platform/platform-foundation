@@ -1,0 +1,27 @@
+# What a staging plane takes from the rehearsal's setup: its namespace, the pod's identity, its network
+# and its eval gateway key, but not its sources and Kustomization, which rehearse against a copy of
+# the plane's own database (production's step, not staging's).
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+patches:
+  - patch: |
+      $patch: delete
+      apiVersion: kustomize.toolkit.fluxcd.io/v1
+      kind: Kustomization
+      metadata:
+        name: release-rehearsal
+        namespace: flux-system
+  - patch: |
+      $patch: delete
+      apiVersion: source.toolkit.fluxcd.io/v1
+      kind: GitRepository
+      metadata:
+        name: release-rehearsal
+        namespace: flux-system
+  - patch: |
+      $patch: delete
+      apiVersion: source.toolkit.fluxcd.io/v1
+      kind: GitRepository
+      metadata:
+        name: release-candidate
+        namespace: flux-system

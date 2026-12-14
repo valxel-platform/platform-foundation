@@ -1,10 +1,13 @@
 # Staging runs (internal)
 
 Internal: this describes Valxel's own hosted planes. Every release of the SDLC tool proves itself on
-each cloud's staging plane before it reaches that cloud's production. Staging exists to show that
-the tool connects to a customer's non-production and production accounts and works there, its
-scripts included. It runs only when a release is ready, not on every merge: a release run brings
-it up, runs the checks, and brings it down.
+the staging plane of its installation's cloud before production rehearses it. Staging exists to show
+that the tool installs as production installs it, and connects to a customer's non-production and
+production accounts and works there, its scripts included. It runs only when a release is proposed,
+not on every merge: the release pipeline (`.github/workflows/rehearsal.yml`, runbooks/upgrades.md
+"The release pipeline") brings it up, Flux there installs the candidate from `release/valxel-images`
+(`gitops/clusters/staging/<cloud>`: the tools clusters' own layout), the checks run, and the pipeline
+brings it down. A person can still bring a plane up and down by hand (below).
 
 The design, with diagrams and costs: the "Valxel cloud sandboxes and staging: architecture" doc.
 
@@ -116,12 +119,11 @@ managed identity with one federated credential per subject.
 
 ## Not done yet
 
-- **Installing the release in a run.** A new cluster needs OpenChoreo's control plane, Agent
-  Sandbox, Strimzi, Gateway API and TLS before the tool. Today docs/gcp-staging.md and
-  docs/azure-staging.md install them by hand; a release run will do it through Flux, as the AWS
-  `tools` cluster does, with the candidate's digests.
+- **The first Flux install on each plane.** `tofu/live/<cloud>-staging` now installs Flux on the
+  release branch (tofu/modules/flux on Google Cloud and Azure, tofu/modules/environment on AWS); the
+  hand installs in docs/gcp-staging.md and docs/azure-staging.md are what its layout replaces, and a
+  plane's first run will show what the staging installation's `chart_values` still lack.
 - **The run's checks after gate 1 and 4**: connecting the sandbox accounts, building their shared
   clusters, the pilot product end to end, the dedicated `phi` case, recording the result against
   the release's digests for the promotion pull request, and removing the sandbox clusters.
-- **AWS staging's GitOps folder** (`gitops/clusters/staging`) and release pins: `tofu/live/aws-staging`
-  points Flux at it, as `tools` does; until it exists, Flux there has nothing to apply.
+- **Recover's corpus** joins the staging corpus run once its image is pinned in `releases.yaml`.

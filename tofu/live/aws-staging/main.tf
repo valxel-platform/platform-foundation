@@ -99,9 +99,12 @@ module "env" {
   grafana_role_arn      = var.grafana_role_arn
   # The SDLC tool's artifacts, shared by its API and worker pods (the chart, gitops/apps/valxel).
   shared_files = true
-  # No release rehearsal here: it rehearses against production's database (tofu/live/aws-tools).
-  extra_pod_roles = merge(local.extra_pod_roles, module.trace_store.pod_roles, module.audit_archive.pod_roles)
-  cluster_vars    = merge(var.cluster_vars, module.trace_store.cluster_vars, module.audit_archive.cluster_vars, module.checkpoint_archive.cluster_vars, local.github_app_vars)
+  # No release rehearsal here (it copies production's database, tofu/live/aws-tools); its namespace and
+  # pod identity run the corpus evals instead (gitops/apps/release-evals), writing to evals.tf's bucket.
+  extra_pod_roles = merge(local.extra_pod_roles, module.trace_store.pod_roles, module.audit_archive.pod_roles, local.evals_pod_role)
+  cluster_vars    = merge(var.cluster_vars, module.trace_store.cluster_vars, module.audit_archive.cluster_vars, module.checkpoint_archive.cluster_vars, local.github_app_vars, { rehearsal_bucket = aws_s3_bucket.evals.bucket })
+  # Flux syncs gitops/clusters/staging/aws from the release branch: staging installs the proposed release.
+  gitops_branch = var.gitops_branch
 }
 
 # The delivery GitHub App's private key, as a sign-only KMS key the tool asks to sign its App JWTs:

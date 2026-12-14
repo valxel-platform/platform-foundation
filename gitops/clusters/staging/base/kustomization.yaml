@@ -1,0 +1,19 @@
+# Every staging plane, on every cloud (docs/staging-runs.md): the tools clusters' own layout
+# (../../tools/base), so a release is installed on staging exactly as production will install it.
+# Flux on a staging plane syncs the release branch (release/valxel-images: main plus the proposed
+# pins), so the layout is main's and the images are the candidate's.
+#
+# One difference: staging doesn't rehearse against a copy of its own database (production does that,
+# on release/valxel-rehearsal). Its release-rehearsal-setup applies the corpus evals' setup instead.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../tools/base
+patches:
+  - target:
+      kind: Kustomization
+      name: release-rehearsal-setup
+    patch: |
+      - op: replace
+        path: /spec/path
+        value: ./gitops/apps/release-evals/setup/${cloud_provider}

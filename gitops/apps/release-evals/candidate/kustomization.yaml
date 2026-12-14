@@ -1,0 +1,6 @@
+# The release branch's pins, the candidate, as the ConfigMap candidate-releases (../kustomization.yaml).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namePrefix: candidate-
+resources:
+  - ../../../../release-candidate/releases.yaml

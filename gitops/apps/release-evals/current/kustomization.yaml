@@ -1,0 +1,7 @@
+# main's pins, the release running in production, as the ConfigMap current-releases: the corpus evals'
+# running image (../kustomization.yaml). On a staging plane the cluster's own pins are the candidate's.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namePrefix: current-
+resources:
+  - ../../../clusters/tools/releases.yaml

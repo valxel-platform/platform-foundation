@@ -32,4 +32,6 @@ replacements:
           - spec.template.spec.initContainers.[name=sql-candidate].image
           - spec.template.spec.initContainers.[name=copy].image
           - spec.template.spec.initContainers.[name=smoke-candidate].image
+          - spec.template.spec.initContainers.[name=fingerprint-candidate].image
+          - spec.template.spec.initContainers.[name=evals-candidate].image
           - spec.template.spec.containers.[name=done].image

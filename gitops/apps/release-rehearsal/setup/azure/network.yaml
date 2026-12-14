@@ -21,6 +21,15 @@ spec:
           rules:
             dns:
               - matchPattern: "*"
+    # The eval gateway (agentic-sdlc chart, gateway.eval): the eval steps' only model access.
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: valxel
+            app: llm-gateway-eval
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
     - toFQDNs:
         - matchPattern: "valxel-rehearsal-sdlc.*.postgres.database.azure.com"
         - matchName: valxel-rehearsal-sdlc.postgres.database.azure.com

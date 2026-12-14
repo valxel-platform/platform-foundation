@@ -184,3 +184,9 @@ variable "node_zones" {
     error_message = "node_zones: one or more of \"1\", \"2\", \"3\"."
   }
 }
+
+variable "report_readers" {
+  description = "Principal ids that read the reports in the rehearsal container (with gitops): a release PR check's identity, or a staging plane's release identity."
+  type        = list(string)
+  default     = []
+}

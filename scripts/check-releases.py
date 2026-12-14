@@ -11,6 +11,10 @@ check each signature with cosign against the repository's publish workflow.
 For the release rehearsal's check (.github/workflows/rehearsal.yml):
   --rehearsal-key CURRENT CANDIDATE   the report's name for two releases.yaml files
   --rehearsal-summary REPORT          a report, as markdown
+  --evals-verdict BODY NAME=REPORT... the evals' verdict (agentic-sdlc valxel_sdlc.release_evals): the
+                                      production run's (the rehearsal's report) and the staging corpus
+                                      run's; exits 1 below the bar unless BODY (the PR's description)
+                                      has `Eval waiver: <reason>`
 """
 
 from __future__ import annotations
@@ -23,7 +27,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 OURS = re.compile(r"ghcr\.io/valxel-[a-z-]+/")
 PINNED = re.compile(
-    r"^ghcr\.io/(?P<org>valxel-platform|valxel-shared-services)/(?P<repo>[a-z0-9-]+)"
+    r"^ghcr\.io/(?P<org>valxel-platform|valxel-shared-services|valxel-adoption)/(?P<repo>[a-z0-9-]+)"
     r":(?P<tag>[\w.-]+)@(?P<digest>sha256:[0-9a-f]{64})$"
 )
 
@@ -83,7 +87,43 @@ def summary(report: dict) -> str:
     return "\n".join(lines)
 
 
+WAIVER = re.compile(r"^\s*Eval waiver:\s*(?P<why>\S.{19,})$", re.I | re.M)
+
+
+def evals_verdict(reports: dict[str, dict | None], body: str) -> tuple[bool, str]:
+    """Whether the release may merge on its evals, and why, as markdown. Each run is at or above the
+    bar, skipped (nothing that steers the models changed, or not set up), or below it; a run that
+    failed counts as below. Below, only a person's written waiver in the PR lets it merge."""
+    lines, below = ["### Evals", ""], []
+    for name, report in reports.items():
+        ev = (report or {}).get("evals") or {"state": "not_run"}
+        state = ev.get("state", "not_run")
+        if ev.get("markdown"):
+            lines += [f"#### {name}", "", ev["markdown"].strip(), ""]
+        else:
+            lines.append(f"- {name}: {state.replace('_', ' ')}" + (f": {ev['reason']}" if ev.get("reason") else ""))
+        if state in ("below_bar", "error"):
+            below.append(name)
+    waiver = WAIVER.search(body or "")
+    if below and waiver:
+        lines += ["", f"Below the bar ({', '.join(below)}), waived in the PR: {waiver['why'].strip()}"]
+        return True, "\n".join(lines)
+    if below:
+        lines += ["", f"Below the bar: {', '.join(below)}. To merge anyway, the person merging writes "
+                      "`Eval waiver: <reason>` (20 characters or more) in the PR's description."]
+    return not below, "\n".join(lines)
+
+
 def main() -> int:
+    if sys.argv[1:2] == ["--evals-verdict"]:
+        body = Path(sys.argv[2]).read_text() if Path(sys.argv[2]).exists() else ""
+        reports = {}
+        for arg in sys.argv[3:]:
+            name, _, path = arg.partition("=")
+            reports[name] = json.loads(Path(path).read_text()) if path and Path(path).exists() else None
+        ok, text = evals_verdict(reports, body)
+        print(text)
+        return 0 if ok else 1
     if sys.argv[1:2] == ["--rehearsal-key"]:
         current, candidate = (Path(a).read_text() for a in sys.argv[2:4])
         print(rehearsal_key(current, candidate))
