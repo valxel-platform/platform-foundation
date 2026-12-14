@@ -42,6 +42,10 @@ apply() { # mode
   tf apply -input=false -auto-approve -lock-timeout=10m ${varfile[@]+"${varfile[@]}"} -var "mode=$1" >&2
 }
 
+# Down destroys the cluster, and Flux's releases go with it: forget them first, since there's no cluster
+# left for the helm provider to delete them from (Google Cloud and Azure: tofu/modules/flux).
+forget_flux() { tf state rm 'module.flux[0]' >/dev/null 2>&1 || true; }
+
 # What the stack named (empty before its first apply).
 name() { tf output -json names 2>/dev/null | jq -r ".$1 // empty" 2>/dev/null || true; }
 
@@ -152,7 +156,7 @@ case "$cloud/$action" in
     apply up ;;
   gcp/down)
     gcp_db ALWAYS
-    if [ "$lifecycle" = idle ]; then apply idle; else apply down; fi
+    if [ "$lifecycle" = idle ]; then apply idle; else forget_flux; apply down; fi
     gcp_db NEVER ;;
   gcp/status)
     echo "cluster nodes: $(gcp_cluster_nodes)"
@@ -177,6 +181,7 @@ case "$cloud/$action" in
         az aks stop -g "$(name resource_group)" -n "$(name cluster)" --subscription "$(name subscription)" >&2
       fi
     else
+      forget_flux
       apply down
     fi
     az_db stop ;;

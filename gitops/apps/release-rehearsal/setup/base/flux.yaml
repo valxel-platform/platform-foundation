@@ -1,6 +1,7 @@
-# The release branch, only its releases.yaml: the images the SDLC tool proposes (agentic-sdlc
-# release_proposals). Until it opens a release PR the branch doesn't exist, and this source says so
-# (not ready); that's expected.
+# The release to rehearse, only its releases.yaml: the pins the SDLC tool proposed (agentic-sdlc
+# release_proposals, on release/valxel-images), promoted here by the release pipeline
+# (.github/workflows/rehearsal.yml) only after they passed staging. Until a release has passed
+# staging the branch doesn't exist, and this source says so (not ready); that's expected.
 apiVersion: source.toolkit.fluxcd.io/v1
 kind: GitRepository
 metadata:
@@ -10,7 +11,7 @@ spec:
   interval: 5m
   url: https://github.com/valxel-platform/platform-foundation
   ref:
-    branch: release/valxel-images
+    branch: release/valxel-rehearsal
   ignore: |
     /*
     !/gitops/clusters/tools/releases.yaml

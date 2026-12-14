@@ -1,0 +1,72 @@
+# Signs in to a staging plane's cloud as the release identity (GitHub's OIDC token; no stored key) and
+# writes the stack's settings for scripts/staging.sh: the release pipeline's staging and staging-down
+# jobs (.github/workflows/rehearsal.yml), in the protected `staging` environment.
+name: staging-signin
+description: Sign in to the staging plane's cloud and write its stack settings
+inputs:
+  cloud: {description: "aws, gcp or azure", required: true}
+  tfvars: {description: "STAGING_<CLOUD>_TFVARS", required: true}
+  backend: {description: "STAGING_<CLOUD>_BACKEND", required: true}
+  gcp-wif-provider: {description: GCP_WIF_PROVIDER, required: false, default: ""}
+  gcp-service-account: {description: GCP_RELEASE_SERVICE_ACCOUNT, required: false, default: ""}
+  azure-client-id: {description: AZURE_RELEASE_CLIENT_ID, required: false, default: ""}
+  azure-tenant-id: {description: AZURE_TENANT_ID, required: false, default: ""}
+  azure-subscription: {description: AZURE_STAGING_SUBSCRIPTION, required: false, default: ""}
+  aws-role: {description: AWS_STAGING_RELEASE_ROLE_ARN, required: false, default: ""}
+  aws-region: {description: AWS_STAGING_REGION, required: false, default: us-east-1}
+runs:
+  using: composite
+  steps:
+    - uses: opentofu/setup-opentofu@v1
+      with:
+        tofu_version: 1.13.9
+        tofu_wrapper: false
+    - if: inputs.cloud == 'gcp'
+      uses: google-github-actions/auth@v2
+      with:
+        workload_identity_provider: ${{ inputs.gcp-wif-provider }}
+        service_account: ${{ inputs.gcp-service-account }}
+    - if: inputs.cloud == 'azure'
+      uses: azure/login@v2
+      with:
+        client-id: ${{ inputs.azure-client-id }}
+        tenant-id: ${{ inputs.azure-tenant-id }}
+        subscription-id: ${{ inputs.azure-subscription }}
+    # The stack's kubernetes and helm providers sign in to AKS through kubelogin (tofu/modules/flux).
+    - if: inputs.cloud == 'azure'
+      uses: azure/use-kubelogin@v1
+      with:
+        kubelogin-version: v0.2.10
+    - if: inputs.cloud == 'aws'
+      uses: aws-actions/configure-aws-credentials@v5
+      with:
+        role-to-assume: ${{ inputs.aws-role }}
+        aws-region: ${{ inputs.aws-region }}
+        mask-aws-account-id: true
+        role-duration-seconds: 10800
+    - name: Stack settings
+      shell: bash
+      env:
+        CLOUD: ${{ inputs.cloud }}
+        TFVARS: ${{ inputs.tfvars }}
+        BACKEND: ${{ inputs.backend }}
+        AZURE_CLIENT: ${{ inputs.azure-client-id }}
+        AZURE_TENANT: ${{ inputs.azure-tenant-id }}
+        AZURE_SUBSCRIPTION: ${{ inputs.azure-subscription }}
+      run: |
+        if [ -z "$TFVARS" ] || [ -z "$BACKEND" ]; then
+          echo "::error::STAGING_${CLOUD^^}_TFVARS and _BACKEND aren't set in the staging environment (docs/staging-runs.md)"
+          exit 1
+        fi
+        umask 077
+        printf '%s\n' "$TFVARS" > "$RUNNER_TEMP/staging.tfvars"
+        printf '%s\n' "$BACKEND" > "$RUNNER_TEMP/backend.hcl"
+        {
+          echo "TFVARS=$RUNNER_TEMP/staging.tfvars"
+          echo "BACKEND_HCL=$RUNNER_TEMP/backend.hcl"
+          # The azurerm provider and backend sign in with the same OIDC token azure/login used.
+          echo "ARM_USE_OIDC=true"
+          echo "ARM_CLIENT_ID=$AZURE_CLIENT"
+          echo "ARM_TENANT_ID=$AZURE_TENANT"
+          echo "ARM_SUBSCRIPTION_ID=$AZURE_SUBSCRIPTION"
+        } >> "$GITHUB_ENV"

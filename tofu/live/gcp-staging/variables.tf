@@ -24,3 +24,21 @@ variable "mode" {
   type        = string
   default     = "up"
 }
+
+variable "gitops_branch" {
+  description = "The branch Flux syncs: the release branch, so each run installs the proposed release (the release pipeline, .github/workflows/rehearsal.yml)."
+  type        = string
+  default     = "release/valxel-images"
+}
+
+variable "acme_email" {
+  description = "Let's Encrypt's contact for the staging tool's certificate."
+  type        = string
+  default     = ""
+}
+
+variable "chart_values" {
+  description = "The chart's values this staging installation sets on top of the plane's (gitops/apps/valxel): sign-in, the GitHub Apps' ids, the gateway's key hashes (gateway.eval for the corpus evals). Nothing secret."
+  type        = any
+  default     = {}
+}

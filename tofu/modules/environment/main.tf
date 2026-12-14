@@ -75,7 +75,8 @@ module "cluster" {
   crossplane            = var.data_plane
   extra_pod_roles       = var.extra_pod_roles
   efs_csi_driver        = local.shared_files
-  gitops_cluster_dir    = var.env == "tools" ? "tools/aws" : var.env # each cloud's tools cluster has its own folder
+  gitops_cluster_dir    = contains(["tools", "staging"], var.env) ? "${var.env}/aws" : var.env # tools and staging: a folder per cloud
+  gitops_branch         = var.gitops_branch
   cluster_vars = merge({
     # Karpenter: production stays on-demand; the other clusters run spot first.
     capacity_types                            = var.production ? "[\"on-demand\"]" : "[\"spot\", \"on-demand\"]"

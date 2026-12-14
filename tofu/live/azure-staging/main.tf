@@ -10,8 +10,41 @@ terraform {
   required_version = ">= 1.11"
   backend "azurerm" {}
   required_providers {
-    azurerm = { source = "hashicorp/azurerm", version = "~> 4.40" }
-    random  = { source = "hashicorp/random", version = "~> 3.7" }
+    azurerm    = { source = "hashicorp/azurerm", version = "~> 4.40" }
+    random     = { source = "hashicorp/random", version = "~> 3.7" }
+    helm       = { source = "hashicorp/helm", version = "~> 3.0" }
+    kubernetes = { source = "hashicorp/kubernetes", version = "~> 2.38" }
+  }
+}
+
+locals {
+  # Flux, which installs the proposed release (gitops/clusters/staging/azure), reaches the cluster as
+  # the identity applying this stack, signed in through Entra (kubelogin, from the Azure CLI's
+  # sign-in); its address must be in admin_cidrs. AKS's Entra server application is the audience of
+  # every AKS token.
+  kube_exec = {
+    api_version = "client.authentication.k8s.io/v1beta1"
+    command     = "kubelogin"
+    args        = ["get-token", "--login", "azurecli", "--server-id", "6dae42f8-4368-4678-94ff-3960e28e3630"]
+  }
+}
+
+# With the plane down there's no cluster, and no Flux in the state (scripts/staging.sh).
+provider "kubernetes" {
+  host                   = try(module.plane.cluster.host, null)
+  cluster_ca_certificate = try(base64decode(module.plane.cluster.ca_certificate), null)
+  exec {
+    api_version = local.kube_exec.api_version
+    command     = local.kube_exec.command
+    args        = local.kube_exec.args
+  }
+}
+
+provider "helm" {
+  kubernetes = {
+    host                   = try(module.plane.cluster.host, null)
+    cluster_ca_certificate = try(base64decode(module.plane.cluster.ca_certificate), null)
+    exec                   = local.kube_exec
   }
 }
 
@@ -49,4 +82,21 @@ module "plane" {
   files_quota_gb      = 100
   deletion_protection = false
   retention_days      = 1
+
+  # Flux installs the release (below), with the identities and the report container gitops makes,
+  # which the corpus evals write to (gitops/apps/release-evals) and the release pipeline reads.
+  gitops         = true
+  report_readers = var.release_principal_id == "" ? [] : [var.release_principal_id]
+}
+
+# Flux syncs gitops/clusters/staging/azure from the release branch: the proposed release, installed
+# as the tools clusters install theirs (docs/staging-runs.md). Only while the plane has a cluster.
+module "flux" {
+  count               = var.mode == "down" ? 0 : 1
+  source              = "../../modules/flux"
+  path                = "staging/azure"
+  gitops_branch       = var.gitops_branch
+  cluster_vars        = merge(module.plane.gitops_vars == null ? {} : module.plane.gitops_vars, { acme_email = var.acme_email })
+  chart_values        = module.plane.chart_values
+  installation_values = var.chart_values
 }

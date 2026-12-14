@@ -58,6 +58,16 @@ resource "azurerm_storage_container" "rehearsal" {
   container_access_type = "private"
 }
 
+# Who reads the reports there: the release PR's check, or for a staging plane the release pipeline's
+# identity (the corpus evals' result, gitops/apps/release-evals). Reading blobs is a data role, which
+# Owner doesn't include.
+resource "azurerm_role_assignment" "report_readers" {
+  for_each             = var.gitops ? toset(var.report_readers) : toset([])
+  scope                = azurerm_storage_container.rehearsal[0].id
+  role_definition_name = "Storage Blob Data Reader"
+  principal_id         = each.value
+}
+
 resource "azurerm_user_assigned_identity" "rehearsal" {
   count               = var.gitops ? 1 : 0
   name                = "${var.name}-rehearsal"

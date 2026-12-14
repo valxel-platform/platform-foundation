@@ -112,3 +112,9 @@ variable "github_subject_ref" {
   type        = string
   default     = "both"
 }
+
+variable "gitops_branch" {
+  description = "The branch Flux syncs: the release branch, so each run installs the proposed release (the release pipeline, .github/workflows/rehearsal.yml)."
+  type        = string
+  default     = "release/valxel-images"
+}

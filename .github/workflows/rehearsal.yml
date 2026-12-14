@@ -1,109 +1,262 @@
-# A release the SDLC tool proposes passes its rehearsal before it merges (docs/runbooks/upgrades.md#the-release-rehearsal).
-# The rehearsal runs in the tools cluster, against a copy of the tool's database; this check waits
-# for its report and shows it. Reports are named after the images running (main's releases.yaml)
-# and the images proposed (this PR's), so a rehearsal of the same pair is read again, not rerun.
-name: rehearsal
+# The release pipeline (docs/runbooks/upgrades.md#the-release-pipeline): a release the SDLC tool proposes
+# on release/valxel-images passes staging, then production's rehearsal, before a person merges it. One
+# workflow, on the installation's cloud (CLOUD_PROVIDER):
+#
+#   plan          the release branch? which cloud; the report's key (main's pins and this PR's)
+#   settle        15 minutes: a release PR often takes a pin per merged repository in a row, and each
+#                 push cancels the run in progress, so only pins that held still go further
+#   staging       staging up (the release identity, OIDC, protected `staging` environment). Flux there
+#                 syncs release/valxel-images and installs the candidate as production would; the
+#                 corpus evals run once it's ready (gitops/apps/release-evals). This waits for their
+#                 report in staging's bucket.
+#   staging-gate  the corpus evals at or above the bar, or a written waiver
+#   staging-down  staging down, whatever happened (not when a newer push cancelled this run: that
+#                 run reuses the plane; the nightly sweep is the backstop)
+#   promote       the same releases.yaml to release/valxel-rehearsal, which production's tools cluster
+#                 rehearses (Flux, gitops/apps/release-rehearsal): nothing staging rejected gets there
+#   rehearsal     waits for the rehearsal's report: a copy of the tool's database, both releases, the
+#                 rollback, production's cases through the eval gateway
+#   evals         the verdict on both runs' evals
+#
+# Below the eval bar, the person merging writes `Eval waiver: <reason>` in the PR's description, then
+# re-runs the failed jobs: the gates read the description as it is then.
+# Nothing here reaches a cluster: GitHub writes branches and reads reports; Flux pulls.
+name: release
 
 on:
   pull_request:
-    types: [opened, synchronize, reopened, edited]
+    types: [opened, synchronize, reopened, closed]
     paths:
       - gitops/clusters/tools/releases.yaml
 
 permissions:
   contents: read
   id-token: write
+  pull-requests: read
+
+concurrency:
+  group: release-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+env:
+  CLOUD: ${{ vars.CLOUD_PROVIDER || 'aws' }}
 
 jobs:
-  rehearsal:
+  plan:
     runs-on: ubuntu-latest
-    timeout-minutes: 145
     outputs:
       run: ${{ steps.which.outputs.run }}
+    steps:
+      - name: Is this a release to stage and rehearse
+        id: which
+        env:
+          BRANCH: ${{ github.head_ref }}
+          ACTION: ${{ github.event.action }}
+        run: |
+          # Only the tool's release branch. A revert goes back to images that already ran: it isn't
+          # staged or rehearsed, and shouldn't wait.
+          if [ "$BRANCH" != "release/valxel-images" ] || [ "$ACTION" = closed ]; then
+            echo "::notice::Not staged or rehearsed: only an open release/valxel-images PR is"
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  settle:
+    needs: plan
+    if: needs.plan.outputs.run == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - run: sleep 900
+
+  staging:
+    needs: [plan, settle]
+    runs-on: ubuntu-latest
+    environment: staging
+    timeout-minutes: 180
+    concurrency:
+      group: staging-${{ vars.CLOUD_PROVIDER || 'aws' }}   # with staging.yml: one change to a plane at a time
+      cancel-in-progress: false
+    env:
+      LIFECYCLE: ${{ vars.STAGING_LIFECYCLE || 'teardown' }}
     steps:
       - uses: actions/checkout@v5
         with:
           fetch-depth: 0
-      - name: Is there a rehearsal
+      - uses: ./.github/actions/staging-signin
+        with:
+          cloud: ${{ vars.CLOUD_PROVIDER || 'aws' }}
+          tfvars: ${{ secrets[format('STAGING_{0}_TFVARS', vars.CLOUD_PROVIDER || 'aws')] }}
+          backend: ${{ secrets[format('STAGING_{0}_BACKEND', vars.CLOUD_PROVIDER || 'aws')] }}
+          gcp-wif-provider: ${{ secrets.GCP_WIF_PROVIDER }}
+          gcp-service-account: ${{ secrets.GCP_RELEASE_SERVICE_ACCOUNT }}
+          azure-client-id: ${{ secrets.AZURE_RELEASE_CLIENT_ID }}
+          azure-tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          azure-subscription: ${{ secrets.AZURE_STAGING_SUBSCRIPTION }}
+          aws-role: ${{ secrets.AWS_STAGING_RELEASE_ROLE_ARN }}
+          aws-region: ${{ secrets.AWS_STAGING_REGION || 'us-east-1' }}
+      - name: staging up
+        run: scripts/staging.sh "$CLOUD" up
+      - name: Wait for staging's result
+        env:
+          BUCKET: ${{ secrets.STAGING_REPORT_BUCKET }}
+        run: |
+          [ -n "$BUCKET" ] || { echo "::error::STAGING_REPORT_BUCKET isn't set in the staging environment (docs/staging-runs.md)"; exit 1; }
+          mkdir -p /tmp/out
+          # Flux installs the candidate (20 to 40 minutes on a new cluster), then the corpus evals run.
+          # Main's pins are read again each time: if main moves, staging's evals follow it.
+          for i in $(seq 1 120); do
+            git fetch -q origin main
+            git show origin/main:gitops/clusters/tools/releases.yaml > /tmp/current.yaml
+            key=$(python3 scripts/check-releases.py --rehearsal-key /tmp/current.yaml gitops/clusters/tools/releases.yaml)
+            if scripts/fetch-report.sh "$CLOUD" "$BUCKET" "evals/$key-corpus.json" /tmp/out/corpus.json 2>/dev/null; then
+              exit 0
+            fi
+            [ "$i" = 1 ] && echo "Waiting for staging's corpus run evals/$key-corpus.json (Flux installs the candidate first)"
+            sleep 60
+          done
+          echo "::error::No staging result for $key after 120 minutes: flux get kustomizations -A, and kubectl -n valxel-rehearsal logs job/release-evals --all-containers, on the staging plane"
+          exit 1
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: staging-report
+          path: /tmp/out/corpus.json
+          if-no-files-found: ignore
+
+  staging-gate:
+    needs: [plan, staging]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with:
+          name: staging-report
+          path: /tmp/in
+      - name: The corpus evals at the bar, or a written waiver
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq '.body // ""' > /tmp/body.md   # as it is now
+          set +e
+          python3 scripts/check-releases.py --evals-verdict /tmp/body.md corpus=/tmp/in/corpus.json > /tmp/verdict.md
+          code=$?
+          cat /tmp/verdict.md >> "$GITHUB_STEP_SUMMARY"
+          cat /tmp/verdict.md
+          exit $code
+
+  staging-down:
+    needs: [plan, staging]
+    if: ${{ !cancelled() && needs.plan.outputs.run == 'true' && needs.staging.result != 'skipped' }}
+    runs-on: ubuntu-latest
+    environment: staging
+    timeout-minutes: 60
+    concurrency:
+      group: staging-${{ vars.CLOUD_PROVIDER || 'aws' }}
+      cancel-in-progress: false
+    env:
+      LIFECYCLE: ${{ vars.STAGING_LIFECYCLE || 'teardown' }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/staging-signin
+        with:
+          cloud: ${{ vars.CLOUD_PROVIDER || 'aws' }}
+          tfvars: ${{ secrets[format('STAGING_{0}_TFVARS', vars.CLOUD_PROVIDER || 'aws')] }}
+          backend: ${{ secrets[format('STAGING_{0}_BACKEND', vars.CLOUD_PROVIDER || 'aws')] }}
+          gcp-wif-provider: ${{ secrets.GCP_WIF_PROVIDER }}
+          gcp-service-account: ${{ secrets.GCP_RELEASE_SERVICE_ACCOUNT }}
+          azure-client-id: ${{ secrets.AZURE_RELEASE_CLIENT_ID }}
+          azure-tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          azure-subscription: ${{ secrets.AZURE_STAGING_SUBSCRIPTION }}
+          aws-role: ${{ secrets.AWS_STAGING_RELEASE_ROLE_ARN }}
+          aws-region: ${{ secrets.AWS_STAGING_REGION || 'us-east-1' }}
+      - name: staging down
+        run: scripts/staging.sh "$CLOUD" down
+
+  promote:
+    needs: [plan, staging-gate]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - name: To production's rehearsal
+        run: |
+          # The same commit: main's manifests and the pins staging just passed.
+          git push --force origin "HEAD:refs/heads/release/valxel-rehearsal"
+          echo "Promoted ${GITHUB_SHA::7}'s pins to release/valxel-rehearsal" >> "$GITHUB_STEP_SUMMARY"
+
+  rehearsal:
+    needs: [plan, promote]
+    runs-on: ubuntu-latest
+    timeout-minutes: 130
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - name: The tools cluster's report settings
         id: which
         env:
-          BRANCH: ${{ github.head_ref }}
-          CLOUD: ${{ vars.CLOUD_PROVIDER || 'aws' }}
           AWS_ACCOUNT: ${{ secrets.AWS_ACCOUNT_TOOLS }}
           GCP_PROVIDER: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
           AZURE_CLIENT: ${{ secrets.AZURE_CLIENT_ID }}
           BUCKET: ${{ secrets.REHEARSAL_BUCKET }}
         run: |
-          # The cluster rehearses the release branch (the tool's, or one made by hand). A revert is a
-          # rollback to images that already ran: it isn't rehearsed, and shouldn't wait.
-          set_up=""
           case "$CLOUD" in
-            aws) [ -n "$AWS_ACCOUNT" ] && set_up=yes && BUCKET="${BUCKET:-valxel-platform-rehearsals-$AWS_ACCOUNT}" ;;
-            gcp) [ -n "$GCP_PROVIDER" ] && [ -n "$BUCKET" ] && set_up=yes ;;
-            azure) [ -n "$AZURE_CLIENT" ] && [ -n "$BUCKET" ] && set_up=yes ;;
+            aws) [ -n "$AWS_ACCOUNT" ] && BUCKET="${BUCKET:-valxel-platform-rehearsals-$AWS_ACCOUNT}" ;;
+            gcp) [ -n "$GCP_PROVIDER" ] || BUCKET="" ;;
+            azure) [ -n "$AZURE_CLIENT" ] || BUCKET="" ;;
           esac
-          if [ "$BRANCH" != "release/valxel-images" ]; then
-            echo "::notice::Not rehearsed: only the release branch, release/valxel-images, is (a revert goes back to images that already ran)"
-            echo "run=false" >> "$GITHUB_OUTPUT"
-          elif [ -z "$set_up" ]; then
-            echo "::warning::Not rehearsed: the $CLOUD settings for reading reports aren't set (docs/runbooks/upgrades.md#the-release-rehearsal)"
-            echo "run=false" >> "$GITHUB_OUTPUT"
-          else
-            { echo "run=true"; echo "cloud=$CLOUD"; echo "bucket=$BUCKET"; } >> "$GITHUB_OUTPUT"
+          if [ -z "$BUCKET" ]; then
+            echo "::error::The $CLOUD settings for reading rehearsal reports aren't set (docs/runbooks/upgrades.md#the-release-rehearsal)"
+            exit 1
           fi
+          echo "bucket=$BUCKET" >> "$GITHUB_OUTPUT"
       # Sign in to the tools cluster's cloud, read-only (OIDC; no stored keys).
-      - if: steps.which.outputs.run == 'true' && steps.which.outputs.cloud == 'aws'
+      - if: env.CLOUD == 'aws'
         uses: aws-actions/configure-aws-credentials@v5
         with:
           role-to-assume: arn:aws:iam::${{ secrets.AWS_ACCOUNT_TOOLS }}:role/valxel-foundation-plan
           aws-region: us-east-1
           role-duration-seconds: 3600
-      - if: steps.which.outputs.run == 'true' && steps.which.outputs.cloud == 'gcp'
+      - if: env.CLOUD == 'gcp'
         uses: google-github-actions/auth@v2
         with:
           workload_identity_provider: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
           service_account: ${{ secrets.GCP_REHEARSAL_READER }}
-      - if: steps.which.outputs.run == 'true' && steps.which.outputs.cloud == 'azure'
+      - if: env.CLOUD == 'azure'
         uses: azure/login@v2
         with:
           client-id: ${{ secrets.AZURE_CLIENT_ID }}
           tenant-id: ${{ secrets.AZURE_TENANT_ID }}
           subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
       - name: Wait for the report
-        if: steps.which.outputs.run == 'true'
         env:
-          CLOUD: ${{ steps.which.outputs.cloud }}
           BUCKET: ${{ steps.which.outputs.bucket }}
         run: |
-          fetch() {  # rehearsals/<key>.json from the cloud's storage to /tmp/report.json
-            case "$CLOUD" in
-              aws) aws s3 cp --quiet "s3://$BUCKET/rehearsals/$1.json" /tmp/report.json ;;
-              gcp) gcloud storage cp --quiet "gs://${BUCKET#gs://}/rehearsals/$1.json" /tmp/report.json ;;
-              azure)  # https://<account>.blob.core.windows.net/<container>
-                account=$(echo "$BUCKET" | sed -E 's#https://([^.]+)\..*#\1#'); container=${BUCKET##*/}
-                az storage blob download --auth-mode login --only-show-errors --account-name "$account" \
-                  --container-name "$container" --name "rehearsals/$1.json" --file /tmp/report.json >/dev/null ;;
-            esac
-          }
+          mkdir -p /tmp/out
           # Main's images are read again each time: if main moves, the cluster rehearses the new pair.
-          for i in $(seq 1 125); do
+          for i in $(seq 1 110); do
             git fetch -q origin main
             git show origin/main:gitops/clusters/tools/releases.yaml > /tmp/current.yaml
             key=$(python3 scripts/check-releases.py --rehearsal-key /tmp/current.yaml gitops/clusters/tools/releases.yaml)
-            if fetch "$key" 2>/dev/null; then
-              mkdir -p /tmp/out && cp /tmp/report.json /tmp/out/rehearsal.json
-              python3 scripts/check-releases.py --rehearsal-summary /tmp/report.json >> "$GITHUB_STEP_SUMMARY"
-              python3 scripts/check-releases.py --rehearsal-summary /tmp/report.json
-              python3 -c 'import json,sys; sys.exit(0 if json.load(open("/tmp/report.json"))["passed"] else 1)'
+            if scripts/fetch-report.sh "$CLOUD" "$BUCKET" "rehearsals/$key.json" /tmp/out/rehearsal.json 2>/dev/null; then
+              python3 scripts/check-releases.py --rehearsal-summary /tmp/out/rehearsal.json >> "$GITHUB_STEP_SUMMARY"
+              python3 scripts/check-releases.py --rehearsal-summary /tmp/out/rehearsal.json
+              python3 -c 'import json,sys; sys.exit(0 if json.load(open("/tmp/out/rehearsal.json"))["passed"] else 1)'
               exit $?
             fi
             [ "$i" = 1 ] && echo "Waiting for rehearsal $key (on $CLOUD: a copy takes 10 to 30 minutes; the run about 10 more)"
             sleep 60
           done
-          echo "::error::No report for rehearsal $key after 125 minutes: kubectl -n valxel-rehearsal logs job/release-rehearsal --all-containers"
+          echo "::error::No report for rehearsal $key after 110 minutes: kubectl -n valxel-rehearsal logs job/release-rehearsal --all-containers"
           exit 1
-      # The report, for the evals check (even when the rehearsal failed: its evals still stand).
-      - if: always() && steps.which.outputs.run == 'true'
+      # The report, for the evals verdict (even when the rehearsal failed: its evals still stand).
+      - if: always()
         uses: actions/upload-artifact@v4
         with:
           name: rehearsal-report
@@ -111,51 +264,23 @@ jobs:
           if-no-files-found: ignore
 
   evals:
-    needs: rehearsal
-    if: always() && github.head_ref == 'release/valxel-images'
+    needs: [plan, staging, rehearsal]
+    if: ${{ !cancelled() && needs.plan.outputs.run == 'true' && needs.rehearsal.result != 'skipped' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 85
     steps:
       - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
         with:
-          fetch-depth: 0
-      - if: needs.rehearsal.outputs.run == 'true'
-        uses: actions/download-artifact@v4
-        with:
-          name: rehearsal-report
+          pattern: "*-report"
           path: /tmp/in
-        continue-on-error: true   # no report: the verdict says production's evals didn't run
-      # The staging plane's corpus run (docs/staging-runs.md), read with staging's own read-only
-      # identity: production never reads staging, and staging never reads production. Off until
-      # STAGING_EVALS is set; `required` makes the check wait for it and fail without it.
-      # shortcut: reads an AWS staging plane only; add Google Cloud and Azure readers with their release runs.
-      - if: vars.STAGING_EVALS == 'on' || vars.STAGING_EVALS == 'required'
-        uses: aws-actions/configure-aws-credentials@v5
-        with:
-          role-to-assume: ${{ secrets.STAGING_EVALS_READER_ROLE_ARN }}
-          aws-region: ${{ secrets.AWS_STAGING_REGION || 'us-east-1' }}
-          role-duration-seconds: 3600
-      - name: The staging corpus run
-        if: vars.STAGING_EVALS == 'on' || vars.STAGING_EVALS == 'required'
-        env:
-          BUCKET: ${{ secrets.STAGING_EVALS_BUCKET }}
-          REQUIRED: ${{ vars.STAGING_EVALS == 'required' }}
-        run: |
-          git show origin/main:gitops/clusters/tools/releases.yaml > /tmp/current.yaml
-          key=$(python3 scripts/check-releases.py --rehearsal-key /tmp/current.yaml gitops/clusters/tools/releases.yaml)
-          tries=1; [ "$REQUIRED" = true ] && tries=75
-          for i in $(seq 1 "$tries"); do
-            aws s3 cp --quiet "s3://$BUCKET/evals/$key-corpus.json" /tmp/in/corpus.json 2>/dev/null && exit 0
-            [ "$i" = 1 ] && echo "Waiting for the staging corpus run evals/$key-corpus.json"
-            [ "$tries" -gt 1 ] && sleep 60
-          done
-          [ "$REQUIRED" = true ] && { echo "::error::No staging corpus run for $key: run the release on staging (docs/staging-runs.md)"; exit 1; }
-          echo "::notice::No staging corpus run for $key yet"
+          merge-multiple: true
+        continue-on-error: true   # no report: the verdict says that run didn't happen
       - name: Verdict
         env:
-          BODY: ${{ github.event.pull_request.body }}
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
         run: |
-          printf '%s' "$BODY" > /tmp/body.md
+          gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq '.body // ""' > /tmp/body.md   # as it is now
           set +e
           python3 scripts/check-releases.py --evals-verdict /tmp/body.md \
             production=/tmp/in/rehearsal.json corpus=/tmp/in/corpus.json > /tmp/verdict.md
@@ -163,3 +288,13 @@ jobs:
           cat /tmp/verdict.md >> "$GITHUB_STEP_SUMMARY"
           cat /tmp/verdict.md
           exit $code
+
+  # A closed release PR leaves nothing for production to rehearse again.
+  cleanup:
+    if: github.event.action == 'closed' && github.head_ref == 'release/valxel-images'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+      - run: git push origin --delete release/valxel-rehearsal || echo "no release/valxel-rehearsal to delete"

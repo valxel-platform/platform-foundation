@@ -1,0 +1,45 @@
+# The corpus evals on a staging plane (../job.yaml). Flux on this plane already syncs the release
+# branch (the source "platform"); this source is main, with that branch's releases.yaml beside it at
+# release-candidate/, as the tools clusters' rehearsal does: main's pins are what's running, the
+# branch's are the candidate. The Job starts once the candidate is installed (dependsOn valxel), and a
+# new pin set recreates it.
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: GitRepository
+metadata:
+  name: release-evals
+  namespace: flux-system
+spec:
+  interval: 5m
+  url: https://github.com/valxel-platform/platform-foundation
+  ref:
+    branch: main
+  include:
+    - repository:
+        name: platform
+      fromPath: gitops/clusters/tools
+      toPath: release-candidate
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: release-evals
+  namespace: flux-system
+spec:
+  interval: 10m
+  retryInterval: 5m
+  timeout: 5m
+  prune: true
+  force: true
+  wait: false      # its result is its report, which the release pipeline reads
+  dependsOn:
+    - name: valxel  # the candidate installed and ready (gitops/clusters/tools/base)
+  serviceAccountName: release-rehearsal-applier
+  targetNamespace: valxel-rehearsal
+  sourceRef:
+    kind: GitRepository
+    name: release-evals
+  path: ./gitops/apps/release-evals
+  postBuild:
+    substituteFrom:
+      - kind: ConfigMap
+        name: cluster-vars

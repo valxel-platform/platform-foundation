@@ -51,26 +51,53 @@ what runs is what that file says, and its history is the release history.
 - A release that changes the tool's database schema has to keep working with the previous image,
   or the revert can't roll it back (agentic-sdlc ADR 0012). The release rehearsal checks it.
 
+## The release pipeline
+
+Every release PR (`release/valxel-images`, opened by the tool) goes through one workflow,
+`.github/workflows/rehearsal.yml`, on the installation's cloud (`CLOUD_PROVIDER`): staging first,
+then production's rehearsal, then a person merges. GitHub only writes branches and reads reports;
+Flux on each plane pulls.
+
+| Stage | Where | What decides it |
+| --- | --- | --- |
+| Settle (15 minutes) | GitHub | A newer push to the PR cancels the run, so only pins that held still go on |
+| Staging | The installation's cloud's staging plane, brought up by `scripts/staging.sh` as the release identity | Flux there syncs `release/valxel-images` (`gitops/clusters/staging/<cloud>`) and installs the candidate with production's own layout; the corpus evals then run (`gitops/apps/release-evals`) and write `evals/<key>-corpus.json` to staging's bucket |
+| Staging gate | GitHub | The corpus evals at the bar, or `Eval waiver: <reason>` in the PR |
+| Staging down | GitHub | Always, except when a newer push cancelled the run (that run reuses the plane; the nightly sweep is the backstop) |
+| Promote | GitHub | The PR's commit pushed to `release/valxel-rehearsal`: only a release that passed staging |
+| Rehearsal | The tools cluster | Flux syncs `release/valxel-rehearsal` (below) |
+| Evals | GitHub | Both runs' evals at the bar, or a written waiver |
+
+Below the bar, write the waiver line in the PR's description and re-run the failed jobs: the gates
+read the description as it is then. Closing the PR deletes `release/valxel-rehearsal`.
+
+To set it up, once: in the `staging` environment, allow `release/valxel-images` as a deployment
+branch (beside `main`) and add `STAGING_REPORT_BUCKET` (the staging plane's report bucket: AWS
+`tofu output evals_bucket` in `tofu/live/aws-staging`; Google Cloud and Azure the plane's
+`rehearsal_bucket`). Limit who can push `release/valxel-images` and `release/valxel-rehearsal` (a
+ruleset: the tool's GitHub App, and this workflow), because a run on the release branch holds the
+staging environment's identity. The staging stack's settings (`STAGING_<CLOUD>_TFVARS`) carry the
+staging tool's `chart_values` and `acme_email`; on Azure, `release_principal_id` lets the release
+identity read the reports.
+
 ## The release rehearsal
 
-Before the release PR (`release/valxel-images`) merges, the tools cluster rehearses it against a
-copy of the tool's database, and the PR's `rehearsal` check shows the result. Production's database
+Before the release PR merges, and only after it passed staging, the tools cluster rehearses it
+against a copy of the tool's database, and the PR's `rehearsal` check shows the result. Production's database
 is never touched: the rehearsal has its own copy, and nothing it runs can reach production's
 services. The steps are the tool's own (`valxel rehearse`, agentic-sdlc
 `valxel_sdlc/rehearsal.py`); the copy is the cluster's cloud's, through the tool's cloud ports.
 
-1. **Settle.** The Job waits 15 minutes first. A release PR often takes a pin per merged repository in a
-   row, and each new pin set replaces the Job; a run about to be replaced has then copied nothing.
-2. **Copy.** The tool's database (`${rehearsal_source}`) is copied as `valxel-rehearsal-sdlc`,
+1. **Copy.** The tool's database (`${rehearsal_source}`) is copied as `valxel-rehearsal-sdlc`,
    beside it, in its network, and given a password that only the rehearsal's pod holds, in memory.
    On AWS that's an RDS point-in-time restore (10 to 30 minutes); see the table below for the others.
-3. **The running release** starts against the copy: the API, which reads every product and
+2. **The running release** starts against the copy: the API, which reads every product and
    feature, then the worker for two minutes.
-4. **The proposed release** starts against it. Its schema changes run here, on real data, and the
+3. **The proposed release** starts against it. Its schema changes run here, on real data, and the
    report says how long the API took to start. Its worker runs the copy's queued work, writing
    state the next step has to read.
-5. **The running release again**, against what the new one left: the rollback.
-6. **Delete the copy** and write the report (`rehearsals/<key>.json` in `${rehearsal_bucket}`),
+4. **The running release again**, against what the new one left: the rollback.
+5. **Delete the copy** and write the report (`rehearsals/<key>.json` in `${rehearsal_bucket}`),
    whether the steps passed or not.
 
 The running image predates the step file, so the new image puts it in the pod's work directory and
@@ -88,8 +115,7 @@ the running one runs it from there: it needs only the standard library and the i
 The cluster's `cloud_provider` (cluster-vars) picks the setup (`setup/aws`, `setup/gcp` or
 `setup/azure`); the IDs above are Actions secrets (the repository's run logs are public), and the
 check's `CLOUD_PROVIDER` repository variable says where to read reports
-(`aws` if unset). This repo builds AWS clusters only; a GKE or AKS tools cluster sets the
-variables above itself.
+(`aws` if unset). Each cloud's tools stack sets these (`tofu/live/<cloud>-tools`).
 
 What keeps it contained:
 
@@ -97,7 +123,7 @@ What keeps it contained:
   the pod's network reaches only DNS, the copy, the cloud's own APIs and the eval gateway
   (`setup/<cloud>/network.yaml`). It can't comment on a pull request or page anyone, and it calls a
   model only through the eval gateway, below.
-- Flux reads only `releases.yaml` from the release branch. Every manifest comes from main, applied
+- Flux reads only `releases.yaml` from `release/valxel-rehearsal`, which only the release pipeline writes, after staging passed. Every manifest comes from main, applied
   by an account that can only make the rehearsal's ConfigMaps and Job in `valxel-rehearsal`.
 - The pod's identity copies the tool's database, changes and deletes `valxel-rehearsal-*` copies and
   writes reports, nothing else. No step writes the copy's password down, and the report holds step
@@ -116,8 +142,9 @@ the config image included), the rehearsal also replays cases (agentic-sdlc
   the serving gateway. It has its own provider account, a daily cap, one caller key and
   `GATEWAY_ENVIRONMENT=eval` on its audit records, and admits only this pod. The cases stay in the
   pod; the report holds scores, not documents.
-- **The committed corpus**, on a staging plane (`gitops/apps/release-evals`): sample products only,
-  through that plane's own eval gateway, reported as `evals/<key>-corpus.json` in its bucket.
+- **The committed corpus**, on the staging plane before the rehearsal (`gitops/apps/release-evals`):
+  sample products only, through that plane's own eval gateway (`gateway.eval` in staging's chart
+  values, staging's own provider account), reported as `evals/<key>-corpus.json` in its bucket.
 
 The `evals` check shows both against the bar and against the running release. Below the bar (or a
 run that failed), it fails until the person merging writes `Eval waiver: <reason>` in the PR's
@@ -128,10 +155,10 @@ description; editing the description runs the check again. To turn the productio
 2. In the installation's chart values, `gateway.eval.enabled: true` and `gateway.eval.keySha256`
    (`printf %s "$REHEARSAL_KEY" | sha256sum`).
 
-The staging corpus run is read with `STAGING_EVALS_READER_ROLE_ARN` and `STAGING_EVALS_BUCKET` when the
-`STAGING_EVALS` variable is `on` (shown if there) or `required` (the check waits for it).
+The staging corpus run is the release pipeline's staging stage (above): the pipeline reads it with
+the release identity, from `STAGING_REPORT_BUCKET`, and gates the promotion on it.
 
-**Reading it.** The `rehearsal` check waits for the report (up to 125 minutes, the settle window included) and puts it in the
+**Reading it.** The `rehearsal` check waits for the report (up to 110 minutes) and puts it in the
 run's summary. A rehearsal runs once per pair of releases: main's images and the PR's. If main moves,
 the cluster rehearses the new pair and the check follows it. A failing check names the step and its
 error. The pod's logs have the rest:
@@ -139,7 +166,7 @@ error. The pod's logs have the rest:
 ```sh
 kubectl -n valxel-rehearsal logs job/release-rehearsal --all-containers
 flux get kustomizations release-rehearsal        # applied?
-flux get sources git release-candidate           # the release branch found? (not ready when there's no PR)
+flux get sources git release-candidate           # release/valxel-rehearsal found? (not ready until a release passed staging)
 ```
 
 **Rehearse again** (for example after a flaky run): `kubectl -n valxel-rehearsal delete job

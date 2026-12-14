@@ -1,5 +1,5 @@
 variable "env" {
-  description = "tools, nonprod, prod or staging: names the cluster (valxel-<env>) and its gitops directory (tools: gitops/clusters/tools/aws)."
+  description = "tools, nonprod, prod or staging: names the cluster (valxel-<env>) and its gitops directory (tools and staging: gitops/clusters/<env>/aws)."
   type        = string
 }
 
@@ -147,4 +147,10 @@ variable "github_subject_ref" {
     condition     = contains(["default", "both", "ref"], var.github_subject_ref)
     error_message = "github_subject_ref is default, both or ref."
   }
+}
+
+variable "gitops_branch" {
+  description = "The branch of platform-foundation Flux syncs: main, or for a staging plane the release branch (release/valxel-images), so staging installs the proposed release."
+  type        = string
+  default     = "main"
 }

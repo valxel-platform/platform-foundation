@@ -44,6 +44,8 @@ fi
 
 status=0
 while read -r dir; do
+  # A Component is built only inside the kustomizations that use it.
+  grep -q '^kind: Component' "$dir/kustomization.yaml" && continue
   if ! rendered=$(kustomize build --load-restrictor LoadRestrictionsNone "$dir" | substitute); then
     echo "FAIL build: $dir"; status=1; continue
   fi

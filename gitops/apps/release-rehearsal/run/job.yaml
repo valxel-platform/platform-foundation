@@ -37,7 +37,7 @@ metadata:
   name: release-rehearsal
 spec:
   backoffLimit: 0
-  activeDeadlineSeconds: 8100   # the settle window and two hours; past it the pod ends, and serve reports what ran
+  activeDeadlineSeconds: 7200   # two hours; past it the pod ends, and serve reports what ran
   template:
     metadata:
       labels:
@@ -61,19 +61,6 @@ spec:
           configMap:
             name: release-rehearsal
       initContainers:
-        # The settle window: a release PR often takes several pins in a row (one per merged repo), and
-        # each new pin set replaces this Job. Waiting first means a run about to be replaced has copied
-        # nothing; only the pins that held still for 15 minutes are rehearsed.
-        - name: settle
-          image: ${sdlc_tool_image}
-          command: ["sleep", "900"]
-          resources:
-            requests: {cpu: 10m, memory: 16Mi}
-            limits: {memory: 64Mi}
-          securityContext:
-            allowPrivilegeEscalation: false
-            capabilities:
-              drop: ["ALL"]
         - name: serve
           image: CANDIDATE
           restartPolicy: Always   # a sidecar: it outlives the steps, and ends with the pod
