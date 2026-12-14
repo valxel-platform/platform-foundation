@@ -53,3 +53,10 @@ variable "hsm_keys" {
   type        = bool
   default     = false
 }
+
+# The workspace's valxel-agents identity, which reads the plane's alarms from its event hub (the tool
+# passes it from the connection).
+variable "alarm_reader_principal_id" {
+  type    = string
+  default = ""
+}

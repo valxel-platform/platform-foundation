@@ -1,0 +1,10 @@
+# Where this plane's alarms go: every alarm the catalog's Compositions make (named with valxel-aws's
+# namePrefix) is put in a queue in this account (platform-resources aws/alarm-routing-composition.yaml),
+# in the plane's region and us-east-1. The SDLC tool reads it with its own role; nothing of ours is
+# kept here.
+apiVersion: aws.platform.valxel.dev/v1alpha1
+kind: AlarmRouting
+metadata:
+  name: sdlc
+  namespace: crossplane-system
+spec: {}

@@ -166,3 +166,9 @@ variable "hsm_keys" {
   type        = bool
   default     = false
 }
+
+variable "alarm_reader_principal_id" {
+  description = "The workspace's valxel-agents identity (principal ID): reads the plane's alarm event hub. Empty: nothing reads it yet."
+  type        = string
+  default     = ""
+}

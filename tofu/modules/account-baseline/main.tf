@@ -366,10 +366,12 @@ resource "aws_s3_bucket_policy" "trail" {
 
 # ---------------------------------------------------------------- the SDLC tool reads inventory and costs here
 #
-# Metadata only, never data: the tool lists what is tagged for a product (tag:GetResources, all the
-# inventory calls: agentic-sdlc cloud/aws/inventory.py), which alarms are firing (DescribeAlarms, for
-# its catch-up after downtime: agentic-sdlc ops/catch_up.py) and reads costs. AWS's ReadOnlyAccess
-# would also read S3 objects, DynamoDB items and log events, which the platform must never reach.
+# Metadata only, never a product's data: the tool lists what is tagged for a product
+# (tag:GetResources, all the inventory calls: agentic-sdlc cloud/aws/inventory.py), reads costs, and
+# takes the plane's alarm state changes from the queue the plane's AlarmRouting fills
+# (*sdlc-alarms: agentic-sdlc ops/alarm_queues.py), its own messages and no other queue's. AWS's
+# ReadOnlyAccess would also read S3 objects, DynamoDB items and log events, which the platform must
+# never reach.
 
 resource "aws_iam_role" "tool_inventory" {
   count = var.tool_role_arn == "" ? 0 : 1
@@ -384,10 +386,14 @@ resource "aws_iam_role_policy" "tool_inventory" {
   count = length(aws_iam_role.tool_inventory)
   name  = "inventory"
   role  = aws_iam_role.tool_inventory[0].id
-  policy = jsonencode({ Version = "2012-10-17", Statement = [{
-    # DescribeAlarms has no resource-level scoping: it lists the account's alarms by name and state.
-    Effect = "Allow", Action = ["tag:GetResources", "cloudwatch:DescribeAlarms"], Resource = "*"
-  }] })
+  policy = jsonencode({ Version = "2012-10-17", Statement = [
+    # ListQueues: names only, to find the plane's alarm queues (*sdlc-alarms) in each region.
+    { Effect = "Allow", Action = ["tag:GetResources", "sqs:ListQueues"], Resource = "*" },
+    {
+      Effect   = "Allow", Action = ["sqs:ReceiveMessage", "sqs:DeleteMessage", "sqs:GetQueueUrl"],
+      Resource = "arn:aws:sqs:*:${local.account}:*sdlc-alarms"
+    },
+  ] })
 }
 
 resource "aws_iam_role_policy" "tool_costs" {

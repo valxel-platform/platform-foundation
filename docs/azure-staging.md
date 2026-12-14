@@ -94,4 +94,5 @@ the Bicep connect template.
 
 `tofu output -json data_plane` gives the `valxel-azure` EnvironmentConfig's fields this plane decides
 (platform-resources `azure/environment-config.yaml`); add the data plane's own `resourceGroup`,
-`environment` and, if alerts route anywhere, `alarmActionGroup`.
+`environment` and, if alerts route anywhere, `alarmActionGroup` (a plane the tool builds gets its
+action group from its own OpenTofu, `tofu/modules/azure-data-plane/alarms.tf`).

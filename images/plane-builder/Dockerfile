@@ -9,7 +9,7 @@ ARG TOFU_VERSION=1.13.10
 ARG TOFU_SHA256=c1f0d6b34d8328f963d3b1ad10896fae30a6c6890596190ffef477dab991090f
 ARG KUBELOGIN_VERSION=0.2.22
 ARG KUBELOGIN_SHA256=716cbcb1880bca8f0e976b8917d06fcfe04de2c1e737eaaabbb26e2782330119
-RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl unzip \
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl unzip git \
  && rm -rf /var/lib/apt/lists/*
 WORKDIR /dl
 # Pinned by checksum: a bump changes the version and its sum together.
