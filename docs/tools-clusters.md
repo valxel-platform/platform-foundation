@@ -69,11 +69,11 @@ Put them in the store before the first sync; the tool's strict mode refuses to s
 
 | Secret | The chart's Secret | Keys |
 | --- | --- | --- |
-| `sdlc/env` | `valxel-tool` | `VALXEL_SESSION_SECRET`, `VALXEL_SIGNALS_TOKEN` (also read by Grafana's sync, for products' alert notifications), `VALXEL_GITHUB_WEBHOOK_SECRET`, `VALXEL_GIT_BROKER_KEY`, the sign-in's client secret, the Apps' OAuth client secrets; `VALXEL_RECOVER_API_KEY` once Recover is on (Recover's Secret reads it from here too); elsewhere than AWS also `DATABASE_URL`. The tool's Langfuse and gateway keys come from `langfuse/env` and `llm-gateway/env` |
+| `sdlc/env` | `valxel-tool` | `VALXEL_SESSION_SECRET`, `VALXEL_SIGNALS_TOKEN` (also read by Grafana's sync, for products' alert notifications), `VALXEL_GITHUB_WEBHOOK_SECRET`, `VALXEL_GIT_BROKER_KEY`, the sign-in's client secret, the Apps' OAuth client secrets; `VALXEL_ESTATE_MAPPER_API_KEY` once Estate Mapper is on (Estate Mapper's Secret reads it from here too); elsewhere than AWS also `DATABASE_URL`. The tool's Langfuse and gateway keys come from `langfuse/env` and `llm-gateway/env` |
 | `sdlc/provisioner` | `valxel-provisioner` | `DATABASE_URL` (not on AWS) |
 | `llm-gateway/env` | `valxel-llm-gateway` | `ANTHROPIC_API_KEY`, `SDLC_TOOL_KEY`; elsewhere than AWS also `GATEWAY_DATABASE_URL` |
 | `audit/database` | `valxel-audit-database` | `OWNER_URL`, `WRITER_URL`, `WRITER_PASSWORD` (not on AWS) |
-| `recover/env` | `valxel-recover` (only once Recover is on) | `VALXEL_LLM_GATEWAY_API_KEY` (Recover's own caller key; its SHA-256 is the installation's `recover.gatewayKeySha256`); elsewhere than AWS also `VALXEL_RECOVER_DATABASE_URL` |
+| `estate-mapper/env` | `valxel-estate-mapper` (only once Estate Mapper is on) | `VALXEL_LLM_GATEWAY_API_KEY` (Estate Mapper's own caller key; its SHA-256 is the installation's `estateMapper.gatewayKeySha256`); elsewhere than AWS also `VALXEL_ESTATE_MAPPER_DATABASE_URL` |
 | `langfuse/env` | Langfuse's and the collector's | `salt`, `encryption_key`, `nextauth_secret`, `clickhouse_password`, `redis_password`, `public_key`, `secret_key`, `test_public_key`, `test_secret_key`, `admin_email`, `admin_password` |
 | `grafana/env` | Grafana's | `admin_password`, `oidc_client_secret` |
 | `langfuse/database`, `grafana/database` | their database logins | `password` (not on AWS: RDS's master secret) |
@@ -105,15 +105,15 @@ tool's Langfuse keys.
 | The agent collector (`agent-observability/otel-collector`) | X-Ray, the agent-events log group | `<name>-otel`: Cloud Trace agent, Logs Writer | none: the plane's Application Insights connection string |
 | Grafana (`grafana/grafana`) | `valxel-<workspace>-grafana-reader` in plane accounts | `<name>-grafana`: what each product grants | `<name>-grafana`: what each product grants |
 
-On Google Cloud and Azure the plane's PostgreSQL also gets `grafana`, `langfuse` and `recover` databases;
-make their logins (passwords in the store) with the tool's, before the first sync. Recover's login
-must be neither the admin role nor have `BYPASSRLS`: Recover refuses one that could read across
+On Google Cloud and Azure the plane's PostgreSQL also gets `grafana`, `langfuse` and `estate_mapper` databases;
+make their logins (passwords in the store) with the tool's, before the first sync. Estate Mapper's login
+must be neither the admin role nor have `BYPASSRLS`: Estate Mapper refuses one that could read across
 workspaces.
 
-**Turning Recover on.** Pin `recover_image` in releases.yaml, put `recover/env` (and
-`VALXEL_RECOVER_API_KEY` in `sdlc/env`) in the store, on AWS add the `recover` database to the
-stack's `databases` and apply, then set `recover.enabled: true` and `recover.gatewayKeySha256` in the
-stack's `chart_values`. It installs with no pods; the tool adds them when a recovery starts.
+**Turning Estate Mapper on.** Pin `estate_mapper_image` in releases.yaml, put `estate-mapper/env` (and
+`VALXEL_ESTATE_MAPPER_API_KEY` in `sdlc/env`) in the store, on AWS add the `estate_mapper` database to the
+stack's `databases` and apply, then set `estateMapper.enabled: true` and `estateMapper.gatewayKeySha256` in the
+stack's `chart_values`. It installs with no pods; the tool adds them when a mapping starts.
 
 ## Applying a tools stack
 
