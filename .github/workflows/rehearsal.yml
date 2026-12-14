@@ -17,7 +17,7 @@ permissions:
 jobs:
   rehearsal:
     runs-on: ubuntu-latest
-    timeout-minutes: 130
+    timeout-minutes: 145
     outputs:
       run: ${{ steps.which.outputs.run }}
     steps:
@@ -86,7 +86,7 @@ jobs:
             esac
           }
           # Main's images are read again each time: if main moves, the cluster rehearses the new pair.
-          for i in $(seq 1 110); do
+          for i in $(seq 1 125); do
             git fetch -q origin main
             git show origin/main:gitops/clusters/tools/releases.yaml > /tmp/current.yaml
             key=$(python3 scripts/check-releases.py --rehearsal-key /tmp/current.yaml gitops/clusters/tools/releases.yaml)
@@ -100,7 +100,7 @@ jobs:
             [ "$i" = 1 ] && echo "Waiting for rehearsal $key (on $CLOUD: a copy takes 10 to 30 minutes; the run about 10 more)"
             sleep 60
           done
-          echo "::error::No report for rehearsal $key after 110 minutes: kubectl -n valxel-rehearsal logs job/release-rehearsal --all-containers"
+          echo "::error::No report for rehearsal $key after 125 minutes: kubectl -n valxel-rehearsal logs job/release-rehearsal --all-containers"
           exit 1
       # The report, for the evals check (even when the rehearsal failed: its evals still stand).
       - if: always() && steps.which.outputs.run == 'true'
@@ -114,7 +114,7 @@ jobs:
     needs: rehearsal
     if: always() && github.head_ref == 'release/valxel-images'
     runs-on: ubuntu-latest
-    timeout-minutes: 70
+    timeout-minutes: 85
     steps:
       - uses: actions/checkout@v5
         with:
@@ -143,7 +143,7 @@ jobs:
         run: |
           git show origin/main:gitops/clusters/tools/releases.yaml > /tmp/current.yaml
           key=$(python3 scripts/check-releases.py --rehearsal-key /tmp/current.yaml gitops/clusters/tools/releases.yaml)
-          tries=1; [ "$REQUIRED" = true ] && tries=60
+          tries=1; [ "$REQUIRED" = true ] && tries=75
           for i in $(seq 1 "$tries"); do
             aws s3 cp --quiet "s3://$BUCKET/evals/$key-corpus.json" /tmp/in/corpus.json 2>/dev/null && exit 0
             [ "$i" = 1 ] && echo "Waiting for the staging corpus run evals/$key-corpus.json"

@@ -59,16 +59,18 @@ is never touched: the rehearsal has its own copy, and nothing it runs can reach 
 services. The steps are the tool's own (`valxel rehearse`, agentic-sdlc
 `valxel_sdlc/rehearsal.py`); the copy is the cluster's cloud's, through the tool's cloud ports.
 
-1. **Copy.** The tool's database (`${rehearsal_source}`) is copied as `valxel-rehearsal-sdlc`,
+1. **Settle.** The Job waits 15 minutes first. A release PR often takes a pin per merged repository in a
+   row, and each new pin set replaces the Job; a run about to be replaced has then copied nothing.
+2. **Copy.** The tool's database (`${rehearsal_source}`) is copied as `valxel-rehearsal-sdlc`,
    beside it, in its network, and given a password that only the rehearsal's pod holds, in memory.
    On AWS that's an RDS point-in-time restore (10 to 30 minutes); see the table below for the others.
-2. **The running release** starts against the copy: the API, which reads every product and
+3. **The running release** starts against the copy: the API, which reads every product and
    feature, then the worker for two minutes.
-3. **The proposed release** starts against it. Its schema changes run here, on real data, and the
+4. **The proposed release** starts against it. Its schema changes run here, on real data, and the
    report says how long the API took to start. Its worker runs the copy's queued work, writing
    state the next step has to read.
-4. **The running release again**, against what the new one left: the rollback.
-5. **Delete the copy** and write the report (`rehearsals/<key>.json` in `${rehearsal_bucket}`),
+5. **The running release again**, against what the new one left: the rollback.
+6. **Delete the copy** and write the report (`rehearsals/<key>.json` in `${rehearsal_bucket}`),
    whether the steps passed or not.
 
 The running image predates the step file, so the new image puts it in the pod's work directory and
@@ -129,7 +131,7 @@ description; editing the description runs the check again. To turn the productio
 The staging corpus run is read with `STAGING_EVALS_READER_ROLE_ARN` and `STAGING_EVALS_BUCKET` when the
 `STAGING_EVALS` variable is `on` (shown if there) or `required` (the check waits for it).
 
-**Reading it.** The `rehearsal` check waits for the report (up to 110 minutes) and puts it in the
+**Reading it.** The `rehearsal` check waits for the report (up to 125 minutes, the settle window included) and puts it in the
 run's summary. A rehearsal runs once per pair of releases: main's images and the PR's. If main moves,
 the cluster rehearses the new pair and the check follows it. A failing check names the step and its
 error. The pod's logs have the rest:

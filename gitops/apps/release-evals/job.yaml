@@ -44,6 +44,19 @@ spec:
           configMap:
             name: release-evals
       initContainers:
+        # The settle window: a release PR often takes several pins in a row (one per merged repo), and
+        # each new pin set replaces this Job. Waiting first means a run about to be replaced has copied
+        # nothing; only the pins that held still for 15 minutes are evaluated.
+        - name: settle
+          image: ${sdlc_tool_image}
+          command: ["sleep", "900"]
+          resources:
+            requests: {cpu: 10m, memory: 16Mi}
+            limits: {memory: 64Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
         - name: install
           image: CANDIDATE
           command: ["valxel", "rehearse", "install"]
