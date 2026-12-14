@@ -4,8 +4,7 @@
 # history.
 #
 # Upgrade: when an image from main is signed, the SDLC tool opens or updates the release PR
-# (release/valxel-images, agentic-sdlc docs/releases.md#following-main); the release pipeline stages and
-# then rehearses it (.github/workflows/rehearsal.yml), you merge it,
+# (release/valxel-images, agentic-sdlc docs/releases.md#following-main); it's rehearsed, you merge it,
 # and Flux rolls the new digest out within its interval. Roll back: revert that PR.
 # scripts/check-releases.py (CI) rejects an image without a digest, and checks each digest is
 # signed by its repository's publish workflow.
