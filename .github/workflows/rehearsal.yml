@@ -6,6 +6,7 @@ name: rehearsal
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, edited]
     paths:
       - gitops/clusters/tools/releases.yaml
 
@@ -17,6 +18,8 @@ jobs:
   rehearsal:
     runs-on: ubuntu-latest
     timeout-minutes: 130
+    outputs:
+      run: ${{ steps.which.outputs.run }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -88,6 +91,7 @@ jobs:
             git show origin/main:gitops/clusters/tools/releases.yaml > /tmp/current.yaml
             key=$(python3 scripts/check-releases.py --rehearsal-key /tmp/current.yaml gitops/clusters/tools/releases.yaml)
             if fetch "$key" 2>/dev/null; then
+              mkdir -p /tmp/out && cp /tmp/report.json /tmp/out/rehearsal.json
               python3 scripts/check-releases.py --rehearsal-summary /tmp/report.json >> "$GITHUB_STEP_SUMMARY"
               python3 scripts/check-releases.py --rehearsal-summary /tmp/report.json
               python3 -c 'import json,sys; sys.exit(0 if json.load(open("/tmp/report.json"))["passed"] else 1)'
@@ -98,3 +102,64 @@ jobs:
           done
           echo "::error::No report for rehearsal $key after 110 minutes: kubectl -n valxel-rehearsal logs job/release-rehearsal --all-containers"
           exit 1
+      # The report, for the evals check (even when the rehearsal failed: its evals still stand).
+      - if: always() && steps.which.outputs.run == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: rehearsal-report
+          path: /tmp/out/rehearsal.json
+          if-no-files-found: ignore
+
+  evals:
+    needs: rehearsal
+    if: always() && github.head_ref == 'release/valxel-images'
+    runs-on: ubuntu-latest
+    timeout-minutes: 70
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - if: needs.rehearsal.outputs.run == 'true'
+        uses: actions/download-artifact@v4
+        with:
+          name: rehearsal-report
+          path: /tmp/in
+        continue-on-error: true   # no report: the verdict says production's evals didn't run
+      # The staging plane's corpus run (docs/staging-runs.md), read with staging's own read-only
+      # identity: production never reads staging, and staging never reads production. Off until
+      # STAGING_EVALS is set; `required` makes the check wait for it and fail without it.
+      # shortcut: reads an AWS staging plane only; add Google Cloud and Azure readers with their release runs.
+      - if: vars.STAGING_EVALS == 'on' || vars.STAGING_EVALS == 'required'
+        uses: aws-actions/configure-aws-credentials@v5
+        with:
+          role-to-assume: ${{ secrets.STAGING_EVALS_READER_ROLE_ARN }}
+          aws-region: ${{ secrets.AWS_STAGING_REGION || 'us-east-1' }}
+          role-duration-seconds: 3600
+      - name: The staging corpus run
+        if: vars.STAGING_EVALS == 'on' || vars.STAGING_EVALS == 'required'
+        env:
+          BUCKET: ${{ secrets.STAGING_EVALS_BUCKET }}
+          REQUIRED: ${{ vars.STAGING_EVALS == 'required' }}
+        run: |
+          git show origin/main:gitops/clusters/tools/releases.yaml > /tmp/current.yaml
+          key=$(python3 scripts/check-releases.py --rehearsal-key /tmp/current.yaml gitops/clusters/tools/releases.yaml)
+          tries=1; [ "$REQUIRED" = true ] && tries=60
+          for i in $(seq 1 "$tries"); do
+            aws s3 cp --quiet "s3://$BUCKET/evals/$key-corpus.json" /tmp/in/corpus.json 2>/dev/null && exit 0
+            [ "$i" = 1 ] && echo "Waiting for the staging corpus run evals/$key-corpus.json"
+            [ "$tries" -gt 1 ] && sleep 60
+          done
+          [ "$REQUIRED" = true ] && { echo "::error::No staging corpus run for $key: run the release on staging (docs/staging-runs.md)"; exit 1; }
+          echo "::notice::No staging corpus run for $key yet"
+      - name: Verdict
+        env:
+          BODY: ${{ github.event.pull_request.body }}
+        run: |
+          printf '%s' "$BODY" > /tmp/body.md
+          set +e
+          python3 scripts/check-releases.py --evals-verdict /tmp/body.md \
+            production=/tmp/in/rehearsal.json corpus=/tmp/in/corpus.json > /tmp/verdict.md
+          code=$?
+          cat /tmp/verdict.md >> "$GITHUB_STEP_SUMMARY"
+          cat /tmp/verdict.md
+          exit $code

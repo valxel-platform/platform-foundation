@@ -123,5 +123,11 @@ managed identity with one federated credential per subject.
 - **The run's checks after gate 1 and 4**: connecting the sandbox accounts, building their shared
   clusters, the pilot product end to end, the dedicated `phi` case, recording the result against
   the release's digests for the promotion pull request, and removing the sandbox clusters.
+- **The corpus evals of a release** (`gitops/apps/release-evals`; runbooks/upgrades.md, "The evals"):
+  the Job is written; a staging plane still needs Flux to apply it for the release branch, the chart's
+  `gateway.eval` turned on with staging's own provider account, a `release-evals` service account
+  that may write `evals/` in a staging report bucket (`staging_evals_bucket`), and a read-only role
+  for the release PR's check (`STAGING_EVALS_READER_ROLE_ARN`, `STAGING_EVALS_BUCKET`; AWS first).
+  Recover's corpus joins it once its image is pinned in `releases.yaml`.
 - **AWS staging's GitOps folder** (`gitops/clusters/staging`) and release pins: `tofu/live/aws-staging`
   points Flux at it, as `tools` does; until it exists, Flux there has nothing to apply.

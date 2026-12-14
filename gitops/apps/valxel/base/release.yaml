@@ -47,6 +47,12 @@ spec:
     gateway:
       image:
         ref: ${llm_gateway_image}
+      # The eval gateway the release rehearsal's evals call (agentic-sdlc valxel_sdlc.release_evals):
+      # its own JSON secret (ANTHROPIC_API_KEY of an account for evals, GATEWAY_DATABASE_URL, and
+      # REHEARSAL_KEY, whose hash is gateway.eval.keySha256). The installation turns it on
+      # (chart_values: gateway.eval.enabled and keySha256), once that secret is in the store.
+      eval:
+        externalSecretKey: "${secret_prefix}llm-gateway-eval${secret_sep}env"
     auditSink:
       image:
         ref: ${audit_sink_image}

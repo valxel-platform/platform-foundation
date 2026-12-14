@@ -66,5 +66,42 @@ class Summary(unittest.TestCase):
         self.assertIn('"cloud": "gcp"', text)
 
 
+
+class Evals(unittest.TestCase):
+    BELOW = {"evals": {"state": "below_bar", "markdown": "**Evals: Below the bar** (12 cases)\n- pass rate 70%"}}
+    PASSED = {"evals": {"state": "passed", "markdown": "**Evals: At or above the bar** (12 cases)"}}
+
+    def test_at_the_bar_or_skipped_merges(self):
+        ok, text = CHECK.evals_verdict({"production": self.PASSED, "corpus": {"evals": {
+            "state": "skipped", "reason": "nothing that steers the models changed"}}}, "")
+        self.assertTrue(ok)
+        self.assertIn("corpus: skipped: nothing that steers the models changed", text)
+        self.assertTrue(CHECK.evals_verdict({"production": None}, "")[0])  # not set up: says so, doesn't block
+
+    def test_below_the_bar_or_a_failed_run_needs_a_written_waiver(self):
+        for report in (self.BELOW, {"evals": {"state": "error", "reason": "gateway refused the key"}}):
+            ok, text = CHECK.evals_verdict({"production": report}, "Release agentic-sdlc")
+            self.assertFalse(ok)
+            self.assertIn("Eval waiver: <reason>", text)
+        self.assertFalse(CHECK.evals_verdict({"production": self.BELOW}, "Eval waiver: ok")[0])  # no reason
+        ok, text = CHECK.evals_verdict(
+            {"production": self.BELOW}, "Moves the pins.\n\nEval waiver: the drop is the new critic being stricter, checked by hand\n")
+        self.assertTrue(ok)
+        self.assertIn("waived in the PR: the drop is the new critic being stricter", text)
+
+    def test_the_command_reads_the_body_and_the_reports(self):
+        with tempfile.TemporaryDirectory() as d:
+            Path(d, "body").write_text("")
+            Path(d, "prod.json").write_text(__import__("json").dumps(self.BELOW))
+            out = StringIO()
+            sys.argv = ["check-releases.py", "--evals-verdict", f"{d}/body", f"production={d}/prod.json",
+                        f"corpus={d}/missing.json"]
+            with redirect_stdout(out):
+                self.assertEqual(CHECK.main(), 1)
+        self.assertIn("corpus: not run", out.getvalue())
+
+    def test_recover_images_may_be_pinned(self):
+        self.assertTrue(CHECK.PINNED.match("ghcr.io/valxel-adoption/recover:main@sha256:" + "a" * 64))
+
 if __name__ == "__main__":
     unittest.main(verbosity=1)

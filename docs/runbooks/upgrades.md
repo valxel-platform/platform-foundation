@@ -91,14 +91,43 @@ variables above itself.
 
 What keeps it contained:
 
-- Every image runs offline (`VALXEL_MODE=stub`, `VALXEL_DELIVERY=stub`, no keys), and the pod's
-  network reaches only DNS, the copy, and the cloud's own APIs (`setup/<cloud>/network.yaml`). It
-  can't comment on a pull request, call a model or page anyone.
+- Every step but the evals runs offline (`VALXEL_MODE=stub`, `VALXEL_DELIVERY=stub`, no keys), and
+  the pod's network reaches only DNS, the copy, the cloud's own APIs and the eval gateway
+  (`setup/<cloud>/network.yaml`). It can't comment on a pull request or page anyone, and it calls a
+  model only through the eval gateway, below.
 - Flux reads only `releases.yaml` from the release branch. Every manifest comes from main, applied
   by an account that can only make the rehearsal's ConfigMaps and Job in `valxel-rehearsal`.
 - The pod's identity copies the tool's database, changes and deletes `valxel-rehearsal-*` copies and
   writes reports, nothing else. No step writes the copy's password down, and the report holds step
   results and the SQL that changed, no data from the copy.
+
+### The evals
+
+When the release changes what steers the tool's models (agentic-sdlc `config/evals.yaml`'s
+triggers: the models, the rubrics, the plugin pin, the skills, the agents' prompt code, the corpus;
+the config image included), the rehearsal also replays cases (agentic-sdlc
+`valxel_sdlc/release_evals.py`). Each image fingerprints those files; equal fingerprints skip it.
+
+- **Production's cases**, in this pod: the proposed image picks the copy's newest labelled cases
+  (general data class, 5 per phase, with the injection suite), and both images replay them through
+  the **eval gateway** (`valxel-llm-gateway-eval` in `valxel`: the chart's `gateway.eval`), never
+  the serving gateway. It has its own provider account, a daily cap, one caller key and
+  `GATEWAY_ENVIRONMENT=eval` on its audit records, and admits only this pod. The cases stay in the
+  pod; the report holds scores, not documents.
+- **The committed corpus**, on a staging plane (`gitops/apps/release-evals`): sample products only,
+  through that plane's own eval gateway, reported as `evals/<key>-corpus.json` in its bucket.
+
+The `evals` check shows both against the bar and against the running release. Below the bar (or a
+run that failed), it fails until the person merging writes `Eval waiver: <reason>` in the PR's
+description; editing the description runs the check again. To turn the production run on:
+
+1. Make a JSON secret `<prefix>llm-gateway-eval<sep>env` in the store: `ANTHROPIC_API_KEY` (an account
+   for evals, with its own spend limit), `GATEWAY_DATABASE_URL`, and `REHEARSAL_KEY`, a new random key.
+2. In the installation's chart values, `gateway.eval.enabled: true` and `gateway.eval.keySha256`
+   (`printf %s "$REHEARSAL_KEY" | sha256sum`).
+
+The staging corpus run is read with `STAGING_EVALS_READER_ROLE_ARN` and `STAGING_EVALS_BUCKET` when the
+`STAGING_EVALS` variable is `on` (shown if there) or `required` (the check waits for it).
 
 **Reading it.** The `rehearsal` check waits for the report (up to 110 minutes) and puts it in the
 run's summary. A rehearsal runs once per pair of releases: main's images and the PR's. If main moves,

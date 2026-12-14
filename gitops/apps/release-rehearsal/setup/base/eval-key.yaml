@@ -1,0 +1,18 @@
+# The rehearsal's key for the eval gateway (agentic-sdlc chart, gateway.eval; valxel_sdlc.release_evals),
+# from the eval gateway's own secret in the store (REHEARSAL_KEY; its hash is the chart's
+# gateway.eval.keySha256). Only the eval steps read it, and only that gateway takes it: not the
+# serving gateway, whose key the rehearsal never holds. Until the store has it, this isn't ready and
+# the eval steps say "no eval gateway".
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: release-rehearsal-eval
+  namespace: valxel-rehearsal
+spec:
+  refreshInterval: 1h
+  secretStoreRef: { kind: ClusterSecretStore, name: default }
+  target:
+    name: release-rehearsal-eval
+  data:
+    - secretKey: REHEARSAL_EVAL_GATEWAY_KEY
+      remoteRef: { key: "${secret_prefix}llm-gateway-eval${secret_sep}env", property: REHEARSAL_KEY }

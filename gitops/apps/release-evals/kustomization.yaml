@@ -1,0 +1,31 @@
+# The corpus evals on a staging plane: main's images (${sdlc_tool_image}) against the release
+# branch's (release-candidate/, as for the rehearsal). A staging plane applies this in its
+# valxel-rehearsal namespace with its own cluster-vars (docs/staging-runs.md, "Not done yet").
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: valxel-rehearsal
+resources:
+  - job.yaml
+  - ../../../release-candidate/releases.yaml
+configMapGenerator:
+  - name: release-evals
+    files:
+      - current.yaml=../../clusters/tools/releases.yaml
+      - candidate.yaml=../../../release-candidate/releases.yaml
+    options:
+      annotations:
+        kustomize.toolkit.fluxcd.io/substitute: disabled
+replacements:
+  - source:
+      kind: ConfigMap
+      name: releases
+      fieldPath: data.sdlc_tool_image
+    targets:
+      - select:
+          kind: Job
+          name: release-evals
+        fieldPaths:
+          - spec.template.spec.initContainers.[name=install].image
+          - spec.template.spec.initContainers.[name=fingerprint-candidate].image
+          - spec.template.spec.initContainers.[name=evals-candidate].image
+          - spec.template.spec.containers.[name=publish].image

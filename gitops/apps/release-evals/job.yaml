@@ -1,0 +1,167 @@
+# The corpus evals of a proposed release, on a staging plane (agentic-sdlc valxel_sdlc.release_evals;
+# docs/staging-runs.md). The same steps as the rehearsal's evals, with no database: the proposed image
+# picks the committed corpus (sample products, /app/evals/cases), and the running and the proposed
+# images replay it through this plane's own eval gateway (the chart's gateway.eval, staging's provider
+# account). publish-evals writes evals/<key>-corpus.json to this plane's report bucket, which the
+# release PR's evals check reads with staging's read-only identity. Nothing here reaches production.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: release-evals-env
+data:
+  VALXEL_CLOUD: "${cloud_provider}"
+  REHEARSAL_BUCKET: "${staging_evals_bucket:=}"
+  REHEARSAL_EVAL_GATEWAY_URL: http://valxel-llm-gateway-eval.valxel.svc.cluster.local:8080
+  AWS_REGION: "${region}"
+  HOME: /work
+  PYTHONDONTWRITEBYTECODE: "1"
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: release-evals
+spec:
+  backoffLimit: 0
+  activeDeadlineSeconds: 5400
+  template:
+    metadata:
+      labels:
+        app: release-rehearsal   # the label the eval gateway admits (chart: gateway.eval.callerApp)
+    spec:
+      serviceAccountName: release-evals
+      restartPolicy: Never
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      volumes:
+        - name: work
+          emptyDir: {}
+        - name: files
+          configMap:
+            name: release-evals
+      initContainers:
+        - name: install
+          image: CANDIDATE
+          command: ["valxel", "rehearse", "install"]
+          envFrom:
+            - configMapRef:
+                name: release-evals-env
+          resources:
+            requests: {cpu: 50m, memory: 256Mi}
+            limits: {memory: 512Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: work
+              mountPath: /work
+            - name: files
+              mountPath: /rehearsal
+              readOnly: true
+        - name: fingerprint-current
+          image: ${sdlc_tool_image}
+          command: ["python", "/work/rehearsal.py", "fingerprint", "current"]
+          envFrom:
+            - configMapRef:
+                name: release-evals-env
+          resources:
+            requests: {cpu: 50m, memory: 256Mi}
+            limits: {memory: 512Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: work
+              mountPath: /work
+            - name: files
+              mountPath: /rehearsal
+              readOnly: true
+        - name: fingerprint-candidate
+          image: CANDIDATE
+          command: ["python", "/work/rehearsal.py", "fingerprint", "candidate"]
+          envFrom:
+            - configMapRef:
+                name: release-evals-env
+          resources:
+            requests: {cpu: 50m, memory: 256Mi}
+            limits: {memory: 512Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: work
+              mountPath: /work
+            - name: files
+              mountPath: /rehearsal
+              readOnly: true
+        - name: evals-candidate
+          image: CANDIDATE
+          command: ["python", "/work/rehearsal.py", "evals", "candidate", "corpus"]
+          envFrom:
+            - configMapRef:
+                name: release-evals-env
+            - secretRef:
+                name: release-rehearsal-eval
+                optional: true
+          resources:
+            requests: {cpu: 500m, memory: 1Gi}
+            limits: {memory: 2Gi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: work
+              mountPath: /work
+            - name: files
+              mountPath: /rehearsal
+              readOnly: true
+        - name: evals-current
+          image: ${sdlc_tool_image}
+          command: ["python", "/work/rehearsal.py", "evals", "current", "corpus"]
+          envFrom:
+            - configMapRef:
+                name: release-evals-env
+            - secretRef:
+                name: release-rehearsal-eval
+                optional: true
+          resources:
+            requests: {cpu: 500m, memory: 1Gi}
+            limits: {memory: 2Gi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: work
+              mountPath: /work
+            - name: files
+              mountPath: /rehearsal
+              readOnly: true
+      containers:
+        - name: publish
+          image: CANDIDATE
+          command: ["python", "/work/rehearsal.py", "publish-evals"]
+          envFrom:
+            - configMapRef:
+                name: release-evals-env
+          resources:
+            requests: {cpu: 50m, memory: 256Mi}
+            limits: {memory: 512Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: work
+              mountPath: /work
+            - name: files
+              mountPath: /rehearsal
+              readOnly: true

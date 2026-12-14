@@ -5,6 +5,12 @@
 # report. install puts the step file in /work, so the running image, which predates it, runs the
 # same steps. The steps are init containers: they run in order, and the first failure ends the pod.
 # The PR's check reads the report (.github/workflows/rehearsal.yml).
+#
+# Then the evals (valxel_sdlc.release_evals): each image fingerprints what steers its models; when they
+# differ, the candidate picks the copy's newest labelled cases and both images replay them through the
+# eval gateway (REHEARSAL_EVAL_GATEWAY_URL, with the key from release-rehearsal-eval), never the
+# serving one. No key yet, or nothing steering changed: the steps say so and skip. Their verdict is in the
+# report apart from the rehearsal's (the PR's evals check).
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -17,6 +23,9 @@ data:
   REHEARSAL_DATABASE: valxel_sdlc
   REHEARSAL_INSTANCE_CLASS: "${rehearsal_instance_class:=}"
   REHEARSAL_WORKER_S: "120"
+  # The chart's eval gateway (gateway.eval). Its key comes from release-rehearsal-eval; without it, the
+  # eval steps skip.
+  REHEARSAL_EVAL_GATEWAY_URL: http://valxel-llm-gateway-eval.valxel.svc.cluster.local:8080
   AWS_REGION: "${region}"
   VALXEL_GCP_PROJECT: "${gcp_project:=}"
   HOME: /work
@@ -192,6 +201,88 @@ spec:
           envFrom:
             - configMapRef:
                 name: release-rehearsal-env
+          resources:
+            requests: {cpu: 500m, memory: 1Gi}
+            limits: {memory: 2Gi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: work
+              mountPath: /work
+            - name: files
+              mountPath: /rehearsal
+              readOnly: true
+        - name: fingerprint-current
+          image: ${sdlc_tool_image}
+          command: ["python", "/work/rehearsal.py", "fingerprint", "current"]
+          envFrom:
+            - configMapRef:
+                name: release-rehearsal-env
+          resources:
+            requests: {cpu: 50m, memory: 256Mi}
+            limits: {memory: 512Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: work
+              mountPath: /work
+            - name: files
+              mountPath: /rehearsal
+              readOnly: true
+        - name: fingerprint-candidate
+          image: CANDIDATE
+          command: ["python", "/work/rehearsal.py", "fingerprint", "candidate"]
+          envFrom:
+            - configMapRef:
+                name: release-rehearsal-env
+          resources:
+            requests: {cpu: 50m, memory: 256Mi}
+            limits: {memory: 512Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: work
+              mountPath: /work
+            - name: files
+              mountPath: /rehearsal
+              readOnly: true
+        - name: evals-candidate
+          image: CANDIDATE
+          command: ["python", "/work/rehearsal.py", "evals", "candidate", "production"]
+          envFrom:
+            - configMapRef:
+                name: release-rehearsal-env
+            - secretRef:
+                name: release-rehearsal-eval
+                optional: true
+          resources:
+            requests: {cpu: 500m, memory: 1Gi}
+            limits: {memory: 2Gi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: work
+              mountPath: /work
+            - name: files
+              mountPath: /rehearsal
+              readOnly: true
+        - name: evals-current
+          image: ${sdlc_tool_image}
+          command: ["python", "/work/rehearsal.py", "evals", "current", "production"]
+          envFrom:
+            - configMapRef:
+                name: release-rehearsal-env
+            - secretRef:
+                name: release-rehearsal-eval
+                optional: true
           resources:
             requests: {cpu: 500m, memory: 1Gi}
             limits: {memory: 2Gi}
