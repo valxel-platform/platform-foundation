@@ -126,4 +126,4 @@ managed identity with one federated credential per subject.
 - **The run's checks after gate 1 and 4**: connecting the sandbox accounts, building their shared
   clusters, the pilot product end to end, the dedicated `phi` case, recording the result against
   the release's digests for the promotion pull request, and removing the sandbox clusters.
-- **Recover's corpus** joins the staging corpus run once its image is pinned in `releases.yaml`.
+- **Estate Mapper's corpus** joins the staging corpus run once its image is pinned in `releases.yaml`.

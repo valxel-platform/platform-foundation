@@ -56,18 +56,19 @@ spec:
     auditSink:
       image:
         ref: ${audit_sink_image}
-    # Recover, the recovery service (valxel-adoption/recover), stateless: no pods until a recovery
-    # starts. The installation turns it on (chart_values: recover.enabled and gatewayKeySha256) once
-    # recover_image is pinned and its secret is in the store: its own JSON (VALXEL_LLM_GATEWAY_API_KEY,
-    # a caller key of its own; VALXEL_RECOVER_DATABASE_URL except on AWS), and the key the tool calls
-    # it with, read from the tool's (VALXEL_RECOVER_API_KEY in sdlc/env), so there is one copy.
-    recover:
+    # Estate Mapper (valxel-adoption/estate-mapper), which maps existing code into the estate, stateless:
+    # no pods until a mapping
+    # starts. The installation turns it on (chart_values: estateMapper.enabled and gatewayKeySha256) once
+    # estate_mapper_image is pinned and its secret is in the store: its own JSON (VALXEL_LLM_GATEWAY_API_KEY,
+    # a caller key of its own; VALXEL_ESTATE_MAPPER_DATABASE_URL except on AWS), and the key the tool calls
+    # it with, read from the tool's (VALXEL_ESTATE_MAPPER_API_KEY in sdlc/env), so there is one copy.
+    estateMapper:
       image:
-        ref: ${recover_image:=}
+        ref: ${estate_mapper_image:=}
       externalSecret:
-        key: "${secret_prefix}recover${secret_sep}env"
+        key: "${secret_prefix}estate-mapper${secret_sep}env"
         data:
-          - { secretKey: VALXEL_RECOVER_API_KEY, remoteRef: { key: "${secret_prefix}sdlc${secret_sep}env", property: VALXEL_RECOVER_API_KEY } }
+          - { secretKey: VALXEL_ESTATE_MAPPER_API_KEY, remoteRef: { key: "${secret_prefix}sdlc${secret_sep}env", property: VALXEL_ESTATE_MAPPER_API_KEY } }
     publicUrl: https://sdlc.${domain}
     route:
       gatewayApi:

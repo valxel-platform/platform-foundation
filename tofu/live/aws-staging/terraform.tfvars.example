@@ -16,7 +16,8 @@ databases = {
   audit       = { database = "valxel_audit", instance_class = "db.t4g.micro" }
   llm-gateway = { database = "llm_gateway", instance_class = "db.t4g.micro" }
   grafana     = { database = "grafana", instance_class = "db.t4g.micro" }
-  recover     = { database = "recover", instance_class = "db.t4g.micro" } # Recover's records, kept apart per workspace by row-level security
+  # Estate Mapper's records, kept apart per workspace by row-level security (gitops/apps/valxel)
+  estate-mapper = { database = "estate_mapper", instance_class = "db.t4g.micro" }
 }
 monthly_budget_usd = 150
 cluster_vars = {

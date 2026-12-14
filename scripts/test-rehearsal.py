@@ -100,8 +100,8 @@ class Evals(unittest.TestCase):
                 self.assertEqual(CHECK.main(), 1)
         self.assertIn("corpus: not run", out.getvalue())
 
-    def test_recover_images_may_be_pinned(self):
-        self.assertTrue(CHECK.PINNED.match("ghcr.io/valxel-adoption/recover:main@sha256:" + "a" * 64))
+    def test_estate_mapper_images_may_be_pinned(self):
+        self.assertTrue(CHECK.PINNED.match("ghcr.io/valxel-adoption/estate-mapper:main@sha256:" + "a" * 64))
 
 if __name__ == "__main__":
     unittest.main(verbosity=1)

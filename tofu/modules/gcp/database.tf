@@ -93,7 +93,7 @@ resource "google_sql_database_instance" "plane" {
 }
 
 resource "google_sql_database" "databases" {
-  for_each = toset(concat(["valxel", "llm_gateway", "audit_sink"], var.gitops ? ["grafana", "langfuse", "recover"] : [])) # Grafana, Langfuse and Recover: a tools plane (gitops)
+  for_each = toset(concat(["valxel", "llm_gateway", "audit_sink"], var.gitops ? ["grafana", "langfuse", "estate_mapper"] : [])) # Grafana, Langfuse and Estate Mapper: a tools plane (gitops)
   project  = var.project
   instance = google_sql_database_instance.plane.name
   name     = each.value
