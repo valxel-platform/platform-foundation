@@ -88,7 +88,7 @@ resource "azurerm_postgresql_flexible_server_configuration" "settings" {
 }
 
 resource "azurerm_postgresql_flexible_server_database" "dbs" {
-  for_each  = toset(concat(["valxel", "llm_gateway", "audit"], var.gitops ? ["grafana", "langfuse"] : [])) # Grafana and Langfuse: a tools plane (gitops)
+  for_each  = toset(concat(["valxel", "llm_gateway", "audit"], var.gitops ? ["grafana", "langfuse", "recover"] : [])) # Grafana, Langfuse and Recover: a tools plane (gitops)
   name      = each.value
   server_id = azurerm_postgresql_flexible_server.plane.id
   charset   = "UTF8"

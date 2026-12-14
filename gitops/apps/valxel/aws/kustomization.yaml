@@ -31,6 +31,17 @@ patches:
       - op: add
         path: /spec/values/tool/extraSettings/VALXEL_MLFLOW_URL
         value: "${mlflow_url:=}"
+      # Recover's database URL from its RDS master secret, as the tool's (used only once Recover is on).
+      - op: add
+        path: /spec/values/recover/externalSecret/data/-
+        value: { secretKey: db_username, remoteRef: { key: "${db_recover_secret:=}", property: username } }
+      - op: add
+        path: /spec/values/recover/externalSecret/data/-
+        value: { secretKey: db_password, remoteRef: { key: "${db_recover_secret:=}", property: password } }
+      - op: add
+        path: /spec/values/recover/externalSecret/template
+        value:
+          VALXEL_RECOVER_DATABASE_URL: "postgresql://{{ .db_username }}:{{ .db_password | urlquery }}@${db_recover_host:=}:5432/recover?sslmode=require"
       - op: replace
         path: /spec/values/externalSecrets/items
         value:
