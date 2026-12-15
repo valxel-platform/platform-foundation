@@ -23,6 +23,9 @@ COPY tofu/modules/gcp-data-plane /stacks/modules/gcp-data-plane
 COPY tofu/modules/azure-data-plane /stacks/modules/azure-data-plane
 COPY tofu/modules/aws-data-plane /stacks/modules/aws-data-plane
 COPY tofu/modules/network /stacks/modules/network
+COPY tofu/modules/heartbeats-aws /stacks/modules/heartbeats-aws
+COPY tofu/modules/heartbeats-gcp /stacks/modules/heartbeats-gcp
+COPY tofu/modules/heartbeats-azure /stacks/modules/heartbeats-azure
 COPY tofu/stacks /stacks/stacks
 # Providers into the mirror; modules (AWS's come from git, pinned by tag) kept in each stack's
 # .terraform/modules, so a run initialises with -get=false and never fetches code.
@@ -37,6 +40,8 @@ RUN apt-get update && apt-get upgrade -y --no-install-recommends \
  && useradd --uid 10001 --create-home builder
 COPY --from=tools /usr/local/bin/tofu /usr/local/bin/kubelogin /usr/local/bin/
 COPY --from=tools /stacks /stacks
+# The heartbeat modules read their component list from the watchdog's overlay (../../../gitops from them).
+COPY gitops/apps/valxel-watchdog/plane/kustomization.yaml /gitops/apps/valxel-watchdog/plane/kustomization.yaml
 COPY --from=tools /providers /providers
 COPY images/plane-builder/tofurc /etc/tofurc
 COPY images/plane-builder/plane-build /usr/local/bin/plane-build

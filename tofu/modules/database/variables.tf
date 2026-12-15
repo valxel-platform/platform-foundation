@@ -63,3 +63,9 @@ variable "tags" {
   type    = map(string)
   default = {}
 }
+
+variable "alarm_actions" {
+  description = "Where the database's alarms go: the operator's SNS topic."
+  type        = list(string)
+  default     = []
+}

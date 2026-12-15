@@ -63,7 +63,8 @@ module "plane" {
 
   # Flux installs the release (below), with the identities and the report bucket gitops makes, which
   # the corpus evals write to (gitops/apps/release-evals).
-  gitops = true
+  gitops          = true
+  operator_emails = var.operator_emails
 }
 
 # Flux syncs gitops/clusters/staging/gcp from the release branch: the proposed release, installed as

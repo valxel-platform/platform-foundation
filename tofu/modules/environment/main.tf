@@ -75,6 +75,7 @@ module "cluster" {
   crossplane            = var.data_plane
   extra_pod_roles       = var.extra_pod_roles
   efs_csi_driver        = local.shared_files
+  log_namespaces        = local.platform_log_namespaces
   gitops_cluster_dir    = contains(["tools", "staging"], var.env) ? "${var.env}/aws" : var.env # tools and staging: a folder per cloud
   gitops_branch         = var.gitops_branch
   cluster_vars = merge({
@@ -89,6 +90,25 @@ module "cluster" {
     for name, db in module.database : "db_${replace(name, "-", "_")}_secret" => db.master_secret_arn
   })
   tags = local.tags
+}
+
+# The platform components' heartbeats (docs/heartbeats.md): an alarm per component, to the
+# operator. This module builds the tools clusters (tools, staging); their platform namespaces'
+# container logs reach CloudWatch through the CloudWatch add-on (log_namespaces above).
+locals {
+  platform_log_namespaces = ["valxel-watchdog", "grafana", "agent-observability", "langfuse"]
+}
+
+module "heartbeats" {
+  count           = local.run
+  source          = "../heartbeats-aws"
+  name            = local.cluster
+  overlay         = "tools"
+  log_group       = "/aws/containerinsights/${local.cluster}/application"
+  retention_days  = var.production ? 90 : 30
+  kms_key_arn     = module.baseline.platform_kms_key_arn
+  operator_emails = var.operator_emails
+  tags            = local.tags
 }
 
 # Platform databases (Keycloak, the SDLC tool). Products' databases come from the catalog.
@@ -110,6 +130,7 @@ module "database" {
   client_security_group_ids = compact([try(module.cluster[0].node_security_group_id, "")])
   kms_key_arn               = module.baseline.platform_kms_key_arn
   dr_kms_key_arn            = var.dr_kms_key_arn
+  alarm_actions             = local.run == 1 ? [module.heartbeats[0].topic_arn] : []
   tags                      = local.tags
 }
 

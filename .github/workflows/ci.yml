@@ -107,7 +107,7 @@ jobs:
         run: |
           python3 scripts/grafana-products.py --check
           python3 scripts/test-grafana.py
-      - name: The tool's watchdog pages and resolves
+      - name: The platform heartbeats
         run: python3 scripts/test-watchdog.py
       - name: Scripts
         run: shellcheck scripts/*.sh

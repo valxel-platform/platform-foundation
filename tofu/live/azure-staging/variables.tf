@@ -71,3 +71,9 @@ variable "release_principal_id" {
   type        = string
   default     = ""
 }
+
+variable "operator_emails" {
+  description = "Who hears when a platform component's heartbeat stops (docs/heartbeats.md): addresses, or a PagerDuty service's email integration address."
+  type        = list(string)
+  default     = []
+}

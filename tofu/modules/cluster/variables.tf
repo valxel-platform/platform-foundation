@@ -140,3 +140,9 @@ variable "efs_csi_driver" {
   type        = bool
   default     = false
 }
+
+variable "log_namespaces" {
+  description = "Namespaces whose container logs go to CloudWatch through the CloudWatch observability add-on: for a cluster without OpenChoreo's observability plane (the tools cluster). Empty: no add-on."
+  type        = list(string)
+  default     = []
+}

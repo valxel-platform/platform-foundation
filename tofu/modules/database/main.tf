@@ -101,7 +101,8 @@ resource "aws_db_instance_automated_backups_replication" "dr" {
 }
 
 # The alarms the platform catalog's Postgres type still lacks, for the platform's own databases:
-# they go through EventBridge to the SDLC tool like every vx- alarm (platform-resources README).
+# they notify the operator's topic (alarm_actions, the heartbeats' one), not the tool: the tool
+# runs on these databases.
 resource "aws_cloudwatch_metric_alarm" "this" {
   for_each = {
     cpu         = { metric = "CPUUtilization", stat = "Average", above = 80, says = "CPU above 80% for 15 minutes" }
@@ -119,5 +120,7 @@ resource "aws_cloudwatch_metric_alarm" "this" {
   threshold           = each.key == "storage" ? var.storage_gb * 1073741824 * 0.1 : each.value.above
   dimensions          = { DBInstanceIdentifier = aws_db_instance.this.identifier }
   treat_missing_data  = "notBreaching"
+  alarm_actions       = var.alarm_actions
+  ok_actions          = var.alarm_actions
   tags                = var.tags
 }

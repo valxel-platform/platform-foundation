@@ -86,6 +86,17 @@ module "eks" {
         service_account = "efs-csi-controller-sa"
       }]
     }
+    } : {}, length(var.log_namespaces) > 0 ? {
+    # Container logs of the listed namespaces to CloudWatch (/aws/containerinsights/<cluster>/application):
+    # a cluster with no OpenChoreo observability plane to ship them, the tools cluster's heartbeats
+    # among them (docs/heartbeats.md). The add-on also turns on Container Insights' metrics.
+    amazon-cloudwatch-observability = {
+      pod_identity_association = [{
+        role_arn        = try(aws_iam_role.pod["cloudwatch-agent"].arn, "")
+        service_account = "cloudwatch-agent"
+      }]
+      configuration_values = jsonencode({ containerLogs = { enabled = true, includeNamespaces = var.log_namespaces } })
+    }
   } : {})
 
   # A small, steady pool for the platform's own controllers; Karpenter adds nodes for workloads.
@@ -202,6 +213,10 @@ locals {
       namespace = "kube-system", service_account = "efs-csi-controller-sa"
       managed   = ["arn:aws:iam::aws:policy/service-role/AmazonEFSCSIDriverPolicy"], inline = ""
     } } : {},
+    length(var.log_namespaces) > 0 ? { "cloudwatch-agent" = {
+      namespace = "amazon-cloudwatch", service_account = "cloudwatch-agent"
+      managed   = ["arn:aws:iam::aws:policy/CloudWatchAgentServerPolicy"], inline = ""
+    } } : {},
     var.crossplane ? local.crossplane_roles : {},
     var.crossplane ? { "db-logins" = {
       # The db-logins controller (platform-resources controllers/db-logins): signs in to the catalog's
@@ -309,7 +324,7 @@ resource "aws_eks_pod_identity_association" "observability" {
 }
 
 resource "aws_eks_pod_identity_association" "pod" {
-  for_each        = { for r, v in local.pod_roles : r => v if !contains(["ebs-csi", "efs-csi"], r) } # the add-ons make their own
+  for_each        = { for r, v in local.pod_roles : r => v if !contains(["ebs-csi", "efs-csi", "cloudwatch-agent"], r) } # the add-ons make their own
   cluster_name    = module.eks.cluster_name
   namespace       = each.value.namespace
   service_account = each.value.service_account

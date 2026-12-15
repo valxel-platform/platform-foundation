@@ -110,3 +110,9 @@ variable "github_subject_ref" {
   type        = string
   default     = "both"
 }
+
+variable "operator_emails" {
+  description = "Who hears when a platform component stops or a platform database alarms (docs/heartbeats.md): addresses, or a PagerDuty service's email integration address."
+  type        = list(string)
+  default     = []
+}

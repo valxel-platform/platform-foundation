@@ -100,6 +100,7 @@ module "plane" {
   mlflow_signin_client_secret = var.mlflow_signin_client_secret
   alarm_reader_principal_id   = var.alarm_reader_principal_id
   hsm_keys                    = var.hsm_keys
+  operator_emails             = var.operator_emails
 }
 
 output "plane" {

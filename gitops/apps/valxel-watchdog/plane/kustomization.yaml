@@ -1,0 +1,16 @@
+# A product plane's platform components (docs/heartbeats.md). Products' metrics are watched end to
+# end by plane-quiet (docs/grafana.md); these say the trace pipeline and the observer run.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../base
+configMapGenerator:
+  - name: heartbeats
+    namespace: valxel-watchdog
+    literals:
+      - |-
+        HEARTBEATS={
+          "product-traces": "http://otel-collector.observability.svc:13133/",
+          "trace-sampler": "http://otel-sampler.observability.svc:13133/",
+          "observer": "https://observer.${domain}/health"
+        }

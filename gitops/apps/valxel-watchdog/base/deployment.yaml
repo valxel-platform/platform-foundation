@@ -1,5 +1,5 @@
-# One replica, looping every minute (watchdog.py). It reaches the tool the way people do, through
-# its public address, and the operator's webhook, PagerDuty and SMTP; nothing else.
+# One replica, looping every minute (watchdog.py): asks each of the cluster's platform components
+# for its health and writes a heartbeat line for each that answers. The overlay lists them.
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -23,11 +23,8 @@ spec:
         - name: watchdog
           image: python:3.13-slim
           command: [python3, -u, /watchdog/watchdog.py]
-          env:
-            - name: TOOL_URL
-              value: https://sdlc.${domain}
           envFrom:
-            - secretRef: { name: valxel-watchdog }
+            - configMapRef: { name: heartbeats }
           resources:
             requests: { cpu: 10m, memory: 32Mi }
             limits: { memory: 64Mi }

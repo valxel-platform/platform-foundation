@@ -154,3 +154,9 @@ variable "gitops_branch" {
   type        = string
   default     = "main"
 }
+
+variable "operator_emails" {
+  description = "Who hears when a platform component stops (heartbeats) or a platform database alarms: addresses, or a PagerDuty service's email integration address. Each confirms SNS's first message."
+  type        = list(string)
+  default     = []
+}
