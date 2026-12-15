@@ -20,3 +20,5 @@ data:
   llm_gateway_image: ghcr.io/valxel-shared-services/ss-llm-gateway:main@sha256:13050891d104bd23b8754d18ddc9dbb3abf693e405a2edb8df47d25892ddec64
   # ss-audit-sink 0011cdf (2026-11-24)
   audit_sink_image: ghcr.io/valxel-shared-services/ss-audit-sink:main@sha256:9a9bbe1b3f8e65cdd20b2c779a386aee5a3a5d9b6e6fae0ed2f54be43c5f62d9
+  # estate-mapper 6f761b9 (2026-12-14): maps existing repos into the estate; runs once estateMapper.enabled
+  estate_mapper_image: ghcr.io/valxel-adoption/estate-mapper:main@sha256:b104d997e906fd073800a4bff34712b9270a0c6d808fd58a242e8c57a08c4e00
