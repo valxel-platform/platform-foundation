@@ -26,7 +26,7 @@ in for a customer workspace's shared non-production and production accounts. Bet
 
 | | Stays | Goes (lifecycle `teardown`) |
 |---|---|---|
-| Staging plane (`tofu/live/<cloud>-staging`) | Network, database (stopped), keys and the imported GitHub App keys, archives (one-day retention), identities, DNS; on Azure also the Key Vaults' private endpoints and the egress address; on AWS the account baseline and its NAT gateway | The cluster and its nodes, the file share (on AWS the EFS file system); on Azure the NAT gateway |
+| Staging plane (`tofu/live/<cloud>-staging`) | Network, database (stopped), keys and the imported GitHub App keys, archives (one-day retention), identities, DNS; on Azure also the egress address; on AWS the account baseline and its NAT gateway | The cluster and its nodes, the file share (on AWS the EFS file system); on Azure the NAT gateway and the private endpoints (Key Vaults, archives, files), each billed by the hour |
 | Sandbox (`tofu/live/<cloud>-sandbox`, applied once by hand) | GitHub's trust, the nightly checks' test resources, the billing export | Nothing: nothing in it runs |
 
 Keeping the database (stopped) means its logins and the secrets that hold them carry over, and each
@@ -60,7 +60,9 @@ the protected `staging` environment.
 
 `staging-sweep.yml` runs every night: each plane goes back `down` (a run that failed before its
 own `down`, or a plane left up by hand, doesn't stay up overnight), and `enforce` stops a database
-that started itself.
+that started itself, even when `down` failed. On Azure, when the stack's state can't be read (its
+`STAGING_AZURE_BACKEND` isn't set), `enforce` finds the plane's servers by their
+`valxel:managed-by` tag. Watch this workflow: it is what keeps a staging bill to its storage.
 
 ## GitHub's access: OIDC, no keys
 

@@ -42,8 +42,9 @@ resource "azurerm_key_vault" "vaults" {
   }
 }
 
+# The endpoints serve the cluster only, and each is billed by the hour: they go with it (var.mode down).
 resource "azurerm_private_endpoint" "vaults" {
-  for_each            = local.vaults
+  for_each            = local.run == 1 ? local.vaults : {}
   name                = "${var.name}-vault-${each.key}"
   location            = var.location
   resource_group_name = azurerm_resource_group.plane.name
@@ -183,8 +184,9 @@ resource "azurerm_storage_account" "archives" {
   depends_on = [azurerm_role_assignment.storage_key]
 }
 
-# The archives are written only through the private endpoint.
+# The archives are written only through the private endpoint, from the cluster: it goes with it.
 resource "azurerm_private_endpoint" "blob" {
+  count               = local.run
   name                = "${var.name}-blob"
   location            = var.location
   resource_group_name = azurerm_resource_group.plane.name

@@ -55,7 +55,7 @@ jobs:
           aws-region: ${{ secrets.AWS_STAGING_REGION || 'us-east-1' }}
           mask-aws-account-id: true
       - if: env.CONFIGURED != ''
-        name: Down and enforce
+        name: Down
         env:
           TFVARS_TEXT: ${{ secrets[format('STAGING_{0}_TFVARS', matrix.cloud)] }}
           BACKEND_TEXT: ${{ secrets[format('STAGING_{0}_BACKEND', matrix.cloud)] }}
@@ -64,9 +64,23 @@ jobs:
           ARM_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
           ARM_SUBSCRIPTION_ID: ${{ secrets.AZURE_STAGING_SUBSCRIPTION }}
         run: |
+          CLOUD="${{ matrix.cloud }}"
+          if [ -z "$TFVARS_TEXT" ] || [ -z "$BACKEND_TEXT" ]; then
+            echo "::error::STAGING_${CLOUD^^}_TFVARS and _BACKEND aren't set in the staging environment (docs/staging-runs.md)"
+            exit 1
+          fi
           umask 077
           printf '%s\n' "$TFVARS_TEXT" > "$RUNNER_TEMP/staging.tfvars"
           printf '%s\n' "$BACKEND_TEXT" > "$RUNNER_TEMP/backend.hcl"
           export TFVARS="$RUNNER_TEMP/staging.tfvars" BACKEND_HCL="$RUNNER_TEMP/backend.hcl"
           scripts/staging.sh "${{ matrix.cloud }}" down
-          BACKEND_HCL='' scripts/staging.sh "${{ matrix.cloud }}" enforce
+      # Even when Down failed: a database that started itself again is stopped, the bill's main
+      # leak between runs. On Azure it's found by its tag when the stack's state can't be read.
+      - if: always() && env.CONFIGURED != ''
+        name: Enforce
+        env:
+          ARM_USE_OIDC: "true"
+          ARM_CLIENT_ID: ${{ secrets.AZURE_RELEASE_CLIENT_ID }}
+          ARM_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+          ARM_SUBSCRIPTION_ID: ${{ secrets.AZURE_STAGING_SUBSCRIPTION }}
+        run: BACKEND_HCL='' scripts/staging.sh "${{ matrix.cloud }}" enforce
