@@ -46,3 +46,22 @@ resource "google_pubsub_topic_iam_member" "monitoring_publishes" {
   member     = "serviceAccount:service-${data.google_project.plane.number}@gcp-sa-monitoring-notification.iam.gserviceaccount.com"
   depends_on = [google_monitoring_notification_channel.tool]
 }
+
+# Security Command Center's high and critical threat and vulnerability findings in this project go
+# to the same topic (agentic-sdlc tracker S-16): the tool reads them with the alarms and opens
+# incidents, never alarms. Off until the project has Security Command Center (creating the config
+# fails without it; threat detection needs the Premium or Enterprise tier). Security Command Center
+# grants its own service agent publishing on the topic when the config is made, which valxel-deploy
+# may do (roles/pubsub.admin, roles/securitycenter.notificationConfigEditor in the connect template).
+resource "google_scc_v2_project_notification_config" "findings" {
+  count        = var.security_findings ? 1 : 0
+  project      = var.project
+  location     = "global"
+  config_id    = "valxel-sdlc-findings"
+  description  = "High and critical findings for the Valxel SDLC tool (${var.name})"
+  pubsub_topic = google_pubsub_topic.alarms.id
+
+  streaming_config {
+    filter = "(finding_class=\"THREAT\" OR finding_class=\"VULNERABILITY\") AND (severity=\"HIGH\" OR severity=\"CRITICAL\")"
+  }
+}
