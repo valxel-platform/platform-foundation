@@ -1,0 +1,55 @@
+# Drift on demand (ADR 0018): the weekly drift job (gitops/apps/release-rehearsal/drift/drift.yaml),
+# run once now in the tools cluster. This writes the request to the release/valxel-drift branch;
+# Flux (release-drift-now) starts the Job within ten minutes. Its result is the job's, and its scores
+# go to the rehearsal bucket (rehearsals/drift/scores/), like the weekly run's.
+name: eval drift
+
+on:
+  workflow_dispatch:
+    inputs:
+      reason:
+        description: Why now (kept with the request)
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: eval-drift
+  cancel-in-progress: false
+
+jobs:
+  request:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: A person asks, not a service
+        env:
+          ACTOR: ${{ github.triggering_actor }}
+        run: |
+          case "$ACTOR" in *"[bot]") echo "::error::$ACTOR is a service: a person starts a drift run"; exit 1;; esac
+      - uses: actions/checkout@v5
+      - name: Write the request to release/valxel-drift
+        env:
+          ACTOR: ${{ github.triggering_actor }}
+          REASON: ${{ inputs.reason }}
+        run: |
+          # Only the request, on a branch of its own: Flux reads this one file (release-drift-now).
+          python3 - <<'PY'
+          import json, os
+          req = {"requested_by": os.environ["ACTOR"], "reason": os.environ["REASON"][:300],
+                 "run": f"{os.environ['GITHUB_RUN_ID']}.{os.environ['GITHUB_RUN_ATTEMPT']}"}
+          open("/tmp/drift-request.yaml", "w").write(json.dumps(req) + "\n")
+          PY
+          git switch --orphan drift-request
+          git rm -rfq --cached . >/dev/null
+          cp /tmp/drift-request.yaml drift-request.yaml
+          git add drift-request.yaml
+          git -c user.name="$ACTOR" -c user.email="$ACTOR@users.noreply.github.com" \
+            commit -qm "Drift run requested by $ACTOR"
+          git push --force origin "HEAD:refs/heads/release/valxel-drift"
+          {
+            echo "Drift requested by $ACTOR (run $GITHUB_RUN_ID). Flux starts it within ten minutes:"
+            echo "kubectl -n valxel-rehearsal logs job/release-drift-now --all-containers"
+          } >> "$GITHUB_STEP_SUMMARY"

@@ -36,7 +36,9 @@ locals {
         { Effect   = "Allow", Action = ["secretsmanager:DeleteSecret", "secretsmanager:DescribeSecret"],
           Resource = "arn:aws:secretsmanager:${var.region}:${data.aws_caller_identity.current.account_id}:secret:rds!*",
         Condition = { StringLike = { "secretsmanager:ResourceTag/aws:rds:primaryDBInstanceArn" = "${local.rehearsal_rds}:db:valxel-rehearsal-*" } } },
-        { Effect = "Allow", Action = ["s3:PutObject"], Resource = "arn:aws:s3:::${local.rehearsal_bucket}/rehearsals/*" },
+        # Reports, and the stored eval scores (rehearsals/scores/, rehearsals/drift/scores/), read back by
+        # the next release and by the weekly drift job.
+        { Effect = "Allow", Action = ["s3:PutObject", "s3:GetObject"], Resource = "arn:aws:s3:::${local.rehearsal_bucket}/rehearsals/*" },
       ] })
     }
   }

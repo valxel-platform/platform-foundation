@@ -13,7 +13,8 @@ locals {
       service_account = "release-rehearsal"
       managed         = []
       inline = jsonencode({ Version = "2012-10-17", Statement = [
-        { Effect = "Allow", Action = ["s3:PutObject"], Resource = "arn:aws:s3:::${local.evals_bucket}/evals/*" },
+        # Reports, and the release evals' stored scores (evals/scores/), read back by the next release.
+        { Effect = "Allow", Action = ["s3:PutObject", "s3:GetObject"], Resource = "arn:aws:s3:::${local.evals_bucket}/evals/*" },
       ] })
     }
   }

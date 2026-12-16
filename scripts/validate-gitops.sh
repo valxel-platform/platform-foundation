@@ -39,8 +39,17 @@ sys.stdout.write(re.sub(r"\$\{([a-z_][a-z0-9_]*)(:=([^}]*))?\}", sub, sys.stdin.
 if [ ! -e "$root/release-candidate" ]; then
   mkdir "$root/release-candidate"
   cp "$root/gitops/clusters/tools/releases.yaml" "$root/release-candidate/"
-  trap 'rm -rf "$root/release-candidate"' EXIT
+  made="$root/release-candidate"
 fi
+# Likewise the drift request (release/valxel-drift), which Flux puts in drift-now/drift-request/.
+drift="$root/gitops/apps/release-rehearsal/drift-now/drift-request"
+if [ ! -e "$drift" ]; then
+  mkdir "$drift"
+  echo "requested: validate" > "$drift/drift-request.yaml"
+  made="${made:-} $drift"
+fi
+# shellcheck disable=SC2086  # the paths made above, without spaces
+[ -n "${made:-}" ] && trap 'rm -rf $made' EXIT
 
 status=0
 while read -r dir; do

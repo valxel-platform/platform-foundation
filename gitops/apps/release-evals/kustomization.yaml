@@ -28,7 +28,7 @@ replacements:
         fieldPaths:
           - spec.template.spec.initContainers.[name=install].image
           - spec.template.spec.initContainers.[name=fingerprint-candidate].image
-          - spec.template.spec.initContainers.[name=evals-candidate].image
+          - spec.template.spec.initContainers.[name=grade].image
           - spec.template.spec.containers.[name=publish].image
   - source:
       kind: ConfigMap
@@ -40,4 +40,3 @@ replacements:
           name: release-evals
         fieldPaths:
           - spec.template.spec.initContainers.[name=fingerprint-current].image
-          - spec.template.spec.initContainers.[name=evals-current].image

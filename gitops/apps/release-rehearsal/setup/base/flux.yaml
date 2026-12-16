@@ -60,3 +60,85 @@ spec:
         name: cluster-vars
       - kind: ConfigMap
         name: releases   # main's pinned images: what's running
+---
+# Weekly drift (ADR 0018): the CronJob in ../../drift, from main, with the running release's images.
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: release-drift
+  namespace: flux-system
+spec:
+  interval: 30m
+  retryInterval: 5m
+  timeout: 5m
+  prune: true
+  serviceAccountName: release-rehearsal-applier
+  targetNamespace: valxel-rehearsal
+  sourceRef:
+    kind: GitRepository
+    name: platform
+  path: ./gitops/apps/release-rehearsal/drift
+  postBuild:
+    substituteFrom:
+      - kind: ConfigMap
+        name: cluster-vars
+      - kind: ConfigMap
+        name: releases
+---
+# Drift on demand (ADR 0018): only the request file of the release/valxel-drift branch, which the drift
+# workflow (.github/workflows/drift-evals.yml) writes. Until someone asks the branch doesn't exist,
+# and this source says so (not ready); that's expected.
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: GitRepository
+metadata:
+  name: drift-request
+  namespace: flux-system
+spec:
+  interval: 5m
+  url: https://github.com/valxel-platform/platform-foundation
+  ref:
+    branch: release/valxel-drift
+  ignore: |
+    /*
+    !/drift-request.yaml
+---
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: GitRepository
+metadata:
+  name: release-drift
+  namespace: flux-system
+spec:
+  interval: 5m
+  url: https://github.com/valxel-platform/platform-foundation
+  ref:
+    branch: main
+  include:
+    - repository:
+        name: drift-request
+      toPath: gitops/apps/release-rehearsal/drift-now/drift-request
+---
+# One drift run per request: a new request changes the Job's config map, and force recreates it.
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: release-drift-now
+  namespace: flux-system
+spec:
+  interval: 10m
+  retryInterval: 5m
+  timeout: 5m
+  prune: true
+  force: true
+  wait: false      # its result is the job's (and its scores in the rehearsal bucket)
+  serviceAccountName: release-rehearsal-applier
+  targetNamespace: valxel-rehearsal
+  sourceRef:
+    kind: GitRepository
+    name: release-drift
+  path: ./gitops/apps/release-rehearsal/drift-now
+  postBuild:
+    substituteFrom:
+      - kind: ConfigMap
+        name: cluster-vars
+      - kind: ConfigMap
+        name: releases

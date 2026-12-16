@@ -56,6 +56,15 @@ Add it to the overlay (a name that isn't the start of another: the alarms match 
 and apply the cluster's OpenTofu: the alarm comes with it. If its health endpoint is behind a
 network policy, let the `valxel-watchdog` namespace in on that port.
 
+## Events: a line that should never appear
+
+The same modules alarm on the opposite too: a line `event=<name>` that a job prints when something
+needs a person. Only the tools cluster has one so far: `event=eval-drift-below-bar`, from the eval
+drift job (the weekly CronJob `release-drift` in `valxel-rehearsal`, or `release-drift-now` started
+by the `eval drift` workflow), when the running release graded below its own stored scores
+(agentic-sdlc ADR 0018). The job fails too. Read its log, then open a tracker item: nothing changes
+on its own. An event alarm doesn't clear itself on Azure; acknowledge it there.
+
 ## Not yet verified on a real cluster (T-123)
 
 - That each health endpoint answers where the overlay asks: the collectors' 13133 on their services,
