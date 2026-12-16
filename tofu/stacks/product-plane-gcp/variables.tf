@@ -49,3 +49,9 @@ variable "operator_emails" {
   type        = list(string)
   default     = []
 }
+
+variable "security_findings" {
+  description = "Send Security Command Center's high and critical findings to the tool (the product's runtime.cloud.security_findings)."
+  type        = bool
+  default     = false
+}

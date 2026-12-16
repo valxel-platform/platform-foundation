@@ -168,3 +168,9 @@ variable "operator_emails" {
   type        = list(string)
   default     = []
 }
+
+variable "security_findings" {
+  description = "Send Security Command Center's high and critical findings in the project to the tool's alarm topic (alarms.tf). Needs Security Command Center on in the project."
+  type        = bool
+  default     = false
+}
