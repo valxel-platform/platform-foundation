@@ -31,3 +31,7 @@ moved {
   from = azurerm_private_endpoint.files
   to   = azurerm_private_endpoint.files[0]
 }
+moved {
+  from = azurerm_private_endpoint.blob
+  to   = azurerm_private_endpoint.blob[0]
+}

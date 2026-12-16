@@ -1,8 +1,8 @@
 # The SDLC tool's internal staging plane on Azure (agentic-sdlc ADR 0010; tracker CP-408): the tool
 # on AKS, where a release proves itself before production (docs/staging-runs.md). Up for a release
 # run only (scripts/staging.sh azure up|down): between runs, by default, the NAT gateway, the
-# cluster and the file share are destroyed and the database is stopped; the resource group, network,
-# Key Vaults, archives, identities, DNS and the egress address stay (var.mode).
+# cluster, the file share and the private endpoints are destroyed and the database is stopped; the
+# resource group, network, Key Vaults, archives, identities, DNS and the egress address stay (var.mode).
 #
 # GitHub's trust and the nightly checks' resources are tofu/live/azure-sandbox, applied once by hand.
 

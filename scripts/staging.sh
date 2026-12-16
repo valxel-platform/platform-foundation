@@ -189,7 +189,20 @@ case "$cloud/$action" in
     echo "cluster: $(az_cluster_state)"
     echo "database: $(az_db_state)" ;;
   azure/enforce)
-    if [ "$(az_cluster_state)" = Running ]; then
+    if [ -z "$(name database)" ]; then
+      # No state to read (its backend isn't configured, or never initialised): find the plane's
+      # servers in the signed-in subscription by their tag instead, so a restarted one still stops.
+      if [ -n "$(az aks list --query "[?tags.\"valxel:managed-by\"=='platform-foundation' && powerState.code=='Running'].name" -o tsv)" ]; then
+        say "a cluster runs: a run is on, nothing to enforce"
+      else
+        az postgres flexible-server list \
+          --query "[?tags.\"valxel:managed-by\"=='platform-foundation' && state=='Ready'].[resourceGroup,name]" -o tsv |
+          while read -r rg db; do
+            say "database $db: stop (found by its tag)"
+            az postgres flexible-server stop -g "$rg" -n "$db" >&2
+          done
+      fi
+    elif [ "$(az_cluster_state)" = Running ]; then
       say "the cluster runs: a run is on, nothing to enforce"
     else
       az_db stop
