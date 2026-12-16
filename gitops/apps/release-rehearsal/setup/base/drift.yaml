@@ -1,0 +1,114 @@
+# Weekly drift (ADR 0018): the running release, graded against its own stored scores, whatever
+# changed, because nothing did, except the models' providers. A rehearsal-style job: the running image
+# runs in its own container as a throwaway eval install (agentic-sdlc rehearsal.py grade drift): the
+# committed sample cases, no database, no delivery, no audit sink, models only through the eval gateway
+# (the key from release-rehearsal-eval; without it the step says so and skips). Its scores are kept in
+# the rehearsal bucket (rehearsals/drift/scores/), refreshed each week. A drop fails the job.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: release-drift-env
+data:
+  VALXEL_CLOUD: "${cloud_provider}"
+  REHEARSAL_BUCKET: "${rehearsal_bucket}"
+  REHEARSAL_EVAL_GATEWAY_URL: http://valxel-llm-gateway-eval.valxel.svc.cluster.local:8080
+  AWS_REGION: "${region}"
+  VALXEL_GCP_PROJECT: "${gcp_project:=}"
+  HOME: /work
+  PYTHONDONTWRITEBYTECODE: "1"
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: release-drift
+spec:
+  schedule: "17 9 * * 1"   # Mondays 09:17 UTC, outside the release window
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 2
+  failedJobsHistoryLimit: 4
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      activeDeadlineSeconds: 5400
+      template:
+        metadata:
+          labels:
+            app: release-rehearsal   # the label the eval gateway admits (chart: gateway.eval.callerApp)
+        spec:
+          serviceAccountName: release-rehearsal   # writes and reads its own prefix in the rehearsal bucket
+          restartPolicy: Never
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001
+            runAsGroup: 10001
+            fsGroup: 10001
+            seccompProfile:
+              type: RuntimeDefault
+          volumes:
+            - name: work
+              emptyDir: {}
+            - name: files
+              configMap:
+                name: release-drift
+          initContainers:
+                - name: install
+                  image: ${sdlc_tool_image}
+                  command: ["valxel", "rehearse", "install"]
+                  envFrom:
+                    - configMapRef:
+                        name: release-drift-env
+                  resources:
+                    requests: {cpu: 50m, memory: 256Mi}
+                    limits: {memory: 512Mi}
+                  securityContext:
+                    allowPrivilegeEscalation: false
+                    capabilities:
+                      drop: ["ALL"]
+                  volumeMounts:
+                    - name: work
+                      mountPath: /work
+                    - name: files
+                      mountPath: /rehearsal
+                      readOnly: true
+                - name: fingerprint
+                  image: ${sdlc_tool_image}
+                  command: ["python", "/work/rehearsal.py", "fingerprint", "candidate"]
+                  envFrom:
+                    - configMapRef:
+                        name: release-drift-env
+                  resources:
+                    requests: {cpu: 50m, memory: 256Mi}
+                    limits: {memory: 512Mi}
+                  securityContext:
+                    allowPrivilegeEscalation: false
+                    capabilities:
+                      drop: ["ALL"]
+                  volumeMounts:
+                    - name: work
+                      mountPath: /work
+                    - name: files
+                      mountPath: /rehearsal
+                      readOnly: true
+          containers:
+                - name: grade
+                  image: ${sdlc_tool_image}
+                  command: ["python", "/work/rehearsal.py", "grade", "drift"]
+                  envFrom:
+                    - configMapRef:
+                        name: release-drift-env
+                    - secretRef:
+                        name: release-rehearsal-eval
+                        optional: true
+                  resources:
+                    requests: {cpu: 500m, memory: 1Gi}
+                    limits: {memory: 2Gi}
+                  securityContext:
+                    allowPrivilegeEscalation: false
+                    capabilities:
+                      drop: ["ALL"]
+                  volumeMounts:
+                    - name: work
+                      mountPath: /work
+                    - name: files
+                      mountPath: /rehearsal
+                      readOnly: true

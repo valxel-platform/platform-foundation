@@ -92,10 +92,12 @@ resource "google_project_iam_member" "rehearsal_sql" {
   member  = "serviceAccount:${google_service_account.rehearsal[0].email}"
 }
 
+# objectUser, not objectCreator: the release evals read their stored scores back, and the weekly drift
+# job overwrites the running release's (ADR 0018). Only on this bucket.
 resource "google_storage_bucket_iam_member" "rehearsal_reports" {
   count  = var.gitops ? 1 : 0
   bucket = google_storage_bucket.rehearsal[0].name
-  role   = "roles/storage.objectCreator"
+  role   = "roles/storage.objectUser"
   member = "serviceAccount:${google_service_account.rehearsal[0].email}"
 }
 

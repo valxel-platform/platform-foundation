@@ -115,6 +115,13 @@ spec:
         - { secret: valxel-provisioner, key: "${secret_prefix}sdlc${secret_sep}provisioner" }
         - { secret: valxel-llm-gateway, key: "${secret_prefix}llm-gateway${secret_sep}env" }
         - { secret: valxel-audit-database, key: "${secret_prefix}audit${secret_sep}database" }
+    # The tool's evals beside it (ADR 0018, the chart's templates/grader.yaml): rules and each product's
+    # pair metrics after the fact, the owners' case inbox, safe-mode replays and governance pull
+    # requests. Needs VALXEL_GRADER_KEY (openssl rand -hex 32) in the tool's secret (sdlc/env); probes
+    # (probePercent) also need VALXEL_GRADER_GATEWAY_KEY there, the eval gateway's key.
+    grader:
+      enabled: true
+      probePercent: 0
     # The plane's shared file share, through the claim in artifacts.yaml.
     artifacts:
       existingClaim: valxel-artifacts

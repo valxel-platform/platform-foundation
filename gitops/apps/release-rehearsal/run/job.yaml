@@ -252,31 +252,12 @@ spec:
             - name: files
               mountPath: /rehearsal
               readOnly: true
-        - name: evals-candidate
+        # The evals, black box (ADR 0018): the candidate in this container as a throwaway eval install,
+        # the cases driven through its API, its critic on the critic suite, graded in tiers against
+        # the running release's stored scores. Only the candidate calls models.
+        - name: grade
           image: CANDIDATE
-          command: ["python", "/work/rehearsal.py", "evals", "candidate", "production"]
-          envFrom:
-            - configMapRef:
-                name: release-rehearsal-env
-            - secretRef:
-                name: release-rehearsal-eval
-                optional: true
-          resources:
-            requests: {cpu: 500m, memory: 1Gi}
-            limits: {memory: 2Gi}
-          securityContext:
-            allowPrivilegeEscalation: false
-            capabilities:
-              drop: ["ALL"]
-          volumeMounts:
-            - name: work
-              mountPath: /work
-            - name: files
-              mountPath: /rehearsal
-              readOnly: true
-        - name: evals-current
-          image: ${sdlc_tool_image}
-          command: ["python", "/work/rehearsal.py", "evals", "current", "production"]
+          command: ["python", "/work/rehearsal.py", "grade", "production"]
           envFrom:
             - configMapRef:
                 name: release-rehearsal-env
