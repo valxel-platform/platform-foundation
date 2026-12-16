@@ -103,6 +103,45 @@ resource "aws_cloudwatch_metric_alarm" "missing" {
   depends_on          = [aws_cloudwatch_log_metric_filter.beat]
 }
 
+# Events: a line that should never appear (event=<name>), from a job rather than the watchdog. Only the
+# tools cluster has any: the weekly or on-demand eval drift job prints event=eval-drift-below-bar when the
+# running release graded below its stored scores (ADR 0018). The alarm says so; a person opens the
+# tracker item.
+locals {
+  events = var.overlay == "tools" ? {
+    "eval-drift-below-bar" = "The running release graded below its own stored scores in the eval drift job (agentic-sdlc ADR 0018): kubectl -n valxel-rehearsal logs job/<the drift job> --all-containers, then open a tracker item."
+  } : {}
+}
+
+resource "aws_cloudwatch_log_metric_filter" "event" {
+  for_each       = local.events
+  name           = "valxel-event-${each.key}"
+  log_group_name = aws_cloudwatch_log_group.containers.name
+  pattern        = "\"event=${each.key}\""
+  metric_transformation {
+    name      = each.key
+    namespace = "Valxel/Events/${var.name}"
+    value     = "1"
+  }
+}
+
+resource "aws_cloudwatch_metric_alarm" "event" {
+  for_each            = local.events
+  alarm_name          = "valxel-${var.name}-event-${each.key}"
+  alarm_description   = each.value
+  namespace           = "Valxel/Events/${var.name}"
+  metric_name         = each.key
+  statistic           = "Sum"
+  period              = 300
+  evaluation_periods  = 1
+  comparison_operator = "GreaterThanOrEqualToThreshold"
+  threshold           = 1
+  treat_missing_data  = "notBreaching" # no line is the normal case
+  alarm_actions       = [aws_sns_topic.operator.arn]
+  tags                = var.tags
+  depends_on          = [aws_cloudwatch_log_metric_filter.event]
+}
+
 output "topic_arn" {
   value       = aws_sns_topic.operator.arn
   description = "The operator's topic: the account's other platform alarms (the tools databases') notify it too."

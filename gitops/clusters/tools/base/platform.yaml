@@ -238,6 +238,8 @@ spec:
     substituteFrom:
       - kind: ConfigMap
         name: cluster-vars
+      - kind: ConfigMap
+        name: releases   # the running release's images: the weekly drift job runs the tool's
 ---
 # After a release is deployed: once the tool, the gateway and the audit sink have rolled out healthy,
 # watch the release for 15 minutes and propose the revert if it fails (docs/runbooks/upgrades.md).

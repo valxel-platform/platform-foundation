@@ -1,0 +1,9 @@
+# Filled from the weekly CronJob's job (../../setup/base/drift.yaml) by the replacement in kustomization.yaml.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: release-drift
+spec:
+  template:
+    spec:
+      containers: []

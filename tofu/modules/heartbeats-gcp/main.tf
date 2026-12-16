@@ -76,3 +76,47 @@ resource "google_monitoring_alert_policy" "missing" {
   }
   notification_channels = [for c in google_monitoring_notification_channel.operator : c.id]
 }
+
+# Events: a line that should never appear (event=<name>), from a job rather than the watchdog. Only the
+# tools cluster has any: the eval drift job prints event=eval-drift-below-bar when the running release
+# graded below its stored scores (ADR 0018). The alert says so; a person opens the tracker item.
+locals {
+  events = var.overlay == "tools" ? {
+    "eval-drift-below-bar" = "The running release graded below its own stored scores in the eval drift job (agentic-sdlc ADR 0018): kubectl -n valxel-rehearsal logs job/<the drift job> --all-containers, then open a tracker item."
+  } : {}
+}
+
+resource "google_logging_metric" "event" {
+  for_each = local.events
+  project  = var.project
+  name     = "valxel-event-${var.name}-${each.key}"
+  filter   = "resource.type=\"k8s_container\" AND resource.labels.cluster_name=\"${var.name}\" AND textPayload:\"event=${each.key}\""
+  metric_descriptor {
+    metric_kind = "DELTA"
+    value_type  = "INT64"
+  }
+}
+
+resource "google_monitoring_alert_policy" "event" {
+  for_each     = local.events
+  project      = var.project
+  display_name = "valxel-${var.name}-event-${each.key}"
+  combiner     = "OR"
+  conditions {
+    display_name = "${each.key} logged"
+    condition_threshold {
+      filter          = "metric.type=\"logging.googleapis.com/user/${google_logging_metric.event[each.key].name}\" AND resource.type=\"k8s_container\""
+      comparison      = "COMPARISON_GT"
+      threshold_value = 0
+      duration        = "0s"
+      aggregations {
+        alignment_period   = "300s"
+        per_series_aligner = "ALIGN_SUM"
+      }
+    }
+  }
+  documentation {
+    content = each.value
+  }
+  notification_channels = [for c in google_monitoring_notification_channel.operator : c.id]
+}

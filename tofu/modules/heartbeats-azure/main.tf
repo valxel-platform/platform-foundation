@@ -91,3 +91,40 @@ resource "azurerm_monitor_scheduled_query_rules_alert_v2" "missing" {
   }
   tags = var.tags
 }
+
+# Events: a line that should never appear (event=<name>), from a job rather than the watchdog. Only the
+# tools cluster has any: the eval drift job prints event=eval-drift-below-bar when the running release
+# graded below its stored scores (ADR 0018). The alert says so; a person opens the tracker item.
+locals {
+  events = var.overlay == "tools" ? {
+    "eval-drift-below-bar" = "The running release graded below its own stored scores in the eval drift job (agentic-sdlc ADR 0018): kubectl -n valxel-rehearsal logs job/<the drift job> --all-containers, then open a tracker item."
+  } : {}
+}
+
+resource "azurerm_monitor_scheduled_query_rules_alert_v2" "event" {
+  for_each             = local.events
+  name                 = "valxel-${var.name}-event-${each.key}"
+  resource_group_name  = var.resource_group
+  location             = var.location
+  scopes               = [var.workspace_id]
+  description          = each.value
+  severity             = 2
+  evaluation_frequency = "PT5M"
+  window_duration      = "PT5M"
+  criteria {
+    query                   = <<-KQL
+      union isfuzzy=true
+        (ContainerLogV2 | extend line = tostring(LogMessage)),
+        (ContainerLog | extend line = LogEntry)
+      | where line contains "event=${each.key}"
+    KQL
+    time_aggregation_method = "Count"
+    operator                = "GreaterThan"
+    threshold               = 0
+  }
+  auto_mitigation_enabled = false
+  action {
+    action_groups = [azurerm_monitor_action_group.operator.id]
+  }
+  tags = var.tags
+}

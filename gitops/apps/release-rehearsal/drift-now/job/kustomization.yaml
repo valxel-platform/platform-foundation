@@ -1,0 +1,11 @@
+# The weekly CronJob's job template, as a Job (the outer kustomization drops the CronJob).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../setup/base/drift.yaml
+  - job.yaml
+replacements:
+  - source: {kind: CronJob, name: release-drift, fieldPath: spec.jobTemplate.spec}
+    targets:
+      - select: {kind: Job, name: release-drift}
+        fieldPaths: [spec]

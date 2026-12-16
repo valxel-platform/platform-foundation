@@ -11,4 +11,6 @@ summary.txt
 crash.log
 .DS_Store
 /release-candidate/   # scripts/validate-gitops.sh's stand-in for the rehearsal's candidate
+# scripts/validate-gitops.sh's stand-in for the drift request
+/gitops/apps/release-rehearsal/drift-now/drift-request/
 __pycache__/
