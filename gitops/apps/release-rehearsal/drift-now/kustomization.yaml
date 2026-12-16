@@ -1,6 +1,6 @@
 # Drift on demand (ADR 0018): the weekly drift job, run once now. The drift workflow
 # (.github/workflows/drift-evals.yml) writes a request to the release/valxel-drift branch; Flux (the
-# release-drift-now Kustomization in ../setup/base/drift-flux.yaml) builds this with the request beside
+# release-drift-now Kustomization in ../setup/base/flux.yaml) builds this with the request beside
 # it, and a new request changes the Job's config map name, so force starts a new Job. The Job is the
 # CronJob's own job template, so the two never differ.
 apiVersion: kustomize.config.k8s.io/v1beta1

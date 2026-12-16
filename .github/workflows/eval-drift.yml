@@ -1,4 +1,4 @@
-# Drift on demand (ADR 0018): the weekly drift job (gitops/apps/release-rehearsal/setup/base/drift.yaml),
+# Drift on demand (ADR 0018): the weekly drift job (gitops/apps/release-rehearsal/drift/drift.yaml),
 # run once now in the tools cluster. This writes the request to the release/valxel-drift branch;
 # Flux (release-drift-now) starts the Job within ten minutes. Its result is the job's, and its scores
 # go to the rehearsal bucket (rehearsals/drift/scores/), like the weekly run's.

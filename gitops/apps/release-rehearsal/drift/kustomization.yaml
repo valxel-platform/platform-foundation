@@ -1,0 +1,15 @@
+# Weekly drift (ADR 0018), applied by the release-drift Kustomization (../setup/base/flux.yaml) with
+# the running release's images substituted (the releases ConfigMap). The running release's pins are
+# both sides of the job: the candidate is the running release.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - drift.yaml
+configMapGenerator:
+  - name: release-drift
+    files:
+      - current.yaml=../../../clusters/tools/releases.yaml
+      - candidate.yaml=../../../clusters/tools/releases.yaml
+    options:
+      annotations:
+        kustomize.toolkit.fluxcd.io/substitute: disabled

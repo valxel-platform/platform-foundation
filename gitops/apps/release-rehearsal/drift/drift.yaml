@@ -3,7 +3,7 @@
 # runs in its own container as a throwaway eval install (agentic-sdlc rehearsal.py grade drift): the
 # committed sample cases, no database, no delivery, no audit sink, models only through the eval gateway
 # (the key from release-rehearsal-eval; without it the step says so and skips). Its scores are kept in
-# the rehearsal bucket (rehearsals/drift/scores/), refreshed each week. A drop fails the job.
+# the rehearsal bucket (rehearsals/drift/scores/), refreshed each week. A drop fails the job and prints event=eval-drift-below-bar (docs/heartbeats.md).
 apiVersion: v1
 kind: ConfigMap
 metadata:
