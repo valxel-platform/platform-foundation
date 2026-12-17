@@ -325,3 +325,31 @@ spec:
     substituteFrom:
       - kind: ConfigMap
         name: cluster-vars
+---
+# Temporal: durable workflows for the plane's products (docs/temporal.md). Its database, login and
+# identity come from the platform catalog, so it waits for the catalog's APIs and the db-logins
+# controller. force: its schema Job is replaced when an upgrade changes its image.
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: temporal
+  namespace: flux-system
+spec:
+  interval: 30m
+  retryInterval: 2m
+  timeout: 15m
+  prune: true
+  force: true
+  wait: false
+  sourceRef:
+    kind: GitRepository
+    name: platform
+  path: ./gitops/apps/temporal/${cloud_provider}
+  dependsOn:
+    - name: configs
+    - name: crossplane-apis
+    - name: db-logins
+  postBuild:
+    substituteFrom:
+      - kind: ConfigMap
+        name: cluster-vars

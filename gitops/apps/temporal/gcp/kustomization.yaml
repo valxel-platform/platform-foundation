@@ -1,0 +1,15 @@
+# Temporal on a Google Cloud product plane (docs/temporal.md): its database on Cloud SQL from the
+# catalog, signed in with Cloud SQL IAM as its own Google service account through GKE Workload Identity.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../base
+patches:
+  # The WorkloadIdentity's Google service account: the catalog names it vx- and the first 24 hex digits
+  # of sha256("temporal/temporal") (platform-resources gcp/workload-identity-composition.yaml).
+  - target: { kind: ServiceAccount, name: temporal }
+    patch: |
+      - op: add
+        path: /metadata/annotations
+        value:
+          iam.gke.io/gcp-service-account: vx-8806938ee4ac3b31c15c597f@${project}.iam.gserviceaccount.com

@@ -1,0 +1,50 @@
+# Temporal: durable workflows for this plane's products (docs/temporal.md), one per plane, so the
+# workspace's products that share the plane share it, each in its own Temporal namespace. In the mesh
+# (mTLS STRICT): any workload of the plane may call the frontend (7233); the server's own ports are its
+# own. Nobody outside the plane reaches it: no route, and no Web UI.
+#
+# shortcut: any meshed workload of the plane may call the frontend, and Temporal checks no identity
+# (TEMPORAL_ALLOW_NO_AUTH), so one product's workflow component could act in another's Temporal
+# namespace on a shared plane (never across workspaces: a plane is one workspace's). Upgrade to
+# Temporal's JWT authorizer, with a token per component naming its namespace, before two products
+# with different data classes share a plane.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: temporal
+  labels:
+    istio.io/dataplane-mode: ambient
+    valxel.io/plane: temporal
+---
+apiVersion: security.istio.io/v1
+kind: PeerAuthentication
+metadata:
+  name: strict-mtls
+  namespace: temporal
+spec:
+  mtls:
+    mode: STRICT
+---
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+  name: temporal-callers
+  namespace: temporal
+spec:
+  action: ALLOW
+  rules:
+    - from:
+        - source:
+            namespaces: [temporal]
+    - from:
+        - source:
+            principals: ["*"]       # any workload in the plane's mesh, by its mTLS identity
+      to:
+        - operation:
+            ports: ["7233"]
+    - from:
+        - source:
+            namespaces: [observability]   # the plane's collector scrapes the server's metrics
+      to:
+        - operation:
+            ports: ["9090"]
