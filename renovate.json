@@ -4,6 +4,7 @@
   "labels": ["dependencies"],
   "flux": { "fileMatch": ["^gitops/.+\\.ya?ml$"] },
   "terraform": { "fileMatch": ["^tofu/.+\\.tf$"] },
+  "kubernetes": { "fileMatch": ["^gitops/apps/temporal/base/.+\\.ya?ml$"] },
   "packageRules": [
     {
       "description": "One PR a week for the controllers that are safe to batch",
@@ -24,6 +25,19 @@
       "matchPackageNames": ["terraform-aws-modules/eks/aws", "/terraform-aws-eks/"],
       "matchUpdateTypes": ["major"],
       "dependencyDashboardApproval": true
+    },
+    {
+      "description": "Temporal: its server and schema tool together, one minor version per PR (Temporal's rule; scripts/check-temporal-upgrade.py), nonprod first (docs/temporal.md)",
+      "matchPackageNames": ["temporalio/server", "temporalio/admin-tools"],
+      "groupName": "temporal",
+      "separateMultipleMinor": true,
+      "minimumReleaseAge": "7 days"
+    },
+    {
+      "description": "Temporal's db sidecar runs MLflow's image (gitops/apps/mlflow): it moves with MLflow's, by hand",
+      "matchFileNames": ["gitops/apps/temporal/**"],
+      "matchPackageNames": ["ghcr.io/mlflow/mlflow"],
+      "enabled": false
     }
   ]
 }

@@ -40,6 +40,17 @@ jobs:
           else
             python3 scripts/check-production-lock.py --settings
           fi
+      # Temporal's server and schema tool agree, and move one minor version at a time (docs/temporal.md).
+      - name: Temporal's upgrade path
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          python3 scripts/check-temporal-upgrade.py --self-test
+          if [ -n "$BASE" ]; then
+            python3 scripts/check-temporal-upgrade.py --base "$BASE"
+          else
+            python3 scripts/check-temporal-upgrade.py
+          fi
 
   tofu:
     runs-on: ubuntu-latest
@@ -100,6 +111,8 @@ jobs:
         run: python3 scripts/test-mlflow-jobs.py
       - name: MLflow's start works on every cloud
         run: python3 scripts/test-mlflow-start.py
+      - name: Temporal's database sign-in works on every cloud
+        run: python3 scripts/test-temporal-db.py
       # The Google Cloud and Azure tools clusters' HelmRelease, rendered with the chart it pins.
       - name: The tools clusters' chart renders with their values
         run: scripts/render-tools-chart.sh

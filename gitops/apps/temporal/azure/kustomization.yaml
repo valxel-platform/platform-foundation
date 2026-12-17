@@ -1,0 +1,60 @@
+# Temporal on an Azure product plane (docs/temporal.md): its database on Azure Database for PostgreSQL
+# from the catalog, signed in with Entra as its own managed identity through a federated credential on
+# the cluster's OIDC issuer. The token is projected here, as for MLflow: the identity's client ID only
+# exists once the catalog has made it, and temporal_db.py reads it from there.
+#
+# Azure Database for PostgreSQL allows only listed extensions: the plane's server must allow btree_gin
+# (azure.extensions), which Temporal's visibility schema creates.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../base
+patches:
+  - target: { kind: Deployment }
+    patch: |
+      - op: add
+        path: /spec/template/spec/volumes/-
+        value:
+          name: azure-identity-token
+          projected:
+            sources:
+              - serviceAccountToken:
+                  path: azure-identity-token
+                  audience: api://AzureADTokenExchange
+                  expirationSeconds: 3600
+      - op: add
+        path: /spec/template/spec/initContainers/0/volumeMounts/-
+        value: { name: azure-identity-token, mountPath: /var/run/secrets/azure/tokens, readOnly: true }
+      - op: add
+        path: /spec/template/spec/initContainers/0/env/-
+        value: { name: AZURE_TENANT_ID, value: "${tenant_id}" }
+      - op: add
+        path: /spec/template/spec/initContainers/0/env/-
+        value: { name: AZURE_FEDERATED_TOKEN_FILE, value: /var/run/secrets/azure/tokens/azure-identity-token }
+      - op: add
+        path: /spec/template/spec/initContainers/0/env/-
+        value: { name: AZURE_AUTHORITY_HOST, value: "https://login.microsoftonline.com/" }
+  - target: { kind: Job }
+    patch: |
+      - op: add
+        path: /spec/template/spec/volumes/-
+        value:
+          name: azure-identity-token
+          projected:
+            sources:
+              - serviceAccountToken:
+                  path: azure-identity-token
+                  audience: api://AzureADTokenExchange
+                  expirationSeconds: 3600
+      - op: add
+        path: /spec/template/spec/initContainers/0/volumeMounts/-
+        value: { name: azure-identity-token, mountPath: /var/run/secrets/azure/tokens, readOnly: true }
+      - op: add
+        path: /spec/template/spec/initContainers/0/env/-
+        value: { name: AZURE_TENANT_ID, value: "${tenant_id}" }
+      - op: add
+        path: /spec/template/spec/initContainers/0/env/-
+        value: { name: AZURE_FEDERATED_TOKEN_FILE, value: /var/run/secrets/azure/tokens/azure-identity-token }
+      - op: add
+        path: /spec/template/spec/initContainers/0/env/-
+        value: { name: AZURE_AUTHORITY_HOST, value: "https://login.microsoftonline.com/" }

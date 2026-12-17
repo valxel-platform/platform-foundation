@@ -1,0 +1,19 @@
+# A plane's Temporal, the same on every cloud (docs/temporal.md): one server process, its database and
+# login from the platform catalog, and the job that brings its schema up to the server's version. Use
+# the cloud's overlay, ../aws, ../gcp or ../azure: how the pod acts as its identity.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - namespace.yaml
+  - catalog.yaml
+  - server.yaml
+  - schema.yaml
+configMapGenerator:
+  - name: temporal-files
+    namespace: temporal
+    files:
+      - temporal.yaml
+      - jobs/temporal_db.py
+      - sitecustomize.py=../../mlflow/base/jobs/sitecustomize.py   # MLflow's token code, as it is
+    options:
+      disableNameSuffixHash: true

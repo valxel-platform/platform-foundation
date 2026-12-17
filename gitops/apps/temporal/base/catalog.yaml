@@ -1,0 +1,74 @@
+# What Temporal needs, from the platform catalog (platform-resources), in its own namespace, as MLflow
+# takes its own (gitops/apps/mlflow): the plane's key, private access, and no password anywhere (VX-20).
+# jobs/temporal_db.py reads their status.
+#
+#   WorkloadIdentity  temporal     the identity the server and schema job act as (service account
+#                                  temporal), with no roles of its own
+#   PostgresDatabase  temporal-db  database temporal, on its own small instance: two schemas in it,
+#                                  temporal (the workflows) and temporal_visibility (what lists them)
+#   PostgresLogin     temporal     the server's login, as its identity, acting as temporal_owner, which
+#                                  owns both schemas; it may create them (createSchemas)
+apiVersion: aws.platform.valxel.dev/v1alpha1
+kind: WorkloadIdentity
+metadata:
+  name: temporal
+  namespace: temporal
+spec:
+  component: temporal
+  service_account: temporal
+---
+apiVersion: platform.valxel.dev/v1alpha1
+kind: PostgresDatabase
+metadata:
+  name: temporal-db
+  namespace: temporal
+spec:
+  database: temporal
+  version: "17"
+  size: small
+  consumers:
+    - component: temporal
+      access: [read, write, delete]
+      actions: []
+---
+apiVersion: platform.valxel.dev/v1alpha1
+kind: PostgresLogin
+metadata:
+  name: temporal
+  namespace: temporal
+spec:
+  database: temporal
+  login: temporal
+  component: temporal
+  access: owner
+  createSchemas: true
+---
+# The sidecar reads these two objects' status, nothing else.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: temporal-catalog-reader
+  namespace: temporal
+rules:
+  - apiGroups: [platform.valxel.dev]
+    resources: [postgreslogins]
+    resourceNames: [temporal]
+    verbs: [get]
+  - apiGroups: [aws.platform.valxel.dev]
+    resources: [workloadidentities]
+    resourceNames: [temporal]
+    verbs: [get]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: temporal-catalog-reader
+  namespace: temporal
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: temporal-catalog-reader
+subjects:
+  - kind: ServiceAccount
+    name: temporal
+    namespace: temporal

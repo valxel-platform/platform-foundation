@@ -21,6 +21,12 @@ version behind the control plane. Bump the chart version in `gitops/openchoreo/*
 and read the release's upgrade notes for CRD changes. Pin `community-modules` to the commit that
 release was tested with (`gitops/infrastructure/sources/git.yaml`).
 
+## Temporal
+
+Renovate opens one PR per minor version, server and schema tool together; CI fails one that skips a
+minor. Merge nonprod first; the schema Job runs before the server starts. Details and rollback:
+[docs/temporal.md](../temporal.md#upgrades).
+
 ## The tool and the shared services
 
 The SDLC tool (its API, workers and agent sessions), the LLM gateway and the audit sink are our own

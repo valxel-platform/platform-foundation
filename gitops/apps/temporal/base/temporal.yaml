@@ -1,0 +1,90 @@
+# enable-template
+# The Temporal server's config (docs/temporal.md). jobs/temporal_db.py fills in the values between @ signs from
+# the catalog's PostgresLogin and writes the result to /run/db/config.yaml; the server then renders the
+# {{ }} parts itself (the "enable-template" line above).
+#
+# The database: one instance from the catalog, two schemas (search_path), signed in as the pod's own
+# identity with a short-lived token read from /run/db/token on every new connection (passwordCommand,
+# kept fresh by the sidecar; connections live 10 minutes, under the token's 15), acting as the
+# owner role so the tables are the owner's. No password exists anywhere (VX-20).
+log:
+  stdout: true
+  level: info
+
+persistence:
+  # Fixed when the database is first set up: it can't change without a new Temporal and moving the
+  # workflows. 16 is plenty for a plane's approvals and notifications, and cheap on a small instance.
+  numHistoryShards: 16
+  defaultStore: default
+  visibilityStore: visibility
+  datastores:
+    default:
+      sql:
+        pluginName: postgres12_pgx
+        databaseName: "@DATABASE@"
+        connectAddr: "@HOST@:@PORT@"
+        connectProtocol: tcp
+        user: "@USER@"
+        passwordCommand: { command: /bin/cat, args: [/run/db/token] }
+        connectAttributes: { sslmode: require, search_path: temporal, role: "@ROLE@" }
+        maxConns: 10
+        maxIdleConns: 10
+        maxConnLifetime: 10m
+    visibility:
+      sql:
+        pluginName: postgres12_pgx
+        databaseName: "@DATABASE@"
+        connectAddr: "@HOST@:@PORT@"
+        connectProtocol: tcp
+        user: "@USER@"
+        passwordCommand: { command: /bin/cat, args: [/run/db/token] }
+        connectAttributes: { sslmode: require, search_path: temporal_visibility, role: "@ROLE@" }
+        maxConns: 5
+        maxIdleConns: 5
+        maxConnLifetime: 10m
+
+global:
+  membership:
+    maxJoinDuration: 30s
+    broadcastAddress: '{{ env "POD_IP" }}'
+  metrics:
+    prometheus:
+      timerType: histogram
+      listenAddress: "0.0.0.0:9090"
+
+# All four services in this one process (Temporal's small deployment): the frontend on 7233 for the
+# products' workers, the rest on the pod's own address.
+services:
+  frontend:
+    rpc: { grpcPort: 7233, membershipPort: 6933, bindOnIP: 0.0.0.0, httpPort: 7243 }
+  history:
+    rpc: { grpcPort: 7234, membershipPort: 6934, bindOnIP: 0.0.0.0 }
+  matching:
+    rpc: { grpcPort: 7235, membershipPort: 6935, bindOnIP: 0.0.0.0 }
+  worker:
+    rpc: { grpcPort: 7239, membershipPort: 6939, bindOnIP: 0.0.0.0 }
+
+clusterMetadata:
+  enableGlobalNamespace: false
+  failoverVersionIncrement: 10
+  masterClusterName: active
+  currentClusterName: active
+  clusterInformation:
+    active:
+      enabled: true
+      initialFailoverVersion: 1
+      rpcName: frontend
+      rpcAddress: '{{ env "POD_IP" }}:7233'
+      httpAddress: '{{ env "POD_IP" }}:7243'
+
+dcRedirectionPolicy:
+  policy: noop
+
+# Nothing is archived: a workflow's history stays in the database for its namespace's retention.
+archival:
+  history: { state: disabled }
+  visibility: { state: disabled }
+namespaceDefaults:
+  archival:
+    history: { state: disabled }
+    visibility: { state: disabled }
