@@ -47,3 +47,58 @@ resource "azurerm_role_assignment" "tool_reads_alarms" {
   principal_id         = var.alarm_reader_principal_id
   principal_type       = "ServicePrincipal"
 }
+
+# Defender for Cloud's high-severity security alerts and its findings on container images, to the same
+# hub (agentic-sdlc tracker S-16): the tool reads them with the alarms and opens incidents, never
+# alarms. Defender sends as a trusted service, as itself (Microsoft's "Windows Azure Security Resource
+# Provider" principal, whose object ID the connect template records), so the hub keeps refusing keys.
+# azurerm's automation needs a connection string; azapi sets isTrustedServiceEnabled instead.
+locals {
+  defender_export = var.security_findings && var.defender_exporter_principal_id != ""
+}
+
+resource "azurerm_role_assignment" "defender_sends_findings" {
+  count                = local.defender_export ? 1 : 0
+  scope                = azurerm_eventhub.alarms.id
+  role_definition_name = "Azure Event Hubs Data Sender"
+  principal_id         = var.defender_exporter_principal_id
+  principal_type       = "ServicePrincipal"
+}
+
+resource "azapi_resource" "defender_export" {
+  count     = local.defender_export ? 1 : 0
+  type      = "Microsoft.Security/automations@2023-12-01-preview"
+  name      = "valxel-sdlc-${var.name}"
+  parent_id = azurerm_resource_group.plane.id
+  location  = azurerm_resource_group.plane.location
+  tags      = local.tags
+
+  body = {
+    properties = {
+      description = "Security findings for the Valxel SDLC tool"
+      isEnabled   = true
+      scopes = [{
+        description = "The plane's subscription"
+        scopePath   = "/subscriptions/${data.azurerm_client_config.current.subscription_id}"
+      }]
+      sources = [
+        {
+          eventSource = "Alerts"
+          ruleSets = [{
+            rules = [{ propertyJPath = "Severity", propertyType = "String", expectedValue = "High", operator = "Equals" }]
+          }]
+        },
+        # Image vulnerabilities: the tool keeps the high and critical ones (signals.from_defender).
+        { eventSource = "SubAssessments" },
+      ]
+      actions = [{
+        actionType              = "EventHub"
+        eventHubResourceId      = azurerm_eventhub.alarms.id
+        isTrustedServiceEnabled = true
+      }]
+    }
+  }
+
+  depends_on = [azurerm_role_assignment.defender_sends_findings]
+}
+
