@@ -178,3 +178,16 @@ variable "operator_emails" {
   type        = list(string)
   default     = []
 }
+
+variable "security_findings" {
+  description = "Send Defender for Cloud's high-severity alerts and image findings in the subscription to the tool's alarm event hub (alarms.tf)."
+  type        = bool
+  default     = true
+}
+
+variable "defender_exporter_principal_id" {
+  description = "Object ID of the tenant's \"Windows Azure Security Resource Provider\" principal, which Defender exports as; the connect template records it. Empty: no export."
+  type        = string
+  default     = ""
+}
+
