@@ -19,6 +19,7 @@ terraform {
   }
   required_providers {
     azurerm    = { source = "hashicorp/azurerm", version = "~> 4.40" }
+    azapi      = { source = "Azure/azapi", version = "~> 2.0" }
     helm       = { source = "hashicorp/helm", version = "~> 3.0" }
     random     = { source = "hashicorp/random", version = "~> 3.6" }
     kubernetes = { source = "hashicorp/kubernetes", version = "~> 2.38" }
@@ -29,6 +30,10 @@ provider "azurerm" {
   features {}
   use_oidc                        = true
   resource_provider_registrations = "none" # the connect template registers what's needed
+}
+
+provider "azapi" {
+  use_oidc = true
 }
 
 locals {
@@ -101,6 +106,9 @@ module "plane" {
   alarm_reader_principal_id   = var.alarm_reader_principal_id
   hsm_keys                    = var.hsm_keys
   operator_emails             = var.operator_emails
+
+  security_findings              = var.security_findings
+  defender_exporter_principal_id = var.defender_exporter_principal_id
 }
 
 output "plane" {

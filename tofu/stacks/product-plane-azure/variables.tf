@@ -66,3 +66,16 @@ variable "operator_emails" {
   type        = list(string)
   default     = []
 }
+
+variable "security_findings" {
+  description = "Send Defender for Cloud's findings to the tool through the plane's alarm event hub."
+  type        = bool
+  default     = true
+}
+
+variable "defender_exporter_principal_id" {
+  description = "Object ID of the tenant's \"Windows Azure Security Resource Provider\" principal (the tool passes what the connect template recorded)."
+  type        = string
+  default     = ""
+}
+
