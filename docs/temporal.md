@@ -13,7 +13,7 @@ of the workspace that share a plane share it, each in its own Temporal namespace
 | --- | --- |
 | Server | `temporalio/server`, all four services (frontend, history, matching, worker) in one process, one pod, replaced in place. About 0.2 vCPU and 512 MiB reserved |
 | Database | From the platform catalog, like MLflow's: a small PostgreSQL instance (`PostgresDatabase temporal-db`), schemas `temporal` and `temporal_visibility` (search_path), owned by `temporal_owner` |
-| Sign-in | No password (VX-20). The `db` sidecar (`jobs/temporal_db.py`, in MLflow's image) keeps a 15-minute token from the pod's own identity in `/run/db/token`: RDS IAM, Cloud SQL IAM or Entra (MLflow's `sitecustomize.py`, copied; a test keeps the copies equal). Temporal reads it for each new connection (`passwordCommand`) and recycles connections every 10 minutes |
+| Sign-in | No password (VX-20). The `db` sidecar (`jobs/temporal_db.py`, in MLflow's image) keeps a 15-minute token from the pod's own identity in `/run/db/token`: RDS IAM, Cloud SQL IAM or Entra (MLflow's own `sitecustomize.py`, read from its folder into this ConfigMap). Temporal reads it for each new connection (`passwordCommand`) and recycles connections every 10 minutes |
 | Search | Temporal's visibility on PostgreSQL: no Elasticsearch |
 | Schema | `temporal-schema`, a Job with the same sidecar, runs `temporal-sql-tool` up to the server's version |
 | Callers | Products' workers at `temporal-frontend.temporal.svc:7233`, over the mesh's mTLS |

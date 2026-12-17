@@ -14,6 +14,6 @@ configMapGenerator:
     files:
       - temporal.yaml
       - jobs/temporal_db.py
-      - jobs/sitecustomize.py
+      - sitecustomize.py=../../mlflow/base/jobs/sitecustomize.py   # MLflow's token code, as it is
     options:
       disableNameSuffixHash: true

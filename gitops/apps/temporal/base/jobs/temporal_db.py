@@ -6,8 +6,8 @@ carries the three clouds' SDKs and psycopg2, as a native sidecar of the server a
                 - writes <dir>/config.yaml: /files/temporal.yaml with the login's values in;
                 - writes <dir>/db.env: the same values, for the schema job's shell;
                 - creates the two schemas if they aren't there (as the owner role);
-                - keeps <dir>/token a fresh token from the pod's own workload identity (sitecustomize.py,
-                  MLflow's, copied: RDS IAM, Cloud SQL IAM or Entra), rewritten every minute.
+                - keeps <dir>/token a fresh token from the pod's own workload identity (MLflow's
+                  sitecustomize.py: RDS IAM, Cloud SQL IAM or Entra), rewritten every minute.
 It reads two objects' status in its own namespace, through the Kubernetes API:
     PostgresLogin    temporal  host, port, database, the role it signs in as, the owner role, how
     WorkloadIdentity temporal  the identity (Azure: its client ID)
@@ -27,8 +27,9 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-# MLflow's token code, the copy beside this file, loaded by path: Python may have imported another
-# sitecustomize at start. It installs nothing here (VALXEL_DB_AUTH isn't set).
+# MLflow's token code (gitops/apps/mlflow/base/jobs/sitecustomize.py, in this ConfigMap beside this
+# file), loaded by path: Python may have imported another sitecustomize at start. It installs nothing
+# here (VALXEL_DB_AUTH isn't set).
 _spec = importlib.util.spec_from_file_location("valxel_db_tokens", Path(__file__).with_name("sitecustomize.py"))
 _tokens = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(_tokens)
@@ -40,7 +41,6 @@ OBJECTS = {
     "identity": ("aws.platform.valxel.dev/v1alpha1", "workloadidentities", "temporal"),
 }
 AUTHS = ("aws-iam", "gcp-iam", "azure-entra")
-SCHEMAS = ("temporal", "temporal_visibility")
 
 
 class NotReady(Exception):
@@ -120,9 +120,9 @@ def create_schemas(s: dict[str, str], password: str, *, connect=None) -> None:
                    password=password, sslmode="require")
     try:
         cur = conn.cursor()
-        cur.execute('SET ROLE "%s"' % s["ROLE"].replace('"', '""'))
-        for name in SCHEMAS:
-            cur.execute(f"CREATE SCHEMA IF NOT EXISTS {name}")
+        cur.execute("SELECT set_config('role', %s, false)", (s["ROLE"],))  # SET ROLE, with the name bound
+        cur.execute("CREATE SCHEMA IF NOT EXISTS temporal")
+        cur.execute("CREATE SCHEMA IF NOT EXISTS temporal_visibility")
         conn.commit()
     finally:
         conn.close()

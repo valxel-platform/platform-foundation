@@ -30,7 +30,8 @@
       "description": "Temporal: its server and schema tool together, one minor version per PR (Temporal's rule; scripts/check-temporal-upgrade.py), nonprod first (docs/temporal.md)",
       "matchPackageNames": ["temporalio/server", "temporalio/admin-tools"],
       "groupName": "temporal",
-      "separateMultipleMinor": true
+      "separateMultipleMinor": true,
+      "minimumReleaseAge": "7 days"
     },
     {
       "description": "Temporal's db sidecar runs MLflow's image (gitops/apps/mlflow): it moves with MLflow's, by hand",

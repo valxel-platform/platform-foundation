@@ -12,6 +12,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 JOBS = ROOT / "gitops/apps/temporal/base/jobs"
+# In the cluster, MLflow's sitecustomize.py sits beside temporal_db.py (the ConfigMap); here, put it there.
+_beside = JOBS / "sitecustomize.py"
+_beside.write_text((ROOT / "gitops/apps/mlflow/base/jobs/sitecustomize.py").read_text())
 spec = importlib.util.spec_from_file_location("temporal_db", JOBS / "temporal_db.py")
 db = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(db)
@@ -37,8 +40,8 @@ class FakeConn:
     def cursor(self):
         return self
 
-    def execute(self, sql):
-        self.log.append(sql)
+    def execute(self, sql, params=None):
+        self.log.append(sql if params is None else (sql, params))
 
     def commit(self):
         self.log.append("COMMIT")
@@ -80,15 +83,15 @@ class TemporalDb(unittest.TestCase):
             self.assertIn("db.example", Path(out, "config.yaml").read_text())
             self.assertIn("DB_ROLE=temporal_owner\n", Path(out, "db.env").read_text())
             self.assertEqual(Path(out, "token").read_text(), "token-4")
-        self.assertEqual(log, ['SET ROLE "temporal_owner"', "CREATE SCHEMA IF NOT EXISTS temporal",
+        self.assertEqual(log, [("SELECT set_config('role', %s, false)", ("temporal_owner",)),
+                               "CREATE SCHEMA IF NOT EXISTS temporal",
                                "CREATE SCHEMA IF NOT EXISTS temporal_visibility", "COMMIT"])
         self.assertEqual(sleeps, [60, 60])
 
-    def test_the_token_code_is_mlflows(self):
-        mlflow = ROOT / "gitops/apps/mlflow/base/jobs/sitecustomize.py"
-        self.assertEqual((JOBS / "sitecustomize.py").read_text(), mlflow.read_text(),
-                         "copy gitops/apps/mlflow/base/jobs/sitecustomize.py here again")
-
 
 if __name__ == "__main__":
-    sys.exit(0 if unittest.main(exit=False).result.wasSuccessful() else 1)
+    try:
+        ok = unittest.main(exit=False).result.wasSuccessful()
+    finally:
+        _beside.unlink()
+    sys.exit(0 if ok else 1)
