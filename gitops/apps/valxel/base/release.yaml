@@ -115,6 +115,12 @@ spec:
         - { secret: valxel-provisioner, key: "${secret_prefix}sdlc${secret_sep}provisioner" }
         - { secret: valxel-llm-gateway, key: "${secret_prefix}llm-gateway${secret_sep}env" }
         - { secret: valxel-audit-database, key: "${secret_prefix}audit${secret_sep}database" }
+    # Eval sessions (agentic-sdlc ADR 0018, templates/eval-sessions.yaml): sandboxes the release and drift
+    # jobs replay the coder's and reviewer's evals in. On only where gateway.eval is (the installation's
+    # chart_values), since they reach models through it.
+    sessions:
+      eval:
+        enabled: true
     # The tool's evals beside it (ADR 0018, the chart's templates/grader.yaml): rules and each product's
     # pair metrics after the fact, the owners' case inbox, safe-mode replays and governance pull
     # requests. Needs VALXEL_GRADER_KEY (openssl rand -hex 32) in the tool's secret (sdlc/env); probes

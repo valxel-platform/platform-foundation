@@ -5,3 +5,14 @@ kind: Kustomization
 resources:
   - ../base
   - network.yaml
+# On AWS the tool, its gateways and its sessions are in Istio's ambient mesh (apps/valxel/aws): the
+# jobs join it to reach an eval session, which admits only their identity (agentic-sdlc chart,
+# eval-sessions.yaml).
+patches:
+  - target:
+      kind: Namespace
+      name: valxel-rehearsal
+    patch: |
+      - op: add
+        path: /metadata/labels/istio.io~1dataplane-mode
+        value: ambient

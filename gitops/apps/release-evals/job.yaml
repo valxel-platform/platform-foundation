@@ -13,6 +13,10 @@ data:
   VALXEL_CLOUD: "${cloud_provider}"
   REHEARSAL_BUCKET: "${rehearsal_bucket}"   # this plane's own report bucket; the release pipeline reads it
   REHEARSAL_EVAL_GATEWAY_URL: http://valxel-llm-gateway-eval.valxel.svc.cluster.local:8080
+  # Eval sessions for the coder's and reviewer's cases (agentic-sdlc rehearsal._eval_sandbox).
+  VALXEL_SESSION_EXECUTOR: kubernetes
+  VALXEL_SESSION_NAMESPACE: valxel-sessions
+  VALXEL_SESSION_POOL: eval-session
   AWS_REGION: "${region}"
   HOME: /work
   PYTHONDONTWRITEBYTECODE: "1"
