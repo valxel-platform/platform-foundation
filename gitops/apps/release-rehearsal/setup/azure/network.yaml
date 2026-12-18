@@ -30,6 +30,26 @@ spec:
         - ports:
             - port: "8080"
               protocol: TCP
+            - port: "15008"   # the mesh's tunnel, where the mesh is on
+              protocol: TCP
+    # The eval sessions (agentic-sdlc chart, sessions.eval; ADR 0018): the coder's and reviewer's evals
+    # run in one. The Kubernetes API to claim it (its Role allows sandboxclaims in valxel-sessions and
+    # nothing else), then its runner.
+    - toEntities: [kube-apiserver]
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: valxel-sessions
+            app: eval-session
+      toPorts:
+        - ports:
+            - port: "8081"
+              protocol: TCP
+            - port: "15008"   # the mesh's tunnel, where the mesh is on
+              protocol: TCP
     - toFQDNs:
         - matchPattern: "valxel-rehearsal-sdlc.*.postgres.database.azure.com"
         - matchName: valxel-rehearsal-sdlc.postgres.database.azure.com

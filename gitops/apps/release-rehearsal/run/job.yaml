@@ -30,6 +30,10 @@ data:
   VALXEL_GCP_PROJECT: "${gcp_project:=}"
   HOME: /work
   PYTHONDONTWRITEBYTECODE: "1"
+  # Eval sessions for the coder's and reviewer's cases (agentic-sdlc rehearsal._eval_sandbox).
+  VALXEL_SESSION_EXECUTOR: kubernetes
+  VALXEL_SESSION_NAMESPACE: valxel-sessions
+  VALXEL_SESSION_POOL: eval-session
 ---
 apiVersion: batch/v1
 kind: Job
