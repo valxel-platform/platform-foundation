@@ -140,3 +140,85 @@ resource "azurerm_federated_identity_credential" "grafana" {
   subject                   = "system:serviceaccount:grafana:grafana"
   audience                  = ["api://AzureADTokenExchange"]
 }
+
+# The platform's own metrics (ADR 0013, O1): the tool's /metrics and the agent-trace collector's own,
+# scraped by that collector (gitops/apps/agent-observability) and written by remote write to an Azure
+# Monitor workspace of this plane's, as products' go to theirs (azure-data-plane observability.tf).
+# The collector signs in as <name>-platform-metrics, federated to its service account, with
+# Monitoring Metrics Publisher on the rule only; Grafana reads the workspace for the Platform
+# organization with Monitoring Data Reader.
+resource "azurerm_monitor_workspace" "platform" {
+  count               = var.gitops ? 1 : 0
+  name                = "${var.name}-platform"
+  location            = var.location
+  resource_group_name = azurerm_resource_group.plane.name
+  tags                = local.tags
+}
+
+resource "azurerm_monitor_data_collection_endpoint" "platform" {
+  count               = var.gitops ? 1 : 0
+  name                = "${var.name}-platform-metrics"
+  location            = var.location
+  resource_group_name = azurerm_resource_group.plane.name
+  kind                = "Linux"
+  tags                = local.tags
+}
+
+resource "azurerm_monitor_data_collection_rule" "platform" {
+  count                       = var.gitops ? 1 : 0
+  name                        = "${var.name}-platform-metrics"
+  location                    = var.location
+  resource_group_name         = azurerm_resource_group.plane.name
+  data_collection_endpoint_id = azurerm_monitor_data_collection_endpoint.platform[0].id
+  kind                        = "Linux"
+  destinations {
+    monitor_account {
+      monitor_account_id = azurerm_monitor_workspace.platform[0].id
+      name               = "workspace"
+    }
+  }
+  data_flow {
+    streams      = ["Microsoft-PrometheusMetrics"]
+    destinations = ["workspace"]
+  }
+  tags = local.tags
+}
+
+resource "azurerm_user_assigned_identity" "platform_metrics" {
+  count               = var.gitops ? 1 : 0
+  name                = "${var.name}-platform-metrics"
+  location            = var.location
+  resource_group_name = azurerm_resource_group.plane.name
+  tags                = merge(local.tags, { "valxel:for" = "the agent-trace collector: the platform's own metrics" })
+}
+
+resource "azurerm_federated_identity_credential" "platform_metrics" {
+  count                     = var.gitops && var.mode != "down" ? 1 : 0
+  name                      = "agent-observability-otel-collector"
+  user_assigned_identity_id = azurerm_user_assigned_identity.platform_metrics[0].id
+  issuer                    = azurerm_kubernetes_cluster.plane[0].oidc_issuer_url
+  subject                   = "system:serviceaccount:agent-observability:otel-collector"
+  audience                  = ["api://AzureADTokenExchange"]
+}
+
+resource "azurerm_role_assignment" "platform_metrics_publisher" {
+  count                = var.gitops ? 1 : 0
+  scope                = azurerm_monitor_data_collection_rule.platform[0].id
+  role_definition_name = "Monitoring Metrics Publisher"
+  principal_id         = azurerm_user_assigned_identity.platform_metrics[0].principal_id
+}
+
+resource "azurerm_role_assignment" "grafana_platform" {
+  count                = var.gitops ? 1 : 0
+  scope                = azurerm_monitor_workspace.platform[0].id
+  role_definition_name = "Monitoring Data Reader"
+  principal_id         = azurerm_user_assigned_identity.grafana[0].principal_id
+}
+
+locals {
+  platform_metrics_write_url = var.gitops ? join("", [
+    azurerm_monitor_data_collection_endpoint.platform[0].metrics_ingestion_endpoint,
+    "/dataCollectionRules/", azurerm_monitor_data_collection_rule.platform[0].immutable_id,
+    "/streams/Microsoft-PrometheusMetrics/api/v1/write?api-version=2023-04-24",
+  ]) : ""
+}

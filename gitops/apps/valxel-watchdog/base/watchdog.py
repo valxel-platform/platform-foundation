@@ -13,13 +13,25 @@ same alarm covers this pod stopping and the cluster's logs no longer reaching th
 line goes missing at once. A component's health is its own endpoint: whether it runs and answers,
 not whether everything it sends arrives (plane-quiet in docs/grafana.md watches products' metrics
 end to end). Standard library only; no state, no credentials.
+
+With RELAY_PORT set (the tools cluster), it also relays the Platform organization's alerts in
+Grafana (the tool's own SLOs, ADR 0013) to the same cloud alarms: Grafana's contact point posts
+its webhook here, and each firing alert becomes one line
+
+    event=platform-alert alertname=<name> severity=<severity>
+
+which an event alarm (tofu/modules/heartbeats-*) sends to the operator, never through the tool. A
+resolved one is `platform-alert-resolved alertname=<name>`, which no alarm matches. Only Grafana's
+namespace may post (the overlay's NetworkPolicy), and only names and severities reach the line.
 """
 
 from __future__ import annotations
 
 import json
 import os
+import re
 import sys
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -52,8 +64,64 @@ def tick(checks: dict[str, str], opener: Callable = urllib.request.urlopen) -> l
     return lines
 
 
+SAFE = re.compile(r"[a-z0-9][a-z0-9-]{0,62}")
+MAX_BODY = 1 << 20
+
+
+def _safe(value) -> str:
+    """A label as it may appear on the line: lowercase letters, digits and dashes, else 'unknown'."""
+    v = str(value or "").strip().lower()
+    return v if SAFE.fullmatch(v) else "unknown"
+
+
+def relay(payload: dict) -> list[str]:
+    """Grafana's webhook (Alertmanager's shape): one line per alert, printed and returned."""
+    lines = []
+    for alert in payload.get("alerts") or [] if isinstance(payload, dict) else []:
+        if not isinstance(alert, dict):
+            continue
+        labels = alert.get("labels") if isinstance(alert.get("labels"), dict) else {}
+        name, severity = _safe(labels.get("alertname")), _safe(labels.get("severity"))
+        if alert.get("status") == "resolved":
+            lines.append(f"platform-alert-resolved alertname={name}")
+        else:
+            lines.append(f"event=platform-alert alertname={name} severity={severity}")
+    for line in lines:
+        print(line, flush=True)
+    return lines
+
+
+def serve_relay(port: int):
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_POST(self):  # noqa: N802 - http.server's name
+            size = int(self.headers.get("content-length") or 0)
+            if self.path != "/grafana" or not 0 < size <= MAX_BODY:
+                self.send_response(404 if self.path != "/grafana" else 413)
+                self.end_headers()
+                return
+            try:
+                relay(json.loads(self.rfile.read(size)))
+            except ValueError:
+                self.send_response(400)
+                self.end_headers()
+                return
+            self.send_response(200)
+            self.end_headers()
+
+        def log_message(self, *args):
+            pass
+
+    server = ThreadingHTTPServer(("0.0.0.0", port), Handler)  # noqa: S104 - the pod's port, Grafana only
+    threading.Thread(target=server.serve_forever, name="relay", daemon=True).start()
+    return server
+
+
 def main() -> int:
     checks = json.loads(os.environ["HEARTBEATS"])
+    if os.environ.get("RELAY_PORT"):
+        serve_relay(int(os.environ["RELAY_PORT"]))
     every = float(os.environ.get("EVERY_S", "60"))
     while True:
         tick(checks)

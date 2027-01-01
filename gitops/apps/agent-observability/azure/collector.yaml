@@ -5,6 +5,13 @@ metadata:
   namespace: agent-observability
 spec:
   values:
+    # The platform's own metrics go by remote write as <cluster>-platform-metrics (tofu/modules/azure
+    # gitops.tf), through AKS Workload Identity; traces and events still use the connection string.
+    serviceAccount:
+      annotations:
+        azure.workload.identity/client-id: ${platform_metrics_client_id}
+    podLabels:
+      azure.workload.identity/use: "true"
     extraEnvs:
       - name: APPLICATIONINSIGHTS_CONNECTION_STRING
         valueFrom:
@@ -12,12 +19,29 @@ spec:
             name: agents-insights
             key: connection-string
     config:
+      extensions:
+        azureauth:
+          workload_identity:
+            client_id: $${env:AZURE_CLIENT_ID}
+            tenant_id: $${env:AZURE_TENANT_ID}
+            federated_token_file: $${env:AZURE_FEDERATED_TOKEN_FILE}
+          # The workspace's host is per instance; the token's audience is Azure Monitor's.
+          scopes: [https://monitor.azure.com/.default]
       exporters:
         azuremonitor:
           connection_string: $${env:APPLICATIONINSIGHTS_CONNECTION_STRING}
+        prometheusremotewrite:
+          endpoint: ${platform_metrics_write_url}
+          auth:
+            authenticator: azureauth
+          resource_to_telemetry_conversion:
+            enabled: false
       service:
+        extensions: [health_check, azureauth]
         pipelines:
           traces/cloud:
             exporters: [azuremonitor]
           logs/events:
             exporters: [azuremonitor]
+          metrics/platform:
+            exporters: [prometheusremotewrite]

@@ -1,0 +1,45 @@
+# The collector scrapes the tool's own /metrics (ADR 0013, O1): it may list the pods in the tool's
+# namespace, nothing else, and it holds the tool's metrics token, nothing else of the tool's secret.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: agent-observability-metrics
+  namespace: valxel
+rules:
+  - apiGroups: [""]
+    resources: [pods]
+    verbs: [get, list, watch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: agent-observability-metrics
+  namespace: valxel
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: agent-observability-metrics
+subjects:
+  - kind: ServiceAccount
+    name: otel-collector
+    namespace: agent-observability
+---
+# VALXEL_METRICS_TOKEN from the tool's own secret (sdlc/env; docs/tools-clusters.md): the bearer
+# token the tool's /metrics asks for. Without it the tool answers 404 and nothing is kept.
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: valxel-metrics
+  namespace: agent-observability
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: default
+  target:
+    name: valxel-metrics
+  data:
+    - secretKey: token
+      remoteRef:
+        key: ${secret_prefix}sdlc${secret_sep}env
+        property: VALXEL_METRICS_TOKEN

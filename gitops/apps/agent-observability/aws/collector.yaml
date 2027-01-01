@@ -10,19 +10,31 @@ spec:
         sigv4auth/xray:
           region: ${region}
           service: xray
+        sigv4auth/monitoring:
+          region: ${region}
+          service: monitoring
       exporters:
         otlphttp/xray:
           traces_endpoint: https://xray.${region}.amazonaws.com/v1/traces
           auth:
             authenticator: sigv4auth/xray
+        # The platform's metrics, to this account's CloudWatch over OTLP (queried with PromQL), as
+        # products' go to theirs (docs/product-telemetry.md).
+        otlphttp/cloudwatch:
+          metrics_endpoint: https://monitoring.${region}.amazonaws.com/v1/metrics
+          compression: gzip
+          auth:
+            authenticator: sigv4auth/monitoring
         awscloudwatchlogs:
           region: ${region}
           log_group_name: ${agent_events_log_group}
           log_stream_name: collector
       service:
-        extensions: [health_check, sigv4auth/xray]
+        extensions: [health_check, sigv4auth/xray, sigv4auth/monitoring]
         pipelines:
           traces/cloud:
             exporters: [otlphttp/xray]
           logs/events:
             exporters: [awscloudwatchlogs]
+          metrics/platform:
+            exporters: [otlphttp/cloudwatch]

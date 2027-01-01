@@ -8,7 +8,10 @@
 #                                                valxel-test, anything else to valxel (ADR 0011)
 #   logs    -> the cloud's log service           structure only (Claude Code's events): CloudWatch
 #              Logs, Cloud Logging, Application Insights (../<cloud>)
-#   metrics -> dropped                           the tool's usage ledger already counts tokens and cost
+#   metrics -> the tools cluster's metrics store the tool's own /metrics (API and workers, scraped with
+#              (CloudWatch, Managed Prometheus,  VALXEL_METRICS_TOKEN) and this collector's own (its
+#              Azure Monitor: ../<cloud>)        exports, failures included): ADR 0013's O1 and OBS-07
+#           -> dropped                           OTLP metrics from sessions: the usage ledger counts those
 #
 # The tool already sets content per data class at the source (config/telemetry.yaml there); these
 # rules are the second line, and they fail closed: a span without a data class counts as regulated.
@@ -47,6 +50,16 @@ spec:
     extraEnvsFrom:
       - secretRef:
           name: langfuse-otlp
+    # The tool's /metrics token (the tool's own secret, sdlc/env: valxel-metrics below).
+    extraVolumes:
+      - name: valxel-metrics
+        secret:
+          secretName: valxel-metrics
+          defaultMode: 0440
+    extraVolumeMounts:
+      - name: valxel-metrics
+        mountPath: /var/run/valxel-metrics
+        readOnly: true
     resources:
       requests:
         cpu: 100m
@@ -77,6 +90,50 @@ spec:
         jaeger: null
         zipkin: null
         prometheus: null
+        # The tool's API and workers: the pods that say where (valxel.io/metrics-port, the chart's
+        # tool.yaml), in the tool's namespace only (the Role below). Every series gets
+        # project=valxel-platform, which the Platform organization's data source pins (docs/grafana.md).
+        prometheus/tool:
+          config:
+            scrape_configs:
+              - job_name: valxel-tool
+                scrape_interval: 30s
+                scrape_timeout: 10s
+                authorization:
+                  type: Bearer
+                  credentials_file: /var/run/valxel-metrics/token
+                kubernetes_sd_configs:
+                  - role: pod
+                    namespaces:
+                      names: [valxel]
+                relabel_configs:
+                  - source_labels: [__meta_kubernetes_pod_annotation_valxel_io_metrics_port]
+                    regex: "[0-9]+"
+                    action: keep
+                  - source_labels: [__meta_kubernetes_pod_phase]
+                    regex: Pending|Succeeded|Failed
+                    action: drop
+                  - source_labels: [__meta_kubernetes_pod_ip, __meta_kubernetes_pod_annotation_valxel_io_metrics_port]
+                    separator: ":"
+                    target_label: __address__
+                  - source_labels: [__meta_kubernetes_pod_label_app]
+                    target_label: component
+                  - source_labels: [__meta_kubernetes_pod_name]
+                    target_label: pod
+                  - target_label: project
+                    replacement: valxel-platform
+        # This collector's own telemetry (otelcol_exporter_send_failed_*, ...): a pipeline that can't
+        # export says so here (OBS-07), and the Platform organization's canary notices silence.
+        prometheus/self:
+          config:
+            scrape_configs:
+              - job_name: agent-traces-collector
+                scrape_interval: 30s
+                static_configs:
+                  - targets: ["$${env:MY_POD_IP}:8888"]
+                    labels:
+                      component: agent-traces-collector
+                      project: valxel-platform
         otlp:
           protocols:
             grpc: null
@@ -140,6 +197,14 @@ spec:
               pipelines: [traces/langfuse_test]
       service:
         extensions: [health_check]
+        telemetry:
+          metrics:
+            readers:
+              - pull:
+                  exporter:
+                    prometheus:
+                      host: $${env:MY_POD_IP}
+                      port: 8888
         pipelines:
           traces: null
           metrics: null
@@ -167,6 +232,10 @@ spec:
           metrics/dropped:
             receivers: [otlp]
             processors: []
+            exporters: [nop]
+          metrics/platform:              # the cloud's metrics store (../<cloud>)
+            receivers: [prometheus/tool, prometheus/self]
+            processors: [memory_limiter, batch]
             exporters: [nop]
 ---
 # Only the SDLC tool and its agent sessions (one sandbox each, gitops/apps/agent-sessions) send here.

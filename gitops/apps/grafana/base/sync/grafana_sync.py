@@ -345,6 +345,173 @@ def with_dashboards(products: list[dict], directory: str) -> list[dict]:
     return out
 
 
+# ------------------------------------------------------------------ the Platform organization
+#
+# The platform's own metrics (the tool's /metrics and the agent-trace collector's, project
+# valxel-platform in the tools cluster's store: docs/platform-metrics.md) and its rules: the tool's
+# SLOs as burn rates (ADR 0013, O2), its overdue work, and the pipeline itself (OBS-07). It notifies
+# the operator through the watchdog's relay and the cloud's event alarm, never through the tool,
+# since these are for when the tool may be down.
+
+PLATFORM_ORG = "Platform"
+PLATFORM_DS = "valxel-platform"
+PLATFORM_FOLDER = "platform-slo"
+PLATFORM_POINT = "valxel-operator"
+PLATFORM_RELAY = "http://valxel-watchdog.valxel-watchdog.svc:8080/grafana"
+PLATFORM_SEL = 'project="valxel-platform"'
+# The product table's burn rates (agentic-sdlc ops/observability.py BURN_RATES), over 30 days.
+BURN_RATES = (
+    {"name": "fast-burn", "rate": 14.4, "long": "1h", "short": "5m", "for": "2m", "every": "1m", "severity": "critical"},
+    {"name": "medium-burn", "rate": 6.0, "long": "6h", "short": "30m", "for": "15m", "every": "5m", "severity": "high"},
+    {"name": "slow-burn", "rate": 1.0, "long": "3d", "short": "6h", "for": "1h", "every": "30m", "severity": "warning"},
+)
+
+
+def _share(bad: str, all_: str, w: str) -> str:
+    return f"(sum(increase({bad}[{w}])) / sum(increase({all_}[{w}])))"
+
+
+def slo_errors(slo: str, w: str, native: bool) -> str:
+    """The share of the window's work that missed the SLO, as PromQL over the platform's series."""
+    sel = PLATFORM_SEL
+    if slo == "api-availability":
+        return _share(f'valxel_http_requests_total{{{sel},code="5xx"}}', f"valxel_http_requests_total{{{sel}}}", w)
+    if slo == "api-latency":
+        if native:  # CloudWatch keeps histograms as native ones (docs/product-telemetry.md)
+            return f"(1 - histogram_fraction(0, 1, sum(rate(valxel_http_request_seconds{{{sel}}}[{w}]))))"
+        return ("(1 - " + _share(f'valxel_http_request_seconds_bucket{{{sel},le="1"}}',
+                                 f"valxel_http_request_seconds_count{{{sel}}}", w) + ")")
+    if slo == "runs-start-in-time":
+        return _share(f'valxel_queue_start_deadline_total{{{sel},outcome="late"}}',
+                      f"valxel_queue_start_deadline_total{{{sel}}}", w)
+    if slo == "agent-sessions":  # a provider outage (unavailable) counts as a failure
+        return _share(f'valxel_agent_sessions_total{{{sel},outcome!="success"}}',
+                      f"valxel_agent_sessions_total{{{sel}}}", w)
+    if slo == "audit-delivered-in-time":
+        return _share(f'valxel_audit_delivery_deadline_total{{{sel},outcome="late"}}',
+                      f"valxel_audit_delivery_deadline_total{{{sel}}}", w)
+    raise ValueError(f"unknown platform SLO {slo!r}")
+
+
+def platform_alerts(targets: dict, cloud: str) -> list[dict]:
+    """Every Platform rule, as the product rules' shape (rule() above takes them)."""
+    native = cloud == "aws"
+    out = []
+    for slo, target in sorted(targets.items()):
+        budget = 1 - float(target) / 100
+        if not 0 < budget < 1:
+            raise ValueError(f"platform SLO {slo}: target {target} must be between 0 and 100")
+        for b in BURN_RATES:
+            limit = f"{b['rate'] * budget:.6g}"
+            out.append({
+                "alert": f"{slo}-{b['name']}", "for": b["for"], "every": b["every"],
+                "expr": f"({slo_errors(slo, b['long'], native)} > {limit}) and "
+                        f"({slo_errors(slo, b['short'], native)} > {limit})",
+                "labels": {"severity": b["severity"], "component": "valxel-sdlc", "slo": slo},
+                "annotations": {"summary": f"The SDLC tool's {slo} SLO ({target}%) is burning {b['rate']}x too fast"}})
+    out += [
+        # Any audit record the sink hasn't confirmed after 15 minutes pages at once: a decision that
+        # can't be recorded doesn't happen (ADR 0013). Shared gauges: the largest across replicas.
+        {"alert": "audit-overdue", "for": "1m", "every": "1m",
+         "expr": f"max(valxel_audit_overdue{{{PLATFORM_SEL}}}) > 0",
+         "labels": {"severity": "critical", "component": "valxel-sdlc"},
+         "annotations": {"summary": "Audit records not delivered to the audit sink after 15 minutes"}},
+        {"alert": "runs-overdue", "for": "5m", "every": "1m",
+         "expr": f"max(valxel_queue_overdue{{{PLATFORM_SEL}}}) > 0",
+         "labels": {"severity": "high", "component": "valxel-sdlc"},
+         "annotations": {"summary": "Queued runs not started after 15 minutes"}},
+        # OBS-07: the collector can't export spans, metrics or logs. Failed metric exports can't arrive
+        # through the pipeline that failed: platform-metrics-quiet below notices those.
+        {"alert": "collector-export-failing", "for": "10m", "every": "1m",
+         "expr": "sum(rate({__name__=~\"otelcol_exporter_send_failed_(spans|metric_points|log_records)(_total)?\", "
+                 f"{PLATFORM_SEL}}}[10m])) > 0",
+         "labels": {"severity": "high", "component": "agent-traces-collector"},
+         "annotations": {"summary": "The agent-trace collector is failing to export to the cloud's stores"}},
+    ]
+    return out
+
+
+def platform_quiet_rule(datasource: str) -> dict:
+    """The canary: the tool's zero-published deadline counters stopped arriving (the tool, the
+    scrape, the collector, its exporter or the store). As plane-quiet: nothing at all after an hour
+    keeps the last state, so it keeps firing."""
+    series = f"valxel_audit_delivery_deadline_total{{{PLATFORM_SEL}}}"
+    body = rule({"product": PLATFORM_ORG}, {
+        "alert": "platform-metrics-quiet", "for": "10m",
+        "expr": f"(count({series} offset 1h) unless count({series})) or (count({series}) * 0)",
+        "labels": {"severity": "high", "component": "platform-metrics"},
+        "annotations": {"summary": "No metrics from the SDLC tool for 10 minutes",
+                        "description": "The tool, the collector's scrape, its exporter or the metrics store "
+                                       "stopped: the Platform rules can't fire until metrics arrive again."}},
+        datasource)
+    return {**body, "folderUID": PLATFORM_FOLDER, "noDataState": "KeepLast"}
+
+
+def platform_datasource(cloud: str, where: dict, token: str = "") -> dict:
+    base = {"name": "Platform", "uid": PLATFORM_DS, "access": "proxy", "isDefault": True, "editable": False}
+    if cloud == "aws":  # the tools account's reader (../aws/platform-reader.yaml), pinned to the platform's project
+        return {**base, "type": "prometheus", "url": "http://metrics-reader-platform.grafana.svc",
+                "jsonData": {"httpMethod": "POST", "customQueryParameters": "project=valxel-platform"}}
+    if cloud == "gcp":
+        return {**base, "type": "prometheus",
+                "url": f"https://monitoring.googleapis.com/v1/projects/{where['project']}/location/global/prometheus",
+                "jsonData": {"httpMethod": "POST", "httpHeaderName1": "Authorization"},
+                "secureJsonData": {"httpHeaderValue1": f"Bearer {token}"}}
+    if cloud == "azure":  # Grafana's own identity in the tools plane (Monitoring Data Reader there)
+        return {**base, "type": "prometheus", "url": where["query_endpoint"],
+                "jsonData": {"httpMethod": "POST", "azureCredentials": {"authType": "workloadidentity"}}}
+    raise ValueError(f"cloud {cloud!r} isn't aws, gcp or azure")
+
+
+def _upsert(g: Grafana, org: int, kind: str, uid: str, body: dict) -> None:
+    have = g.call("GET", f"/api/v1/provisioning/{kind}", org=org) or []
+    if any(x.get("uid") == uid for x in have):
+        g.call("PUT", f"/api/v1/provisioning/{kind}/{uid}", body, org=org)
+    else:
+        g.call("POST", f"/api/v1/provisioning/{kind}", body, org=org)
+
+
+def sync_platform(g: Grafana, cloud: str, where: dict, targets: dict, token: str = "") -> dict:
+    """The Platform organization: its data source, rules and one contact point, the operator."""
+    org = org_id(g, PLATFORM_ORG)
+    ds = platform_datasource(cloud, where, token)
+    have = g.call("GET", f"/api/datasources/uid/{ds['uid']}", org=org)
+    if have:
+        g.call("PUT", f"/api/datasources/uid/{ds['uid']}", {**ds, "id": have["id"]}, org=org)
+    else:
+        g.call("POST", "/api/datasources", ds, org=org)
+    if not g.call("GET", f"/api/folders/{PLATFORM_FOLDER}", org=org):
+        g.call("POST", "/api/folders", {"uid": PLATFORM_FOLDER, "title": "Platform SLOs"}, org=org)
+    _upsert(g, org, "contact-points", PLATFORM_POINT,
+            {"uid": PLATFORM_POINT, "name": "Operator", "type": "webhook", "disableResolveMessage": False,
+             "settings": {"url": PLATFORM_RELAY, "httpMethod": "POST"}})
+    g.call("PUT", "/api/v1/provisioning/policies",
+           {"receiver": "Operator", "group_by": ["alertname"], "group_wait": "30s", "group_interval": "5m",
+            "repeat_interval": "4h"}, org=org)
+    rules = [{**rule({"product": PLATFORM_ORG}, a, PLATFORM_DS), "folderUID": PLATFORM_FOLDER,
+              "ruleGroup": f"platform-{a['every']}", "uid": f"platform-{a['alert']}"[:40]}
+             for a in platform_alerts(targets, cloud)]
+    quiet = platform_quiet_rule(PLATFORM_DS)
+    wanted = {r["uid"]: r for r in [*rules, {**quiet, "uid": "platform-metrics-quiet",
+                                             "ruleGroup": "platform-1m"}]}
+    existing = {r["uid"] for r in g.call("GET", "/api/v1/provisioning/alert-rules", org=org) or []
+                if r.get("folderUID") == PLATFORM_FOLDER}
+    for uid, body in wanted.items():
+        if uid in existing:
+            g.call("PUT", f"/api/v1/provisioning/alert-rules/{uid}", body, org=org)
+        else:
+            g.call("POST", "/api/v1/provisioning/alert-rules", body, org=org)
+    for gone in sorted(existing - set(wanted)):
+        g.call("DELETE", f"/api/v1/provisioning/alert-rules/{gone}", org=org)
+    for group in sorted({r["ruleGroup"] for r in wanted.values()}):
+        path = f"/api/v1/provisioning/folder/{PLATFORM_FOLDER}/rule-groups/{group}"
+        current = g.call("GET", path, org=org) or {}
+        seconds = _seconds(group.rsplit("-", 1)[1])
+        if current and current.get("interval") != seconds:
+            g.call("PUT", path, {**current, "interval": seconds}, org=org)
+    return {"platform": org, "rules": sorted(wanted), "notifies": PLATFORM_RELAY}
+
+
 def main() -> int:
     cloud = os.environ["CLOUD"]
     path = os.environ.get("PRODUCTS", "/config/products.json")
@@ -361,6 +528,14 @@ def main() -> int:
         except Exception as exc:  # one product's failure doesn't stop the rest
             failed += 1
             print(json.dumps({"product": product.get("product"), "error": str(exc)}), file=sys.stderr)
+    if os.environ.get("PLATFORM_METRICS"):  # where the platform's own metrics are (the cloud's overlay)
+        try:
+            with open(os.environ.get("PLATFORM_SLOS", "/sync/platform-slos.json")) as f:
+                targets = json.load(f)["slos"]
+            print(json.dumps(sync_platform(g, cloud, json.loads(os.environ["PLATFORM_METRICS"]), targets, token)))
+        except Exception as exc:
+            failed += 1
+            print(json.dumps({"platform": PLATFORM_ORG, "error": str(exc)}), file=sys.stderr)
     return 1 if failed else 0
 
 

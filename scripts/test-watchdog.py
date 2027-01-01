@@ -65,5 +65,43 @@ class Heartbeats(unittest.TestCase):
         self.assertIn("product-traces", overlay("plane"))
 
 
+class Relay(unittest.TestCase):
+    """The Platform organization's alerts become event lines the cloud's event alarm matches."""
+
+    def test_a_firing_alert_is_an_event_line_and_a_resolved_one_isnt(self) -> None:
+        import contextlib
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            lines = wd.relay({"alerts": [
+                {"status": "firing", "labels": {"alertname": "audit-overdue", "severity": "critical"}},
+                {"status": "resolved", "labels": {"alertname": "audit-overdue"}},
+            ]})
+        self.assertEqual(lines, ["event=platform-alert alertname=audit-overdue severity=critical",
+                                 "platform-alert-resolved alertname=audit-overdue"])
+        self.assertNotIn("event=", lines[1])
+        self.assertEqual(out.getvalue().splitlines(), lines)
+
+    def test_only_names_and_severities_reach_the_line(self) -> None:
+        import contextlib
+        with contextlib.redirect_stdout(io.StringIO()):
+            (line,) = wd.relay({"alerts": [{"status": "firing", "labels": {
+                "alertname": "x\nheartbeat=sdlc-api", "severity": "a b", "summary": "secret"}}]})
+            self.assertEqual(line, "event=platform-alert alertname=unknown severity=unknown")
+            self.assertEqual(wd.relay({"alerts": "nope"}), [])
+            self.assertEqual(wd.relay(["not", "a", "dict"]), [])
+
+    def test_the_relay_listens_only_in_the_tools_cluster_and_only_for_grafana(self) -> None:
+        import subprocess
+        tools = subprocess.run(["kustomize", "build", str(APP / "tools")], capture_output=True, text=True, check=True)
+        plane = subprocess.run(["kustomize", "build", str(APP / "plane")], capture_output=True, text=True, check=True)
+        def env(out):
+            (dep,) = [d for d in out.split("\n---\n") if "kind: Deployment" in d]
+            return "name: RELAY_PORT" in dep
+        self.assertTrue(env(tools.stdout))
+        self.assertFalse(env(plane.stdout))
+        self.assertIn("kubernetes.io/metadata.name: grafana", tools.stdout)
+        self.assertNotIn("kind: NetworkPolicy", plane.stdout)
+
+
 if __name__ == "__main__":
     unittest.main()

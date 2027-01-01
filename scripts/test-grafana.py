@@ -400,5 +400,71 @@ class Sync(unittest.TestCase):
         self.assertNotIn("BAD", self.fake.orgs)  # nothing made for an entry that can't be synced
 
 
+class PlatformSync(unittest.TestCase):
+    """The Platform organization (docs/platform-metrics.md): the tool's SLOs, its overdue work and the
+    metrics pipeline, notifying the operator through the watchdog's relay, never the tool."""
+
+    TARGETS = json.loads((ROOT / "gitops/apps/grafana/base/sync/platform-slos.json").read_text())["slos"]
+
+    def setUp(self) -> None:
+        self.fake = FakeGrafana()
+        self.g = sync.Grafana("http://grafana.grafana.svc", "admin", "pw", opener=self.fake)
+
+    def test_every_slo_gets_three_burn_rates_and_the_pipeline_its_own_rules(self) -> None:
+        out = sync.sync_platform(self.g, "aws", {}, self.TARGETS)
+        alerting = self.fake.alerting[out["platform"]]
+        names = set(alerting["rules"])
+        for slo in self.TARGETS:
+            for burn in ("fast-burn", "medium-burn", "slow-burn"):
+                self.assertIn(f"platform-{slo}-{burn}"[:40], names)
+        for extra in ("platform-audit-overdue", "platform-runs-overdue", "platform-collector-export-failing",
+                      "platform-metrics-quiet"):
+            self.assertIn(extra, names)
+        self.assertEqual(len(names), 3 * len(self.TARGETS) + 4)
+        # Notified through the watchdog, never the tool, and with no credential to hold.
+        (point,) = alerting["points"].values()
+        self.assertEqual(point["settings"], {"url": sync.PLATFORM_RELAY, "httpMethod": "POST"})
+        self.assertEqual(alerting["policy"]["receiver"], "Operator")
+        # The data source reads the tools account's own reader, pinned to the platform's project.
+        ds = self.fake.datasources[(out["platform"], "valxel-platform")]
+        self.assertEqual(ds["jsonData"]["customQueryParameters"], "project=valxel-platform")
+        # Repeating changes nothing; a rule no longer wanted goes.
+        sync.sync_platform(self.g, "aws", {}, {k: v for k, v in self.TARGETS.items() if k != "api-latency"})
+        self.assertFalse(any("api-latency" in r for r in self.fake.alerting[out["platform"]]["rules"]))
+
+    def test_a_burn_rate_is_the_target_s_budget_times_its_multiplier_in_both_windows(self) -> None:
+        rules = {a["alert"]: a for a in sync.platform_alerts({"audit-delivered-in-time": 99.9}, "gcp")}
+        fast = rules["audit-delivered-in-time-fast-burn"]
+        self.assertIn("> 0.0144)", fast["expr"])  # 14.4 x 0.1%
+        self.assertIn("[1h]", fast["expr"])
+        self.assertIn("[5m]", fast["expr"])
+        self.assertIn('valxel_audit_delivery_deadline_total{project="valxel-platform",outcome="late"}', fast["expr"])
+        self.assertEqual((fast["labels"]["severity"], fast["every"]), ("critical", "1m"))
+        self.assertEqual(rules["audit-overdue"]["labels"]["severity"], "critical")  # pages at once
+        self.assertEqual(rules["audit-overdue"]["for"], "1m")
+        # Latency reads native histograms on AWS and classic buckets elsewhere.
+        aws = {a["alert"]: a for a in sync.platform_alerts({"api-latency": 95}, "aws")}
+        self.assertIn("histogram_fraction(0, 1", aws["api-latency-fast-burn"]["expr"])
+        gcp = {a["alert"]: a for a in sync.platform_alerts({"api-latency": 95}, "gcp")}
+        self.assertIn('le="1"', gcp["api-latency-fast-burn"]["expr"])
+        for bad in (100, 0, -1, 101):
+            with self.assertRaises(ValueError):
+                sync.platform_alerts({"api-latency": bad}, "gcp")
+
+    def test_the_canary_keeps_firing_when_nothing_arrives_at_all(self) -> None:
+        quiet = sync.platform_quiet_rule("valxel-platform")
+        self.assertEqual(quiet["noDataState"], "KeepLast")
+        self.assertIn("valxel_audit_delivery_deadline_total", quiet["data"][0]["model"]["expr"])
+
+    def test_each_cloud_reads_the_platform_s_own_store(self) -> None:
+        gcp = sync.platform_datasource("gcp", {"project": "tools-1"}, "tok")
+        self.assertIn("/projects/tools-1/", gcp["url"])
+        self.assertEqual(gcp["secureJsonData"]["httpHeaderValue1"], "Bearer tok")
+        az = sync.platform_datasource("azure", {"query_endpoint": "https://ws.prometheus.monitor.azure.com"})
+        self.assertEqual(az["jsonData"]["azureCredentials"], {"authType": "workloadidentity"})
+        with self.assertRaises(ValueError):
+            sync.platform_datasource("oci", {})
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=1)

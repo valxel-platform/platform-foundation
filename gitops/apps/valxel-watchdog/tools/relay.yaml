@@ -1,0 +1,29 @@
+# The Platform organization's contact point in Grafana (docs/platform-metrics.md) posts to the
+# watchdog, which prints an event line the cloud's event alarm sends to the operator. Only
+# Grafana's namespace may reach the port.
+apiVersion: v1
+kind: Service
+metadata:
+  name: valxel-watchdog
+  namespace: valxel-watchdog
+spec:
+  selector: { app: valxel-watchdog }
+  ports:
+    - { name: relay, port: 8080, targetPort: relay }
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: relay-from-grafana
+  namespace: valxel-watchdog
+spec:
+  podSelector:
+    matchLabels: { app: valxel-watchdog }
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: grafana
+      ports:
+        - { port: 8080, protocol: TCP }

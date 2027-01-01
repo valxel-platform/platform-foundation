@@ -98,6 +98,9 @@ resource "azurerm_monitor_scheduled_query_rules_alert_v2" "missing" {
 locals {
   events = var.overlay == "tools" ? {
     "eval-drift-below-bar" = "The running release graded below its own stored scores in the eval drift job (agentic-sdlc ADR 0018): kubectl -n valxel-rehearsal logs job/<the drift job> --all-containers, then open a tracker item."
+    # The Platform organization's alerts in Grafana (the tool's own SLOs, its overdue work and the
+    # platform's metrics pipeline), relayed by the watchdog (docs/platform-metrics.md).
+    "platform-alert" = "A Platform alert fired in Grafana (the SDLC tool's SLOs, overdue runs or audit records, or the platform's metrics pipeline): open Grafana's Platform organization, Alerting; kubectl -n valxel-watchdog logs deploy/valxel-watchdog | grep platform-alert names it."
   } : {}
 }
 

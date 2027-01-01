@@ -5,7 +5,14 @@ kind: Kustomization
 resources:
   - ../base
   - postgres.yaml
+  - platform-reader.yaml
 patches:
+  # The Platform organization (docs/platform-metrics.md): where the platform's own metrics are.
+  - target: { kind: CronJob, name: grafana-sync }
+    patch: |
+      - op: add
+        path: /spec/jobTemplate/spec/template/spec/containers/0/env/-
+        value: { name: PLATFORM_METRICS, value: '{}' }
   - target: { kind: HelmRelease, name: grafana }
     patch: |
       - op: add
