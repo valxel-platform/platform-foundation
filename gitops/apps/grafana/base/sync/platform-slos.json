@@ -1,0 +1,10 @@
+{
+  "about": "The SDLC tool's own SLOs (agentic-sdlc ADR 0013, O2): targets over 30 days, changed by reviewed pull request. docs/platform-metrics.md.",
+  "slos": {
+    "api-availability": 99.5,
+    "api-latency": 95.0,
+    "runs-start-in-time": 99.0,
+    "agent-sessions": 95.0,
+    "audit-delivered-in-time": 99.9
+  }
+}

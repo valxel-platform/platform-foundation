@@ -4,6 +4,17 @@ apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
   - ../base
+  - relay.yaml
+patches:
+  # The Platform organization's alerts in Grafana arrive here (watchdog.py, relay.yaml).
+  - target: { kind: Deployment, name: valxel-watchdog }
+    patch: |
+      - op: add
+        path: /spec/template/spec/containers/0/env
+        value: [{ name: RELAY_PORT, value: "8080" }]
+      - op: add
+        path: /spec/template/spec/containers/0/ports
+        value: [{ name: relay, containerPort: 8080 }]
 configMapGenerator:
   - name: heartbeats
     namespace: valxel-watchdog

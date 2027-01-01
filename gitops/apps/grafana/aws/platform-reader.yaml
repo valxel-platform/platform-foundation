@@ -1,0 +1,74 @@
+# The platform's own metrics in this tools account (docs/platform-metrics.md), for the Platform
+# organization: the same reader as products' (scripts/grafana-products.py), pinned to
+# project=valxel-platform, assuming this account's valxel-valxel-grafana-reader (account-baseline,
+# metrics only). Keep the images with grafana-products.py's LABEL_PROXY and SIGNER.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: metrics-reader-platform
+  namespace: grafana
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: metrics-reader-platform
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: metrics-reader-platform
+        valxel.io/role: metrics-reader
+    spec:
+      serviceAccountName: grafana          # its Pod Identity role may assume *-grafana-reader roles only
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: label-proxy
+          image: quay.io/prometheuscommunity/prom-label-proxy:v0.16.2
+          args:
+            - -insecure-listen-address=0.0.0.0:8080
+            - -upstream=http://127.0.0.1:8081
+            - -label=project
+            - -enable-label-apis
+          ports:
+            - name: http
+              containerPort: 8080
+          readinessProbe:
+            httpGet: { path: /healthz, port: http }
+          resources:
+            requests: { cpu: 20m, memory: 32Mi }
+            limits: { memory: 128Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+        - name: signer
+          image: public.ecr.aws/aws-observability/aws-sigv4-proxy:1.13.1
+          args:
+            - --port=127.0.0.1:8081
+            - --name=monitoring
+            - --region=${region}
+            - --host=monitoring.${region}.amazonaws.com
+            - --role-arn=arn:aws:iam::${account_id}:role/valxel/valxel-valxel-grafana-reader
+          resources:
+            requests: { cpu: 20m, memory: 32Mi }
+            limits: { memory: 128Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: metrics-reader-platform
+  namespace: grafana
+spec:
+  selector:
+    app.kubernetes.io/name: metrics-reader-platform
+  ports:
+    - name: http
+      port: 80
+      targetPort: http

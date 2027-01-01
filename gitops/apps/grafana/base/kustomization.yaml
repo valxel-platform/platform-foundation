@@ -12,5 +12,6 @@ configMapGenerator:
     namespace: grafana
     files:
       - sync/grafana_sync.py
+      - sync/platform-slos.json
     options:
       disableNameSuffixHash: true

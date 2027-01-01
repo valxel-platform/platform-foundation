@@ -59,11 +59,15 @@ network policy, let the `valxel-watchdog` namespace in on that port.
 ## Events: a line that should never appear
 
 The same modules alarm on the opposite too: a line `event=<name>` that a job prints when something
-needs a person. Only the tools cluster has one so far: `event=eval-drift-below-bar`, from the eval
+needs a person. Only the tools cluster has any. One is `event=eval-drift-below-bar`, from the eval
 drift job (the weekly CronJob `release-drift` in `valxel-rehearsal`, or `release-drift-now` started
 by the `eval drift` workflow), when the running release graded below its own stored scores
 (agentic-sdlc ADR 0018). The job fails too. Read its log, then open a tracker item: nothing changes
 on its own. An event alarm doesn't clear itself on Azure; acknowledge it there.
+
+The other is `event=platform-alert`: Grafana's Platform organization (the SDLC tool's SLOs, its
+overdue work and the platform's metrics pipeline) posts its alerts to the watchdog, which prints
+the line (docs/platform-metrics.md).
 
 ## Not yet verified on a real cluster (T-123)
 
