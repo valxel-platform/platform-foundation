@@ -157,5 +157,10 @@ output "gitops_vars" {
     grafana_client_id       = azurerm_user_assigned_identity.grafana[0].client_id
     oidc_issuer             = one(azurerm_kubernetes_cluster.plane[*].oidc_issuer_url) # customers' templates trust Grafana through it
     agents_insights_connect = nonsensitive(azurerm_application_insights.agents.connection_string)
+    # The platform's own metrics (gitops.tf): where the collector writes, as whom, and where the
+    # Platform organization reads.
+    platform_metrics_write_url = local.platform_metrics_write_url
+    platform_metrics_client_id = azurerm_user_assigned_identity.platform_metrics[0].client_id
+    platform_metrics_query_url = azurerm_monitor_workspace.platform[0].query_endpoint
   } : null
 }

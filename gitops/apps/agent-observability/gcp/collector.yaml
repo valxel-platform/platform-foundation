@@ -9,7 +9,12 @@ spec:
       annotations:
         iam.gke.io/gcp-service-account: ${otel_collector_sa}
     config:
+      processors:
+        resourcedetection:
+          detectors: [gcp]
+          timeout: 10s
       exporters:
+        googlemanagedprometheus: {}   # the platform's metrics, to this project's Managed Prometheus
         googlecloud:
           project: ${project}
           log:
@@ -20,3 +25,6 @@ spec:
             exporters: [googlecloud]
           logs/events:
             exporters: [googlecloud]
+          metrics/platform:
+            processors: [memory_limiter, resourcedetection, batch]
+            exporters: [googlemanagedprometheus]

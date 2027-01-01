@@ -154,8 +154,11 @@ locals {
         { Effect = "Allow", Action = ["xray:PutSpans", "xray:PutSpansForIndexing", "xray:PutTraceSegments", "xray:PutTelemetryRecords"], Resource = "*" },
         { Effect = "Allow", Action = ["logs:CreateLogStream", "logs:PutLogEvents", "logs:DescribeLogStreams"],
         Resource = [aws_cloudwatch_log_group.agent_events.arn, "${aws_cloudwatch_log_group.agent_events.arn}:*"] },
-        { Effect = "Allow", Action = ["cloudwatch:PutMetricData"], Resource = "*",
-        Condition = { StringEquals = { "cloudwatch:namespace" = "ValxelAgents" } } },
+        # The platform's own metrics over CloudWatch's OTLP endpoint (ADR 0013, O1), which also covers
+        # the ValxelAgents namespace this used to be pinned to. OTLP metrics carry no CloudWatch
+        # namespace for a condition to pin, and PutMetricData has no resource to name, so nothing
+        # narrower works; this account holds only the platform's metrics.
+        { Effect = "Allow", Action = ["cloudwatch:PutMetricData"], Resource = "*" },
       ] })
     }
   }

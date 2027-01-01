@@ -105,9 +105,10 @@ resource "google_storage_bucket_iam_member" "rehearsal_reports" {
 # a Google service account of its own through Workload Identity:
 #
 #   langfuse  reads and writes its bucket (events, exports, media), nothing else
-#   otel      writes structure-only traces to Cloud Trace and Claude Code's events to Cloud Logging
-#   grafana   reads products' metrics; each product project grants it Monitoring Viewer when it
-#             connects, so it has nothing here
+#   otel      writes structure-only traces to Cloud Trace, Claude Code's events to Cloud Logging, and
+#             the platform's own metrics to this project's Managed Prometheus (ADR 0013, O1)
+#   grafana   reads products' metrics, where each product project grants it Monitoring Viewer when it
+#             connects, and the platform's own here (the Platform organization)
 locals {
   observability_accounts = var.gitops ? {
     langfuse = { about = "Langfuse: its bucket", ksa = "langfuse/langfuse" }
@@ -152,8 +153,16 @@ resource "google_storage_bucket_iam_member" "langfuse" {
 }
 
 resource "google_project_iam_member" "otel" {
-  for_each = var.gitops ? toset(["roles/cloudtrace.agent", "roles/logging.logWriter"]) : toset([])
+  for_each = var.gitops ? toset(["roles/cloudtrace.agent", "roles/logging.logWriter", "roles/monitoring.metricWriter"]) : toset([])
   project  = var.project
   role     = each.value
   member   = "serviceAccount:${google_service_account.observability["otel"].email}"
+}
+
+# The Platform organization's data source: the platform's own metrics in this project.
+resource "google_project_iam_member" "grafana_platform" {
+  count   = var.gitops ? 1 : 0
+  project = var.project
+  role    = "roles/monitoring.viewer"
+  member  = "serviceAccount:${google_service_account.observability["grafana"].email}"
 }

@@ -5,6 +5,7 @@ resources:
   - secrets.yaml
   - langfuse.yaml
   - collector.yaml
+  - metrics.yaml
   - retention.yaml
 configMapGenerator:
   - name: langfuse-retention
